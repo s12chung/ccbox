@@ -202,7 +202,7 @@ var (
 				return fields[0], nil
 			}
 		}
-		return "", fmt.Errorf("egress wall: no %s in %s — the run's host_gateway ask resolves it", pkginfo.HostGatewayHost, hostsPath)
+		return "", fmt.Errorf("egress wall: no %s entry in %s — the host_gateway config's ports need it", pkginfo.HostGatewayHost, hostsPath)
 	}
 )
 
@@ -231,7 +231,7 @@ var pins = []pin{
 		kind:    "netns",
 		path:    ipForwardPath,
 		want:    "1",
-		because: "the whitelist is the room's only door, in and out",
+		because: "the published ports and the host gateway ports forward through the parent",
 	},
 	// the child can reach the parent's own IPs directly — that's local
 	// delivery, not forwarding; ip_forward=0 doesn't stop it, and only the
@@ -242,7 +242,7 @@ var pins = []pin{
 		kind:    "netns",
 		path:    ipForwardPath,
 		want:    "0",
-		because: "the child's traffic must blackhole, not forward",
+		because: "the child must not forward traffic",
 	},
 	{
 		sysctl:  "net.ipv4.conf.rp_filter",
@@ -250,7 +250,7 @@ var pins = []pin{
 		kind:    "veth",
 		path:    parentRPFilterPath,
 		want:    "1",
-		because: "spoofed-source replies would leave unallowlisted",
+		because: "spoofed-source packets must be dropped",
 	},
 	{
 		sysctl:  "net.ipv4.conf.rp_filter",
@@ -258,7 +258,7 @@ var pins = []pin{
 		kind:    "veth",
 		path:    childRPFilterPath,
 		want:    "1",
-		because: "spoofed-source replies would leave unallowlisted",
+		because: "spoofed-source packets must be dropped",
 	},
 }
 
@@ -271,7 +271,7 @@ func requirePins(ctx context.Context) error {
 			return fmt.Errorf("egress wall: %w", err)
 		}
 		if answer := strings.TrimSpace(string(body)); answer != pin.want {
-			return fmt.Errorf("egress wall: the %s %s's %s=%s, want %s — %s", pin.side, pin.kind, pin.sysctl, answer, pin.want, pin.because)
+			return fmt.Errorf("egress wall: %s %s: %s=%s, want %s — %s", pin.side, pin.kind, pin.sysctl, answer, pin.want, pin.because)
 		}
 	}
 	return nil

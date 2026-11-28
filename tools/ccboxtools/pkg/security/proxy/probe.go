@@ -127,7 +127,7 @@ func verifyShareRO() error {
 func roVerdict(path string, err error) error {
 	switch {
 	case err == nil:
-		return fmt.Errorf("%s is writable — its read-only pin is gone", path)
+		return fmt.Errorf("%s is writable — its read-only mount is gone", path)
 	case !errors.Is(err, syscall.EROFS):
 		return fmt.Errorf("verify share ro: %w", err)
 	}

@@ -53,7 +53,7 @@ func (s Share) Begin() (string, func() error, error) {
 // when the first holder bound it directly
 func (s Share) verifyShared() error {
 	if osutil.Missing(s.Sync.ScratchBindPath(s.RealPath)) && !s.Sync.RealPresent(s.RealPath) {
-		return fmt.Errorf("%s: existing run's share missing: neither %s nor %s",
+		return fmt.Errorf("%s: an existing run holds the share, but neither %s nor %s exists",
 			s.Name, userdir.Tilde(s.Sync.ScratchBindPath(s.RealPath)), userdir.Tilde(s.RealPath))
 	}
 	return nil
@@ -290,7 +290,7 @@ func tmpDirFor(realPath string) string {
 func pathTail(p, parent string) (string, error) {
 	_, after, ok := strings.Cut(p, parent+string(filepath.Separator))
 	if !ok {
-		return "", fmt.Errorf("share: %s lacks %s", p, parent)
+		return "", fmt.Errorf("share: %s is not under %s", p, parent)
 	}
 	return after, nil
 }

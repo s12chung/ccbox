@@ -39,7 +39,7 @@ func Render(domains []string) []byte {
 func Domains(path string) ([]string, error) {
 	body, err := os.ReadFile(path) // #nosec G304 -- the command's fixed mount
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("proxy: no allow file at %s — this run has no proxy (no_proxy)", path)
+		return nil, fmt.Errorf("proxy: no allow file at %s — this run has no egress wall (--no-proxy)", path)
 	}
 	if err != nil {
 		return nil, err

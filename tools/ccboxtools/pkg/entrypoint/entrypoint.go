@@ -135,7 +135,7 @@ func Exec(_ context.Context, argv []string) error {
 		return errors.New("no command to exec")
 	}
 	if proxy.Proxied() {
-		return errors.New("egress wall boot: exec must land on `ccboxtools proxy exec` — exec proves the drop but not the netns")
+		return errors.New("egress wall boot: use `ccboxtools proxy exec` — exec verifies the privilege drop but not the netns")
 	}
 	if err := verifyAndResetDrop(); err != nil {
 		return fmt.Errorf("exec session must arrive as ccbox with no caps and no_new_privs: %w", err)

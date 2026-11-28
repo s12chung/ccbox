@@ -86,7 +86,7 @@ func TestDomains(t *testing.T) {
 	t.Run("MissingFile", func(t *testing.T) {
 		_, err := Domains(filepath.Join(t.TempDir(), "allow.txt"))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "no proxy")
+		assert.Contains(t, err.Error(), "no egress wall (--no-proxy)")
 	})
 
 	// the bound allow file is the proxy's own render: parse gives the config's domains back

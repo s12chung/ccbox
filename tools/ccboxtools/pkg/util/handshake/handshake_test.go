@@ -33,7 +33,7 @@ func TestSpawned_EOFsAwaitReady(t *testing.T) {
 	err = p.AwaitReady(t.Context(), time.Second)
 
 	require.ErrorIs(t, err, io.EOF)
-	assert.Contains(t, err.Error(), "exited before going ready")
+	assert.Contains(t, err.Error(), "exited before it was ready")
 }
 
 func TestAwaitReady_Deadline(t *testing.T) {

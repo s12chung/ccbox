@@ -42,7 +42,7 @@ func syscallNrs(names []string) ([]int, error) {
 	for _, name := range names {
 		nr, ok := syscallNrsTable[name]
 		if !ok {
-			return nil, fmt.Errorf("%s has no wire number", name)
+			return nil, fmt.Errorf("%s has no syscall number for this build arch", name)
 		}
 		nrs = append(nrs, nr)
 	}

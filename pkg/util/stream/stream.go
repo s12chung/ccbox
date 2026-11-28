@@ -164,6 +164,6 @@ func (w *markerWait) await(ended <-chan error) error {
 }
 
 func (w *markerWait) err() error {
-	return fmt.Errorf("the logs ended before %q came; last logs:\n%s",
+	return fmt.Errorf("the logs ended before %q appeared; last logs:\n%s",
 		w.marker, strings.Join(w.lines, "\n"))
 }

@@ -21,7 +21,7 @@ const (
 
 // ErrNotLast reports that existing holders remain: the last one out swallows it to
 // skip its teardown
-var ErrNotLast = errors.New("flock: an existing holder remains")
+var ErrNotLast = errors.New("flock: other holders remain")
 
 // MultiFlock tracks a shared resource's existing holders in Dir: one flock-held entry per
 // holder, so the kernel — not stored state — carries the count, and a dead holder's

@@ -259,10 +259,10 @@ func TestRequirePins(t *testing.T) {
 		wantErr string
 	}{
 		{"pinned", "", "", "", ""},
-		{"parent forwards off", "parent", ipForwardPath, "0\n", "the parent netns's net.ipv4.ip_forward=0, want 1"},
-		{"child forwards", "child", ipForwardPath, "1\n", "the child netns's net.ipv4.ip_forward=1, want 0"},
-		{"parent loose", "parent", parentRPFilterPath, "0\n", "the parent veth's net.ipv4.conf.rp_filter=0, want 1"},
-		{"child loose", "child", childRPFilterPath, "0\n", "the child veth's net.ipv4.conf.rp_filter=0, want 1"},
+		{"parent forwards off", "parent", ipForwardPath, "0\n", "parent netns: net.ipv4.ip_forward=0, want 1"},
+		{"child forwards", "child", ipForwardPath, "1\n", "child netns: net.ipv4.ip_forward=1, want 0"},
+		{"parent loose", "parent", parentRPFilterPath, "0\n", "parent veth: net.ipv4.conf.rp_filter=0, want 1"},
+		{"child loose", "child", childRPFilterPath, "0\n", "child veth: net.ipv4.conf.rp_filter=0, want 1"},
 		{"parent garbage", "parent", parentRPFilterPath, "no\n", "net.ipv4.conf.rp_filter=no, want 1"},
 	}
 	for _, tt := range tests {

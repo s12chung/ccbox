@@ -91,13 +91,13 @@ func TestVerify_NoProxyArrival(t *testing.T) {
 			"uid mismatch",
 			arrived(func(st *proc.Status) { st.UID = [4]int{0, 1000, 1000, 1000} }),
 			false,
-			"want uid 1000 on every slot",
+			"want uid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"gid mismatch",
 			arrived(func(st *proc.Status) { st.GID = [4]int{1000, 1000, 1000, 0} }),
 			false,
-			"want gid 1000 on every slot",
+			"want gid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"supplementary group survives",
@@ -125,7 +125,7 @@ func TestVerify_NoProxyArrival(t *testing.T) {
 				return
 			}
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), "no-proxy must arrive")
+			assert.Contains(t, err.Error(), "no-proxy session must arrive")
 			assert.Contains(t, err.Error(), tt.wantErr)
 		})
 	}

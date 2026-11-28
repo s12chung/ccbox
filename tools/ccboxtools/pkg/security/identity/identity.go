@@ -96,10 +96,10 @@ func Verify(ctx context.Context, isProxy bool) error {
 		return verifyProxyRequirements(ctx)
 	}
 	if err := VerifyAndResetDrop(); err != nil {
-		return fmt.Errorf("no-proxy must arrive as ccbox with no caps and no_new_privs: %w", err)
+		return fmt.Errorf("no-proxy session must arrive as ccbox with no caps and no_new_privs: %w", err)
 	}
 	if err := verifyUserNSDenied(ctx); err != nil {
-		return fmt.Errorf("no-proxy must arrive under the boot's seccomp profile: %w", err)
+		return fmt.Errorf("no-proxy session must arrive under the boot's seccomp profile: %w", err)
 	}
 	return nil
 }

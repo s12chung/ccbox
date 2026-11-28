@@ -72,16 +72,16 @@ func VerifyDrop(st *Status, uid, gid int) error {
 // capabilities on every set.
 func VerifyUnprivileged(st *Status, uid, gid int) error {
 	if st.UID != [4]int{uid, uid, uid, uid} {
-		return fmt.Errorf("want uid %d on every slot (got %v)", uid, st.UID)
+		return fmt.Errorf("want uid %d for real, effective, saved, and fs (got %v)", uid, st.UID)
 	}
 	if st.GID != [4]int{gid, gid, gid, gid} {
-		return fmt.Errorf("want gid %d on every slot (got %v)", gid, st.GID)
+		return fmt.Errorf("want gid %d for real, effective, saved, and fs (got %v)", gid, st.GID)
 	}
 	// the engine seeds the primary gid into the supplementary set on launch —
 	// beyond-primary is the line a kept group like shadow would cross
 	for _, g := range st.Groups {
 		if g != gid {
-			return fmt.Errorf("supplementary group beyond gid %d: got %v", gid, st.Groups)
+			return fmt.Errorf("want no supplementary group beyond gid %d (got %v)", gid, st.Groups)
 		}
 	}
 	sets := []struct {

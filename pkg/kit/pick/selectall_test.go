@@ -78,5 +78,5 @@ func TestSelectAll_Respond(t *testing.T) {
 
 	err := sa.respond(new(bool))
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "reads nothing")
+	assert.Contains(t, err.Error(), "takes no response pointer")
 }

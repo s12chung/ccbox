@@ -115,7 +115,7 @@ func (o RunOptions) streamOptions() (stream.Options, error) {
 // Run boots the devbox detached, streaming its logs to the foreground until interrupted
 func Run(ctxD *dock.CtxD, o RunOptions) error {
 	if o.Foreground == nil {
-		return errors.New("the run needs a Foreground view: it streams the devbox's logs")
+		return errors.New("RunOptions.Foreground is required: the run streams the devbox's logs to it")
 	}
 	o.Foreground.Stop = make(chan struct{}) // the wait ends when the devbox's log stream does
 	leave, err := holdDevbox(ctxD, o)

@@ -1,6 +1,6 @@
 package pick
 
-import "errors"
+import "fmt"
 
 // SelectAllPicker is the checklist parts the select-all row drives: the mass
 // check, and the read its own check renders from
@@ -58,7 +58,7 @@ func (s SelectAll) respond(ptr any) error {
 	if ptr == nil {
 		return nil
 	}
-	return errors.New("pick: the select-all row reads nothing")
+	return fmt.Errorf("pick: the select-all row takes no response pointer, got %T", ptr)
 }
 
 // allSelected reports the pickers non-empty and every one of them has all its

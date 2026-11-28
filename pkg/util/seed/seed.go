@@ -128,7 +128,7 @@ func infixedDest(dest, infix string) (string, error) {
 	path := strings.TrimSuffix(dest, ext) + "." + infix + ext
 	switch _, err := os.Stat(path); {
 	case err == nil:
-		return "", fmt.Errorf("seed: infixed file already exists, refusing to overwrite: %s", path)
+		return "", fmt.Errorf("seed: backup %s already exists, refusing to overwrite it", path)
 	case !errors.Is(err, fs.ErrNotExist):
 		return "", err
 	}

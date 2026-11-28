@@ -32,7 +32,7 @@ func unshareUserNS(ctx context.Context) (bool, error) {
 	if strings.Contains(strings.ToLower(string(out)), "operation not permitted") {
 		return true, nil
 	}
-	return false, fmt.Errorf("unshare -U true: unrecognized denial, want EPERM: %w\n%s", err, out)
+	return false, fmt.Errorf("unshare -U true: failed, want EPERM: %w\n%s", err, out)
 }
 
 func cloneUserNS() (bool, error) {
@@ -47,7 +47,7 @@ func cloneUserNS() (bool, error) {
 	case errno == unix.EPERM:
 		return true, nil
 	case errno != 0:
-		return false, fmt.Errorf("clone(CLONE_NEWUSER): unrecognized denial, want EPERM: %w", errno)
+		return false, fmt.Errorf("clone(CLONE_NEWUSER): denied with %w, want EPERM", errno)
 	case r1 == 0: // the kernel hands the forked child 0 — it must not run any Go code
 		unix.Exit(0)
 	}
@@ -66,7 +66,7 @@ func clone3UserNS() (bool, error) {
 	case unix.ENOSYS, unix.EPERM:
 		return true, nil
 	default:
-		return false, fmt.Errorf("clone3(CLONE_NEWUSER): unrecognized denial, want ENOSYS: %w", errno)
+		return false, fmt.Errorf("clone3(CLONE_NEWUSER): denied with %w, want ENOSYS", errno)
 	}
 }
 
@@ -81,6 +81,6 @@ func ioUringSetup() (bool, error) {
 	case unix.ENOSYS:
 		return true, nil
 	default:
-		return false, fmt.Errorf("io_uring_setup: unrecognized denial, want ENOSYS: %w", errno)
+		return false, fmt.Errorf("io_uring_setup: denied with %w, want ENOSYS", errno)
 	}
 }

@@ -53,7 +53,7 @@ func HoldersDir(name string) string { return filepath.Join(userdir.Tmp(), "devbo
 // has no live sessions to count
 func devboxStatus(c container.Summary) (DevboxStatus, error) {
 	if len(c.Names) == 0 {
-		return DevboxStatus{}, errors.New("docker: a listed devbox carries no name")
+		return DevboxStatus{}, errors.New("docker: a listed devbox has no name")
 	}
 
 	name := strings.TrimPrefix(c.Names[0], "/") // the engine prefixes container names with /

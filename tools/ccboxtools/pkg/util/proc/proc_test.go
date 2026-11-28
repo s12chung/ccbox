@@ -46,12 +46,12 @@ func TestVerifyDrop(t *testing.T) {
 		{
 			"uid mismatch",
 			dropped(func(st *Status) { st.UID = [4]int{0, 1000, 1000, 1000} }),
-			"want uid 1000 on every slot",
+			"want uid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"gid mismatch",
 			dropped(func(st *Status) { st.GID = [4]int{0, 1000, 1000, 1000} }),
-			"want gid 1000 on every slot",
+			"want gid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"supplementary group survives",
@@ -93,12 +93,12 @@ func TestVerifyUnprivileged(t *testing.T) {
 		{
 			"uid mismatch",
 			&Status{UID: [4]int{0, 1000, 1000, 1000}, GID: [4]int{1000, 1000, 1000, 1000}},
-			"want uid 1000 on every slot",
+			"want uid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"gid mismatch",
 			&Status{UID: [4]int{1000, 1000, 1000, 1000}, GID: [4]int{1000, 1000, 1000, 0}},
-			"want gid 1000 on every slot",
+			"want gid 1000 for real, effective, saved, and fs",
 		},
 		{
 			"primary gid in the supplementary set",

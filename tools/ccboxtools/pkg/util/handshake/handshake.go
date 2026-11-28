@@ -71,7 +71,7 @@ func (p *Parent) AwaitReady(ctx context.Context, timeout time.Duration) error {
 	select {
 	case err := <-pong:
 		if err != nil {
-			return fmt.Errorf("child exited before going ready: %w", err)
+			return fmt.Errorf("child exited before it was ready: %w", err)
 		}
 		return nil
 	case <-ctx.Done():

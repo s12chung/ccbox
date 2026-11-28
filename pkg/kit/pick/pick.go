@@ -58,7 +58,7 @@ func (r Runner) Run(ptrs ...any) error {
 		return fmt.Errorf("pick: response pointer count (%d) does not match picker count (%d)", len(ptrs), len(r.pickers))
 	}
 	if len(r.pickers) == 0 {
-		return errors.New("pick: no pickers to ask")
+		return errors.New("pick: no pickers")
 	}
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
 		return nil

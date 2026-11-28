@@ -88,7 +88,7 @@ func TestDesktopSession_Ready_EOFsOnDeath(t *testing.T) {
 	err = session.Ready(t.Context(), cmd) // no ping lands: the child died before sending it
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "child exited before going ready")
+	assert.Contains(t, err.Error(), "child exited before it was ready")
 }
 
 func TestSetupDesktop_ErrorsWhenInstallFails(t *testing.T) {
