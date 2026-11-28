@@ -143,13 +143,4 @@ func aliasSections() []printutil.Section {
 	)
 }
 
-var configUserCmd = &cobra.Command{
-	Use:   "user",
-	Short: "Print the user-level config's path",
-	RunE: func(_ *cobra.Command, _ []string) error {
-		log.Info(userdir.Tilde(cfg.UserConfigFile()))
-		return nil
-	},
-}
-
-func init() { configCmd.AddCommand(configInitCmd, configDefaultsCmd, configUserCmd) }
+func init() { configCmd.AddCommand(configInitCmd, configDefaultsCmd) }
