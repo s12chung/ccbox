@@ -60,15 +60,14 @@ func IsPinned(version string) bool { return versionRe.MatchString(version) }
 var VersionRule = rule.Or(rule.Equal[string]{To: LatestVersion}, rule.Match{Regexp: versionRe})
 
 // PkgInfo describes a CLI's install source: its name plus exactly one of Npm or
-// ReleaseURL. It travels to the container as the CLI_PKGINFO env JSON, and is
-// inlined into cli.CLI's CLI.yaml.
+// ReleaseURL. It travels to the container as the CLI_PKGINFO env JSON.
 type PkgInfo struct {
 	Name       string      `json:"name"        yaml:"name"`
 	Npm        *Npm        `json:"npm"         yaml:"npm"`
 	ReleaseURL *ReleaseURL `json:"version_url" yaml:"version_url"`
 }
 
-// Npm installs from the npm registry's "latest" dist-tag.
+// Npm installs package from the npm registry, latest or an exact version.
 type Npm struct {
 	Package string `json:"package" yaml:"package"`
 }

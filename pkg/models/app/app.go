@@ -20,9 +20,8 @@ type Setup struct {
 	// Env is the container env the app requires on every run.
 	Env map[string]string `yaml:"env"`
 
-	// DataBinds binds host per-app data into the container: key is a $HOME-relative
-	// path (file or dir); value is seed content for files, nil for dirs. A file
-	// nested in a bound dir is carried by that bind.
+	// DataBinds binds host per-app data into the container: key is a $HOME-relative path,
+	// value its seed content — nil for a dir, which carries any file nested under it
 	DataBinds map[string]*string `yaml:"data_binds"`
 
 	// Proxied is what the app needs only on proxied runs.
@@ -42,7 +41,7 @@ func init() {
 type Proxied struct {
 	// AllowDomains are the egress wall domains this app talks to.
 	AllowDomains []string `yaml:"allow_domains"`
-	// DataBinds binds host per-app data like Setup.DataBinds
+	// DataBinds is Setup.DataBinds on proxied runs
 	DataBinds map[string]*string `yaml:"data_binds"`
 }
 

@@ -1,4 +1,4 @@
-# Antigravity (Google).
+# Antigravity (Google)
 version_url:
   url: "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_$goarch.json"
   jq_schema:
@@ -12,7 +12,7 @@ version_url:
     type: targz
     rel_bin: antigravity
 
-config_home_mount: ".gemini"
+config_dir: ".gemini"
 
 # its sandbox turns itself off here (no userns)
 cmd: "antigravity"

@@ -25,7 +25,7 @@ func SkillsBind(cliName string) klean.ShareBind {
 	}
 	return klean.ShareBind{
 		HostPath:      SkillsDir(),
-		ContainerPath: path.Join(pkginfo.ContainerHome, cli.MustFor(cliName).ConfigHomeMount, skillsDirName),
+		ContainerPath: path.Join(pkginfo.ContainerHome, cli.MustFor(cliName).ConfigDir, skillsDirName),
 	}
 }
 

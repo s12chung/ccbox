@@ -48,7 +48,7 @@ func (rm *RunMap) binds(isProxied bool) ([]docker.Mount, func() error, error) {
 	return slices.Concat(
 		[]docker.Mount{
 			docker.NewBind(projectDir, workspaceMount(projectDir)),
-			docker.NewBind(cli.UserConfigDir(c.Name), path.Join(pkginfo.ContainerHome, c.ConfigHomeMount)),
+			docker.NewBind(cli.UserConfigDir(c.Name), path.Join(pkginfo.ContainerHome, c.ConfigDir)),
 			docker.NewBind(persistBind.HostPath, persistBind.ContainerPath),
 		},
 		shareBinds(share.SkillsBind(c.Name)),

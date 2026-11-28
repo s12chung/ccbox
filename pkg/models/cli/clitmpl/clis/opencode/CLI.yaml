@@ -1,8 +1,8 @@
-# OpenCode (Anomaly).
+# OpenCode (Anomaly)
 npm:
   package: "@opencode/cli"
 
-config_home_mount: ".config/opencode"
+config_dir: ".config/opencode"
 
 cmd: "opencode"
 

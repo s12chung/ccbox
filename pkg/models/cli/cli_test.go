@@ -55,7 +55,7 @@ func resetAll(t *testing.T) string {
 	return dir
 }
 
-const userCliYAML = "npm:\n  package: mycli\n\nconfig_home_mount: \".mycli\"\n\n" +
+const userCliYAML = "npm:\n  package: mycli\n\nconfig_dir: \".mycli\"\n\n" +
 	"cmd: \"mycli\"\n\nsetup:\n  proxied:\n    allow_domains:\n      - mycli.dev\n"
 
 // writeUserCli writes a user cli at dir/clis/<name> like the embedded clis tree:
@@ -82,7 +82,7 @@ func TestLoadUser(t *testing.T) {
 
 		c, ok := lookup("mycli")
 		require.True(t, ok)
-		assert.Equal(t, ".mycli", c.ConfigHomeMount)
+		assert.Equal(t, ".mycli", c.ConfigDir)
 		assert.Equal(t, []string{"mycli.dev"}, c.Setup.Proxied.AllowDomains)
 		assert.True(t, c.IsUserDefined())
 		assert.False(t, MustFor("pi").IsUserDefined())
@@ -145,7 +145,7 @@ func TestLoadUser_OverridesEmbedded(t *testing.T) {
 
 	got, ok := lookup("pi")
 	require.True(t, ok)
-	assert.Equal(t, ".mycli", got.ConfigHomeMount, "the user cli's spec wins")
+	assert.Equal(t, ".mycli", got.ConfigDir, "the user cli's spec wins")
 	assert.Equal(t, []string{"mycli.dev"}, got.Setup.Proxied.AllowDomains)
 	assert.True(t, got.IsUserDefined())
 }
@@ -168,7 +168,7 @@ func testLoadUserSkips(t *testing.T, name, body string, configs map[string]strin
 }
 
 // validCliYAML is a valid CLI.yaml, mutated one bad field at a time in parseRejectsTests
-const validCliYAML = "npm:\n  package: mycli\nconfig_home_mount: \".mycli\"\ncmd: \"mycli\"\n"
+const validCliYAML = "npm:\n  package: mycli\nconfig_dir: \".mycli\"\ncmd: \"mycli\"\n"
 
 // TestParseCLI_ReleaseURLDoc loads a jq_schema version_url: the selector
 // must parse at load, not on first install.
@@ -179,7 +179,7 @@ func TestParseCLI_ReleaseURLDoc(t *testing.T) {
 		"    format: yaml\n" +
 		"    version: \".version\"\n" +
 		"    download_url: \".url\"\n" +
-		"config_home_mount: \".mycli\"\n" +
+		"config_dir: \".mycli\"\n" +
 		"cmd: \"mycli\"\n"
 
 	c, err := parseCLI("mycli", []byte(body), false)
@@ -239,16 +239,12 @@ func TestParseCLI_Rejects(t *testing.T) {
 			[]string{"JQExpr"},
 		},
 		{
-			"missing cmd", "npm:\n  package: mycli\nconfig_home_mount: \".mycli\"\n",
+			"missing cmd", "npm:\n  package: mycli\nconfig_dir: \".mycli\"\n",
 			[]string{"Cmd.Present"},
 		},
 		{
-			"absolute config home mount", "npm:\n  package: mycli\nconfig_home_mount: \"/etc/mycli\"\ncmd: \"mycli\"\n",
-			[]string{"ConfigHomeMount.Match"},
-		},
-		{
-			"bad config dir env key", validCliYAML + "config_dir_env_key: \"bad-key\"\n",
-			[]string{"ConfigDirEnvKey.Match"},
+			"absolute config dir", "npm:\n  package: mycli\nconfig_dir: \"/etc/mycli\"\ncmd: \"mycli\"\n",
+			[]string{"ConfigDir.Match"},
 		},
 		{
 			"bad env key", validCliYAML + "setup:\n  env:\n    bad-key: \"1\"\n",
@@ -361,23 +357,18 @@ func TestCLI_PkgInfoJSON(t *testing.T) {
 }
 
 func TestEnv(t *testing.T) {
-	// Config-dir overrides point at the CLI's native config mount; toggles disable
-	// update checks / nonessential traffic. pkg/docker merges these into every run.
-	assert.Nil(t, MustFor("pi").ConfigDirEnvKey)
+	// toggles disable update checks / nonessential traffic. pkg/dmap merges these into every run.
 	assert.Equal(t, map[string]string{"PI_SKIP_VERSION_CHECK": "1"}, MustFor("pi").Setup.Env)
 
-	assert.Equal(t, "CLAUDE_CONFIG_DIR", *MustFor("claude").ConfigDirEnvKey)
 	assert.Equal(t, map[string]string{
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
 		"DISABLE_AUTOUPDATER":                      "1",
 	}, MustFor("claude").Setup.Env)
 
-	assert.Nil(t, MustFor("opencode").ConfigDirEnvKey)
 	assert.Equal(t, map[string]string{"OPENCODE_DISABLE_AUTOUPDATE": "1"}, MustFor("opencode").Setup.Env)
 
-	assert.Nil(t, MustFor("antigravity").ConfigDirEnvKey)
 	assert.Empty(t, MustFor("antigravity").Setup.Env)
-	assert.Equal(t, ".gemini", MustFor("antigravity").ConfigHomeMount)
+	assert.Equal(t, ".gemini", MustFor("antigravity").ConfigDir)
 }
 
 func TestCLI_CLIDataBinds(t *testing.T) {

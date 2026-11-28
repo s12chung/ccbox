@@ -39,27 +39,22 @@ type DownloadTemplate struct {
 	Arm64URL string `json:"arm64_url" yaml:"arm64_url"`
 }
 
-// JQSchema queries the manifest mode's document per its Format: Version
-// resolves the version, download_url names the file to download, and Sha512
-// verifies the file's hash at download.
+// JQSchema queries the manifest's document with jq selectors.
 type JQSchema struct {
-	// Format names the document's parser: yaml or json
-	Format      string     `json:"format"       yaml:"format"`
-	Version     string     `json:"version"      yaml:"version"`
-	DownloadURL string     `json:"download_url" yaml:"download_url"`
-	Sha512      *Sha512Pin `json:"sha512"       yaml:"sha512"`
+	Format      string     `json:"format"       yaml:"format"`       // the document's parser
+	Version     string     `json:"version"      yaml:"version"`      // resolves the version
+	DownloadURL string     `json:"download_url" yaml:"download_url"` // names the file to download
+	Sha512      *Sha512Pin `json:"sha512"       yaml:"sha512"`       // verifies the file's hash at download
 }
 
 // Sha512Pin is the downloaded file's pinned hash.
 type Sha512Pin struct {
-	// Selector reads the manifest's pinned hash
-	Selector string `json:"selector" yaml:"selector"`
-	// Encoding names the hash's encoding: base64 (std) or hex
-	Encoding string `json:"encoding" yaml:"encoding"`
+	Selector string `json:"selector" yaml:"selector"` // locates it in the document
+	Encoding string `json:"encoding" yaml:"encoding"` // base64 (StdEncoding) or hex
 }
 
-// Artifact is a packaged download: Type names the unpacker (deb, targz now; zip
-// etc. later), RelBin is the executable's path inside the extracted tree.
+// Artifact is a packaged download: Type names the unpacker, RelBin is the
+// executable's path inside the extracted tree.
 type Artifact struct {
 	Type   string `json:"type"    yaml:"type"`
 	RelBin string `json:"rel_bin" yaml:"rel_bin"`

@@ -1,8 +1,8 @@
-# Pi (Earendil Works).
+# Pi (Earendil Works)
 npm:
   package: "@earendil-works/pi-coding-agent"
 
-config_home_mount: ".pi/agent"
+config_dir: ".pi/agent"
 
 cmd: "pi"
 

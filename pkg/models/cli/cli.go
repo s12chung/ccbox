@@ -100,35 +100,29 @@ func LoadUserClis() ([]CLI, []error, error) { return clitmpl.Load(clitmpl.UserTr
 
 // CLI holds everything ccbox does differently per coding CLI.
 type CLI struct {
-	// PkgInfo is the CLI's install source: its name plus exactly one of Npm or ReleaseURL;
-	// Name is always overridden by parseCLI from the cli dir's name
+	// PkgInfo's Name is the cli dir's name — parseCLI overrides the yaml's
 	pkginfo.PkgInfo `yaml:",inline"`
 
 	isUserDefined bool
 
-	// ConfigHomeMount is the CLI's native default config dir in-container within the $HOME, so the
-	// mounted config is found with no override; ConfigDirEnvKey points the CLI's env var at it.
-	ConfigHomeMount string `yaml:"config_home_mount"`
-
-	// ConfigDirEnvKey is the env var naming the mounted config path for this CLI
-	// (e.g. CLAUDE_CONFIG_DIR), set per run by pkg/docker.
-	ConfigDirEnvKey *string `yaml:"config_dir_env_key"`
+	// ConfigDir is the CLI's native config dir under the container's $HOME,
+	// where the host CLI config dir (~/.ccbox/<name>) is bind-mounted
+	ConfigDir string `yaml:"config_dir"`
 
 	// Cmd is the launch argv prefix
 	Cmd string `yaml:"cmd"`
 
-	// Setup is what ccbox sets up for this CLI in the container, shared with GUIApp's
+	// Setup is the container setup the CLI needs
 	Setup app.Setup `yaml:"setup"`
 }
 
 func init() {
 	firm.MustRegisterType(firm.NewDefinition[CLI]().
 		Validates(firm.RuleMap{
-			"PkgInfo":         {firm.Backed()},
-			"ConfigHomeMount": {firmrule.HomePath},
-			"ConfigDirEnvKey": {firmrule.EnvVar},
-			"Cmd":             {rule.Present{}},
-			"Setup":           {firm.Backed()},
+			"PkgInfo":   {firm.Backed()},
+			"ConfigDir": {firmrule.HomePath},
+			"Cmd":       {rule.Present{}},
+			"Setup":     {firm.Backed()},
 		}))
 }
 

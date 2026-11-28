@@ -1,15 +1,13 @@
-# Claude Code (Anthropic). The reference built-in: copy this for a new CLI and fill in
-# each field from that CLI's own docs. Not on npm? Use a version_url block instead.
+# Claude Code (Anthropic)
+
+# Installs via npm; To download via http instead, use version_url block — see the antigravity example
 npm:
   package: "@anthropic-ai/claude-code"
 
-# The CLI's config dir, mounted at $HOME/<name> in-container so the CLI's native default
-# location just works. Some CLIs only look there when an env var points at it.
-config_home_mount: ".claude"
-config_dir_env_key: "CLAUDE_CONFIG_DIR"
+# The CLI's config dir relative to $HOME in the container
+config_dir: ".claude"
 
-# CLIs that sandbox themselves with bubblewrap are buggy in this container without root —
-# pass their no-sandbox flag when adding one. claude needs none.
+# The command name. May require passing flags to skip the sandbox, as bubblewrap is buggy without root access
 cmd: "claude"
 
 setup:
@@ -18,9 +16,8 @@ setup:
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
     DISABLE_AUTOUPDATER: "1"
 
-  # Egress wall section — setup'd on proxied runs alone
+  # Egress wall section — configured for proxied runs alone
   proxied:
-    # Every domain the CLI hits, incl. login and telemetry.
     allow_domains:
       - ccbox-anthropic-provider
       - platform.claude.com
