@@ -53,7 +53,25 @@ func PickedConfigPath(projectDir string) string {
 	return osutil.PickLayer(ProjectConfigPath(projectDir), UserConfigPath())
 }
 
-// ToolState is the picked config's [tools] and [bootstrap.packages] state
+// TargetConfigPath is the config `mise update`/`lock` target — the picked
+// one, or the user's on a user ask
+func TargetConfigPath(projectDir string, userAsk bool) (string, error) {
+	if userAsk {
+		path := UserConfigPath()
+		if !osutil.Present(path) {
+			return "", fmt.Errorf("mise: no user config at %s", path)
+		}
+		return path, nil
+	}
+	path := PickedConfigPath(projectDir)
+	if path == "" {
+		return "", fmt.Errorf("mise: no mise config to update or lock — expected a project config at %s or the user config at %s",
+			ProjectConfigPath(projectDir), UserConfigPath())
+	}
+	return path, nil
+}
+
+// ToolState is a config's [tools] and [bootstrap.packages] state
 type ToolState struct {
 	Pins         map[string]string
 	PostInstalls map[string]string
@@ -92,7 +110,7 @@ func SeedToolState() ToolState {
 	return ToolState{Pins: pins}
 }
 
-// toolsFile is the picked config's tables ToolState reads — the [tools] state
+// toolsFile is the config's tables ToolState reads — the [tools] state
 // and the [bootstrap.packages]
 type toolsFile struct {
 	Tools     map[string]any `toml:"tools"`
@@ -101,21 +119,16 @@ type toolsFile struct {
 	} `toml:"bootstrap"`
 }
 
-// ReadToolState reads the picked config's [tools] state — the runtime
-// selection's source of truth
-func ReadToolState(projectDir string) (ToolState, error) {
-	path := PickedConfigPath(projectDir)
-	if path == "" {
-		return ToolState{}, fmt.Errorf("mise: no mise config to read — expected a project config at %s or the user config at %s",
-			ProjectConfigPath(projectDir), UserConfigPath())
-	}
-	body, err := os.ReadFile(path) // #nosec G304 -- the config's own path
+// ReadToolState reads configPath's [tools] state — the runtime selection's
+// source of truth
+func ReadToolState(configPath string) (ToolState, error) {
+	body, err := os.ReadFile(configPath) // #nosec G304 -- the config's own path
 	if err != nil {
 		return ToolState{}, err
 	}
 	var file toolsFile
 	if err := toml.Unmarshal(body, &file); err != nil {
-		return ToolState{}, fmt.Errorf("mise: %s: %w", path, err)
+		return ToolState{}, fmt.Errorf("mise: %s: %w", configPath, err)
 	}
 	state := ToolState{
 		Pins:         make(map[string]string, len(file.Tools)),

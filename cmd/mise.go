@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -24,20 +23,23 @@ var miseUpdateCmd = &cobra.Command{
 	RunE:  func(cmd *cobra.Command, _ []string) error { return miseUpdate(cmd.Context()) },
 }
 
-// miseUpdate re-picks the picked config's tools — the current selection
+// miseUpdate re-picks the target config's tools — the current selection
 // pre-filled — then syncs the pick into the config's regions, existing pins
 // preserved
 func miseUpdate(ctx context.Context) error {
-	projectDir := config.ProjectDir()
-	state, err := mise.ReadToolState(projectDir)
+	path, err := mise.TargetConfigPath(config.ProjectDir(), miseFlags.userAsk)
 	if err != nil {
 		return err
 	}
-	configSet, err := promptConfigSet(ctx, mise.PickedConfigPath(projectDir), state)
+	state, err := mise.ReadToolState(path)
 	if err != nil {
 		return err
 	}
-	return mise.Sync(projectDir, configSet)
+	configSet, err := promptConfigSet(ctx, path, state)
+	if err != nil {
+		return err
+	}
+	return mise.Sync(path, configSet)
 }
 
 var miseInitCmd = &cobra.Command{
@@ -58,28 +60,30 @@ var miseInitCmd = &cobra.Command{
 
 var miseLockCmd = &cobra.Command{
 	Use:   "lock",
-	Short: "Generate the picked mise config's lockfile through the pure-mise image",
+	Short: "Generate the mise config's lockfile through the pure-mise image",
 	RunE:  func(cmd *cobra.Command, _ []string) error { return miseLock(cmd.Context()) },
 }
 
-// miseLock runs mise lock for the picked config through the pure-mise image.
 func miseLock(ctx context.Context) error {
-	projectDir := config.ProjectDir()
-	configPath := mise.PickedConfigPath(projectDir)
-	if configPath == "" {
-		return fmt.Errorf("mise: no mise config to lock — expected a project config at %s or the user config at %s",
-			mise.ProjectConfigPath(projectDir), mise.UserConfigPath())
+	path, err := mise.TargetConfigPath(config.ProjectDir(), miseFlags.userAsk)
+	if err != nil {
+		return err
 	}
-	return mise.Lock(ctx, config.Images.Mise, configPath, miseLockOptions)
+	return mise.Lock(ctx, config.Images.Mise, path, miseFlags.lockOptions)
 }
 
-var miseLockOptions mise.LockOptions
+var miseFlags struct {
+	userAsk     bool
+	lockOptions mise.LockOptions
+}
 
 func init() {
 	miseCmd.AddCommand(miseInitCmd, miseLockCmd, miseUpdateCmd)
 
-	miseLockCmd.Flags().BoolVar(&miseLockOptions.Bump, "bump", false, "re-resolve the config's locked versions")
-	miseLockCmd.Flags().BoolVar(&miseLockOptions.DryRun, "dry-run", false, "preview the resolution, writing nothing")
+	miseUpdateCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config")
+	miseLockCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config")
+	miseLockCmd.Flags().BoolVar(&miseFlags.lockOptions.Bump, "bump", false, "re-resolve the config's locked versions")
+	miseLockCmd.Flags().BoolVar(&miseFlags.lockOptions.DryRun, "dry-run", false, "preview the resolution, writing nothing")
 }
 
 // seedMiseConfig seeds path with the mise tools picker's pick when path is

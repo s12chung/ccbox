@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/s12chung/ccbox/pkg/mise"
@@ -10,7 +11,12 @@ import (
 // FromMiseConfig is the picked mise config's runtime selection — the config's
 // [tools] pins resolved to runtimes
 func FromMiseConfig(projectDir string) (MiseRuntimes, error) {
-	state, err := mise.ReadToolState(projectDir)
+	path := mise.PickedConfigPath(projectDir)
+	if path == "" {
+		return nil, fmt.Errorf("mise: no mise config to read — expected a project config at %s or the user config at %s",
+			mise.ProjectConfigPath(projectDir), mise.UserConfigPath())
+	}
+	state, err := mise.ReadToolState(path)
 	if err != nil {
 		return nil, err
 	}

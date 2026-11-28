@@ -46,8 +46,8 @@ func (c ConfigSet) renderPackages() string {
 	return strings.TrimSuffix(strings.Join(rows, ""), "\n")
 }
 
-// SeedConfig safe-seeds the user-level mise config: the config set rendered into
-// the config's marked regions
+// SeedConfig safe-seeds the mise config at path: the config set rendered into
+// its marked regions
 func SeedConfig(path string, configSet ConfigSet) error {
 	var b bytes.Buffer
 	if err := configTmpl.Execute(&b, configSet); err != nil {
@@ -63,32 +63,22 @@ var (
 	sections       = template.FuncMap{"miseTools": ConfigSet.renderTools, "misePackages": ConfigSet.renderPackages}
 )
 
-// Sync syncs the generated regions of the config the build picks — project
-// over user; with neither, there's nothing to sync and it errors.
-func Sync(projectDir string, configSet ConfigSet) error {
-	path := PickedConfigPath(projectDir)
-	if path == "" {
-		return fmt.Errorf("mise: no mise config to sync — expected a project config at %s or the user config at %s",
-			ProjectConfigPath(projectDir), UserConfigPath())
-	}
-	return syncConfig(path, configSet)
-}
-
-// syncConfig rewrites the picked config's marked regions to configSet's content.
-func syncConfig(path string, configSet ConfigSet) error {
-	body, err := os.ReadFile(path) // #nosec G304 -- the config's own path
+// Sync rewrites configPath's marked regions to configSet's render — a render
+// that would break the TOML leaves the file untouched
+func Sync(configPath string, configSet ConfigSet) error {
+	body, err := os.ReadFile(configPath) // #nosec G304 -- the config's own path
 	if err != nil {
 		return err
 	}
 	synced, err := setRegions(string(body), configSet)
 	if err != nil {
-		return fmt.Errorf("mise: %s: %w", path, err)
+		return fmt.Errorf("mise: %s: %w", configPath, err)
 	}
 	var parsed map[string]any
 	if err := toml.Unmarshal([]byte(synced), &parsed); err != nil {
-		return fmt.Errorf("mise: %s: %w — delete the file to reseed it", path, err)
+		return fmt.Errorf("mise: %s: %w — delete the file to reseed it", configPath, err)
 	}
-	return osutil.AtomicWriteFile(path, []byte(synced))
+	return osutil.AtomicWriteFile(configPath, []byte(synced))
 }
 
 // The mise config's marked generated regions — the only spans ccbox rewrites.

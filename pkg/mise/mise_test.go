@@ -307,12 +307,63 @@ func TestSeedToolState(t *testing.T) {
 	assert.Equal(t, want, state.Pins, "the dev tools are the checks' prefill, unpinned")
 }
 
+func TestTargetConfigPath(t *testing.T) {
+	t.Run("picks the project config over the user's", func(t *testing.T) {
+		seedUser(t)
+		projectDir := t.TempDir()
+		require.NoError(t, os.WriteFile(ProjectConfigPath(projectDir), []byte("custom"), osutil.File))
+
+		path, err := TargetConfigPath(projectDir, false)
+
+		require.NoError(t, err)
+		assert.Equal(t, ProjectConfigPath(projectDir), path)
+	})
+
+	t.Run("falls back to the user config", func(t *testing.T) {
+		seedUser(t)
+
+		path, err := TargetConfigPath(t.TempDir(), false)
+
+		require.NoError(t, err)
+		assert.Equal(t, UserConfigPath(), path)
+	})
+
+	t.Run("errors when neither is present", func(t *testing.T) {
+		testutil.Home(t)
+
+		_, err := TargetConfigPath(t.TempDir(), false)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "no mise config to update or lock")
+	})
+
+	t.Run("a user ask targets the user config over the picked project config", func(t *testing.T) {
+		seedUser(t)
+		projectDir := t.TempDir()
+		require.NoError(t, os.WriteFile(ProjectConfigPath(projectDir), []byte("custom"), osutil.File))
+
+		path, err := TargetConfigPath(projectDir, true)
+
+		require.NoError(t, err)
+		assert.Equal(t, UserConfigPath(), path)
+	})
+
+	t.Run("a user ask errors without a user config", func(t *testing.T) {
+		testutil.Home(t)
+
+		_, err := TargetConfigPath(t.TempDir(), true)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "no user config")
+	})
+}
+
 func TestReadToolState(t *testing.T) {
 	testutil.Home(t)
-	projectDir := t.TempDir()
-	require.NoError(t, os.WriteFile(ProjectConfigPath(projectDir), []byte(toolsConfig), osutil.File))
+	configPath := ProjectConfigPath(t.TempDir())
+	require.NoError(t, os.WriteFile(configPath, []byte(toolsConfig), osutil.File))
 
-	state, err := ReadToolState(projectDir)
+	state, err := ReadToolState(configPath)
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"go": "1.26", "python": "3.13", "npm:playwright": "latest"}, state.Pins,
@@ -323,34 +374,13 @@ func TestReadToolState(t *testing.T) {
 		"the [bootstrap.packages] keys, bare and sorted")
 }
 
-func TestReadToolState_UserFallback(t *testing.T) {
-	testutil.Home(t)
-	configSet := must.Get(resolvedConfig([]Tool{{Name: "node"}},
-		ToolState{Pins: map[string]string{"node": "26"}}, nil))
-	require.NoError(t, SeedConfig(UserConfigPath(), configSet))
-
-	state, err := ReadToolState(t.TempDir())
-
-	require.NoError(t, err)
-	assert.Contains(t, state.Pins, "node", "the user config's [tools] pins")
-}
-
 func TestReadToolState_Errors(t *testing.T) {
-	t.Run("no config", func(t *testing.T) {
-		testutil.Home(t)
-
-		_, err := ReadToolState(t.TempDir())
-
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "no mise config to read")
-	})
-
 	t.Run("broken toml", func(t *testing.T) {
 		testutil.Home(t)
 		configPath := ProjectConfigPath(t.TempDir())
 		require.NoError(t, os.WriteFile(configPath, []byte("[tools\n"), osutil.File))
 
-		_, err := ReadToolState(t.TempDir())
+		_, err := ReadToolState(configPath)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "mise:")

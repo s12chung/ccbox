@@ -187,7 +187,7 @@ golangci-lint = "2.13.1"
 	t.Run("replaces only the marked regions", func(t *testing.T) {
 		seedUser(t)
 
-		require.NoError(t, Sync(t.TempDir(), narrowedSet))
+		require.NoError(t, Sync(UserConfigPath(), narrowedSet))
 
 		body := userBody(t)
 		assert.Contains(t, body, syncedToolsRegion)
@@ -203,7 +203,7 @@ golangci-lint = "2.13.1"
 		edited := strings.Replace(userBody(t), "# ccbox:tools-end", "# ccbox:tools-end\nfzf = \"0.44.1\"", 1)
 		require.NoError(t, os.WriteFile(UserConfigPath(), []byte(edited), osutil.File)) // #nosec G703 -- the test's own config path
 
-		require.NoError(t, Sync(t.TempDir(), narrowedSet))
+		require.NoError(t, Sync(UserConfigPath(), narrowedSet))
 
 		body := userBody(t)
 		assert.Contains(t, body, `fzf = "0.44.1"`)
@@ -212,13 +212,13 @@ golangci-lint = "2.13.1"
 		assert.Equal(t, want, strings.Replace(body, syncedToolsRegion, "", 1))
 	})
 
-	t.Run("picks the project config over the user's", func(t *testing.T) {
+	t.Run("syncs only the given config", func(t *testing.T) {
 		seedUser(t)
 		projectDir := t.TempDir()
 		marked := "[tools]\n# ccbox:tools-begin\nnode = \"26\"\n# ccbox:tools-end\n\n[bootstrap.packages]\n# ccbox:packages-begin\n# ccbox:packages-end\n"
 		require.NoError(t, os.WriteFile(ProjectConfigPath(projectDir), []byte(marked), osutil.File))
 
-		require.NoError(t, Sync(projectDir, narrowedSet))
+		require.NoError(t, Sync(ProjectConfigPath(projectDir), narrowedSet))
 
 		project, err := os.ReadFile(ProjectConfigPath(projectDir)) // #nosec G304 -- the test's own config path
 		require.NoError(t, err)
@@ -229,21 +229,13 @@ golangci-lint = "2.13.1"
 		assert.NotContains(t, userBody(t), "golangci-lint", "the user config is left untouched")
 	})
 
-	t.Run("errors when neither is present", func(t *testing.T) {
-		testutil.Home(t)
-
-		err := Sync(t.TempDir(), narrowedSet)
-		require.ErrorContains(t, err, "no mise config to sync")
-		assert.NoFileExists(t, UserConfigPath(), "nothing is seeded")
-	})
-
 	t.Run("a legacy no-marker config errors untouched", func(t *testing.T) {
 		testutil.Home(t)
 		require.NoError(t, os.MkdirAll(userdir.Dir(), osutil.Dir))
 		legacy := "[tools]\nnode = \"26\"\n" // seeded before the markers existed
 		require.NoError(t, os.WriteFile(UserConfigPath(), []byte(legacy), osutil.File))
 
-		err := Sync(t.TempDir(), narrowedSet)
+		err := Sync(UserConfigPath(), narrowedSet)
 		require.ErrorContains(t, err, "delete the file to reseed it")
 
 		assert.Equal(t, legacy, userBody(t), "untouched")
@@ -255,7 +247,7 @@ golangci-lint = "2.13.1"
 		legacy := strings.Replace(userBody(t), "# ccbox:tools-end", "# ccbox:tools-end\ngo = \"1.26\"", 1)
 		require.NoError(t, os.WriteFile(UserConfigPath(), []byte(legacy), osutil.File)) // #nosec G703 -- the test's own config path
 
-		err := Sync(t.TempDir(), narrowedSet)
+		err := Sync(UserConfigPath(), narrowedSet)
 
 		require.ErrorContains(t, err, "delete the file to reseed it")
 		assert.Equal(t, legacy, userBody(t), "untouched")
@@ -264,7 +256,7 @@ golangci-lint = "2.13.1"
 	t.Run("the lock goes stale for the next Lock", func(t *testing.T) {
 		seedUser(t)
 
-		require.NoError(t, Sync(t.TempDir(), narrowedSet))
+		require.NoError(t, Sync(UserConfigPath(), narrowedSet))
 
 		expander := osutil.Expander{
 			Source:    UserConfigPath(),
