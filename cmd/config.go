@@ -22,7 +22,7 @@ import (
 
 var configCmd = &cobra.Command{
 	Use:   "config",
-	Short: "Print the effective .ccbox.yaml",
+	Short: "Print the effective .ccbox.yaml, merged from the user and project configs and the flags",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return printConfig()
 	},
@@ -111,7 +111,7 @@ var configInitCmd = &cobra.Command{
 
 var configDefaultsCmd = &cobra.Command{
 	Use:   "defaults",
-	Short: "Print what the ccbox- aliases expand to",
+	Short: "Print the domains each allowlist alias (ccbox-*) expands to",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		printutil.PrintSections(aliasSections())
 		log.Info("")

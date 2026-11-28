@@ -16,7 +16,7 @@ var execMode dmap.ExecMode
 // execCmd execs a command in the devbox container; bare, it drops into a shell
 var execCmd = &cobra.Command{
 	Use:                   "exec [command...]",
-	Short:                 "Exec a command in the devbox container",
+	Short:                 "Exec a command in the devbox, or shell in when no command is given",
 	Args:                  cobra.ArbitraryArgs,
 	DisableFlagsInUseLine: true,
 	RunE: func(cmd *cobra.Command, args []string) error {

@@ -44,8 +44,7 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:           "ccbox",
-	Short:         "Run your harness in a hardened Docker devbox",
-	Long:          "Run your harness in a hardened Docker devbox; `ccbox exec [command...]` execs a command in it instead.",
+	Short:         "Run your harness CLI in a hardened Docker devbox, booting it if needed",
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	Args:          cobra.NoArgs,
@@ -97,9 +96,9 @@ func Execute(buildContext embed.FS) error {
 func init() {
 	// see exec.go's init for more flags set for rootCmd
 	pf := rootCmd.PersistentFlags()
-	pf.Var(flagptr.String(&flags.CLI), "cli", "override the coding CLI set in .ccbox.yaml: cli_name for latest or cli_name@version")
-	pf.Var(flagptr.String(&flags.PortBindingsTCP), "port-bindings-tcp", "bind tcp ports on localhost, host = container port")
-	pf.Var(flagptr.String(&flags.HostGatewayTCP), "host-gateway-tcp", "open tcp ports on the host to the devbox at host.docker.internal")
+	pf.Var(flagptr.String(&flags.CLI), "cli", "override the harness CLI set in .ccbox.yaml: name alone means latest, or name@version")
+	pf.Var(flagptr.String(&flags.PortBindingsTCP), "port-bindings-tcp", "bind the devbox's tcp ports on localhost at the same port (comma-separated)")
+	pf.Var(flagptr.String(&flags.HostGatewayTCP), "host-gateway-tcp", "let the devbox reach host tcp ports at host.docker.internal (comma-separated)")
 	// unreachable error: "cli" is registered above
 	must.Do(rootCmd.RegisterFlagCompletionFunc("cli", func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 		// a closure, so that cli.Load() runs first in PersistentPreRunE

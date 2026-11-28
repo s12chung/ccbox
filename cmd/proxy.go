@@ -13,7 +13,7 @@ import (
 
 var proxyCmd = &cobra.Command{
 	Use:   "proxy",
-	Short: "Boot the devbox with the egress wall on, streaming its logs to the foreground",
+	Short: "Boot the devbox with the egress wall on and stream its logs until Ctrl-C",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return run(cmd.Context(), dmap.NewProxyMap(config).Options(reportReload))
 	},
@@ -21,7 +21,7 @@ var proxyCmd = &cobra.Command{
 
 var proxyReloadCmd = &cobra.Command{
 	Use:   "reload",
-	Short: "Reload the egress wall's allow list on a running proxied devbox",
+	Short: "Reload the egress wall's allowlist on the running proxied devbox",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		running, err := docker.IsAnyDevboxRunning(dock.MustNewCtxD(cmd.Context()), dmap.ProxiedDevboxNames(config.ProjectDir()))

@@ -9,7 +9,7 @@ import (
 
 var cleanCmd = &cobra.Command{
 	Use:   "clean",
-	Short: "Remove this project's docker resources",
+	Short: "Remove this project's devbox containers and cache volumes",
 }
 
 var cleanVolumesCmd = &cobra.Command{

@@ -19,7 +19,7 @@ var miseCmd = &cobra.Command{
 
 var miseUpdateCmd = &cobra.Command{
 	Use:   "update",
-	Short: "Update the mise config's runtime selection",
+	Short: "Update the mise config's tool selection",
 	RunE:  func(cmd *cobra.Command, _ []string) error { return miseUpdate(cmd.Context()) },
 }
 
@@ -44,7 +44,7 @@ func miseUpdate(ctx context.Context) error {
 
 var miseInitCmd = &cobra.Command{
 	Use:   "init",
-	Short: "Write a starter mise.toml picking the project's runtimes",
+	Short: "Pick the project's tools and write a starter mise.toml",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		path := mise.ProjectConfigPath(config.ProjectDir())
 		seeded, err := seedMiseConfig(cmd.Context(), path)
@@ -60,7 +60,7 @@ var miseInitCmd = &cobra.Command{
 
 var miseLockCmd = &cobra.Command{
 	Use:   "lock",
-	Short: "Generate the mise config's lockfile through the pure-mise image",
+	Short: "Generate the mise config's lockfile",
 	RunE:  func(cmd *cobra.Command, _ []string) error { return miseLock(cmd.Context()) },
 }
 
@@ -80,8 +80,8 @@ var miseFlags struct {
 func init() {
 	miseCmd.AddCommand(miseInitCmd, miseLockCmd, miseUpdateCmd)
 
-	miseUpdateCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config")
-	miseLockCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config")
+	miseUpdateCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config (~/.ccbox/mise.toml)")
+	miseLockCmd.Flags().BoolVar(&miseFlags.userAsk, "user", false, "target the user-level config (~/.ccbox/mise.toml)")
 	miseLockCmd.Flags().BoolVar(&miseFlags.lockOptions.Bump, "bump", false, "re-resolve the config's locked versions")
 	miseLockCmd.Flags().BoolVar(&miseFlags.lockOptions.DryRun, "dry-run", false, "preview the resolution, writing nothing")
 }

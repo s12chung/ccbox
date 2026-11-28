@@ -23,7 +23,7 @@ import (
 // runCmd boots the devbox container and streams its logs to the foreground
 var runCmd = &cobra.Command{
 	Use:                   "run",
-	Short:                 "Boot the devbox and stream its logs",
+	Short:                 "Boot the devbox without the egress wall and stream its logs until Ctrl-C",
 	Args:                  cobra.NoArgs,
 	DisableFlagsInUseLine: true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
@@ -34,7 +34,7 @@ var runCmd = &cobra.Command{
 func init() {
 	for _, c := range []*cobra.Command{rootCmd, runCmd, execCmd} {
 		rf := c.Flags()
-		rf.BoolVar(&flags.VNC, "vnc", false, "serve VNC at localhost:5900 (experimental)")
+		rf.BoolVar(&flags.VNC, "vnc", false, "serve the devbox's desktop over VNC at localhost:5900 (experimental)")
 	}
 }
 

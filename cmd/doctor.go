@@ -48,7 +48,7 @@ var doctorToolsCmd = &cobra.Command{
 
 var doctorClisCmd = &cobra.Command{
 	Use:   "clis",
-	Short: "Check the user-defined clis load",
+	Short: "Check the user-defined CLIs for errors",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return checkUserTree(clitmpl.UserDir(), "cli", cli.LoadUserClis)
 	},
@@ -56,7 +56,7 @@ var doctorClisCmd = &cobra.Command{
 
 var doctorProvidersCmd = &cobra.Command{
 	Use:   "providers",
-	Short: "Check the user-defined providers load",
+	Short: "Check the user-defined providers for errors",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return checkUserTree(provider.Set().UserDir(), "provider", provider.Set().LoadUser)
 	},
@@ -64,7 +64,7 @@ var doctorProvidersCmd = &cobra.Command{
 
 var doctorRuntimesCmd = &cobra.Command{
 	Use:   "runtimes",
-	Short: "Check the user-defined runtimes load",
+	Short: "Check the user-defined runtimes for errors",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return checkUserTree(runtime.Set().UserDir(), "runtime", runtime.Set().LoadUser)
 	},
