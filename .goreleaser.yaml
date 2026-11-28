@@ -1,0 +1,46 @@
+# ccbox embeds dist/ccboxtools (main.go), so the pre-hook builds it before ccbox
+version: 2
+
+dist: dist/goreleaser # --clean deletes this dir, not dist/ccboxtools
+
+builds:
+  - id: ccbox
+    main: .
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: darwin
+        goarch: amd64
+    flags:
+      - -trimpath
+      - -buildvcs=false
+      # hooks.pre runs in parallel, so the overlay replaces the go:embed path for ccboxtools
+      # .ArtifactPath here and .Path in the hook below both name the target's binary path
+      - -overlay={{ .ArtifactPath }}.ccboxtools.overlay.json
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    hooks:
+      pre:
+        # the build's arch is the image's — a darwin/arm64 host runs Docker in a linux/arm64 VM
+        - go run ./tools/toolsbuild -goarch {{ .Arch }} -o {{ .Path }}.ccboxtools -overlay
+
+homebrew_casks:
+  - repository:
+      owner: s12chung
+      name: homebrew-tap
+      token: "{{ .Env.TAP_TOKEN }}"
+    binaries:
+      - ccbox
+    homepage: https://github.com/s12chung/ccbox
+    description: A mise-managed, egress-restricted devbox for LLM harnesses.
+    caveats: |
+      ccbox needs Docker installed and running.
+    hooks:
+      post:
+        # the binary is unsigned: a cask quarantines it, and Gatekeeper would block it
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/ccbox"]
+          end

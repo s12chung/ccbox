@@ -5,7 +5,6 @@ on:
     branches: [main]
   pull_request:
 
-# Host-only checks (no Docker), the image-dependent `make test.docker` runs locally
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -25,4 +24,11 @@ jobs:
         with:
           version: v2.15.0
           install-only: true
+      # Host-only checks (no Docker), the image-dependent `make test.docker` runs locally
       - run: make ci
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.3
+          install-only: true
+      # goreleaser snapshot: every target and the cask are built, nothing published
+      - run: goreleaser release --snapshot --clean

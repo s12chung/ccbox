@@ -1,7 +1,5 @@
-// Command toolsbuild builds the embedded ccboxtools binary with the canonical
-// flags (tools/build). make runs it via `go run`: it must work before the
-// ccbox binary exists, so it can't be a ccbox subcommand (the embed needs
-// dist/ccboxtools in place first).
+// Command toolsbuild builds the ccboxtools binary with the canonical flags (pkg/build).
+// It can't be a ccbox subcommand: ccbox embeds the binary it builds.
 package main
 
 import (
@@ -18,20 +16,25 @@ import (
 func main() {
 	goarch := flag.String("goarch", "", "image arch of the ccboxtools binary (required)")
 	out := flag.String("o", "", "output path (required)")
+	isOverlay := flag.Bool("overlay", false,
+		"also write a go build -overlay at <o>.overlay.json so ccbox's go:embed reads <o> instead of dist/ccboxtools")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	if err := run(ctx, stop, *goarch, *out); err != nil {
+	if err := run(ctx, stop, *goarch, *out, *isOverlay); err != nil {
 		log.Errorf("%v", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, stop context.CancelFunc, goarch, out string) error {
+func run(ctx context.Context, stop context.CancelFunc, goarch, out string, isOverlay bool) error {
 	defer stop()
 
 	if goarch == "" || out == "" {
 		return errors.New("both -goarch and -o are required")
 	}
-	return build.Build(ctx, goarch, out)
+	if err := build.Build(ctx, goarch, out); err != nil || !isOverlay {
+		return err
+	}
+	return build.WriteOverlay(out)
 }

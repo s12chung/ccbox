@@ -8,6 +8,10 @@ Run `ccbox` from a repo root to run the harness CLI in a Docker container. `ccbo
 - Configurable [protective host-mounts](#protective-mounts) to the container
 - Full control over harness configuration, including adding your own
 
+## Install
+
+`brew install s12chung/tap/ccbox` (Linux amd64/arm64, macOS arm64), or a binary from the [releases](https://github.com/s12chung/ccbox/releases). Needs [Docker](https://docs.docker.com/get-started/get-docker/).
+
 ## Config
 
 Your first run of a harness CLI will create the CLI's config folder in `~/.ccbox`.

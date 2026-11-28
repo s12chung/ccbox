@@ -99,10 +99,10 @@ func init() {
 
 // builtinRuntimes is every built-in runtime, sorted by name.
 var builtinRuntimes = []Runtime{
-	// Go: vanity imports, module proxy, checksum db, toolchain mirror
+	// Go: vanity imports, module proxy, checksum db, toolchain mirror, goreleaser's update feed
 	{
 		Name:              "go",
-		Domains:           []string{"golang.org", "proxy.golang.org", "sum.golang.org", "dl.google.com", "storage.googleapis.com"},
+		Domains:           []string{"golang.org", "proxy.golang.org", "sum.golang.org", "dl.google.com", "storage.googleapis.com", "goreleaser.com"},
 		MiseTool:          mise.Tool{Name: "go"},
 		MiseToolsOptional: []mise.Tool{{Name: "golangci-lint"}},
 		EnvVars:           map[string]string{"GOBIN": "/home/ccbox/go/bin"}, // mise sets its own GOBIN

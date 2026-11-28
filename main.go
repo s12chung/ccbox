@@ -19,8 +19,11 @@ import (
 //go:embed all:docker/* dist/ccboxtools
 var embedBuildContext embed.FS
 
+// set by goreleaser's ldflags; "dev" under make build
+var version = "dev"
+
 func main() {
-	err := cmd.Execute(embedBuildContext)
+	err := cmd.Execute(embedBuildContext, version)
 	if code, ok := errs.ExitCode(err); ok {
 		os.Exit(code)
 	}

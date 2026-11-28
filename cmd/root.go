@@ -87,9 +87,10 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// Execute runs the CLI
-func Execute(buildContext embed.FS) error {
+// Execute runs the CLI; version is the build's, shown by --version
+func Execute(buildContext embed.FS, version string) error {
 	embedBuildContext = buildContext
+	rootCmd.Version = version
 	return rootCmd.Execute()
 }
 

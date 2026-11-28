@@ -144,6 +144,7 @@ func TestAliasSections(t *testing.T) {
 		"#   - sum.golang.org",
 		"#   - dl.google.com",
 		"#   - storage.googleapis.com",
+		"#   - goreleaser.com",
 		"",
 		"# ccbox-node-runtime:",
 		"#   - registry.npmjs.org",
