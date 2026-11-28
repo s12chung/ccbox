@@ -53,21 +53,21 @@ func TestFromEnv_Root(t *testing.T) {
 	assert.Equal(t, "0.9.2", pkgDir.Version) // the config's ask lands on the pkgDir
 }
 
-func TestForPkgInfo_UnknownArtifact(t *testing.T) {
+func TestForPkgInfo_UnknownExtract(t *testing.T) {
 	// unrepresentable via the validated config, so Go-constructed only
 	info := pkginfo.PkgInfo{
 		Name: "claude",
-		ReleaseURL: &pkginfo.ReleaseURL{
+		HTTP: &pkginfo.HTTP{
 			URL:      "https://example.dev",
 			JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".url"},
-			Artifact: &pkginfo.Artifact{Type: "rpm", RelBin: "bin/claude"},
+			Extract:  &pkginfo.Extract{Type: "rpm", RelBin: "bin/claude"},
 		},
 	}
 
 	_, err := ForPkgInfo(info, t.TempDir())
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `unknown artifact type "rpm"`)
+	assert.Contains(t, err.Error(), `unknown extract type "rpm"`)
 }
 
 func TestPkgDir_Settle_Installs(t *testing.T) {

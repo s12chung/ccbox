@@ -18,9 +18,9 @@ func TestPkgInfo_Validate(t *testing.T) {
 		{
 			"both install sources",
 			PkgInfo{
-				Name:       "claude",
-				Npm:        &Npm{Package: "a"},
-				ReleaseURL: &ReleaseURL{URL: "https://x", DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"}},
+				Name: "claude",
+				Npm:  &Npm{Package: "a"},
+				HTTP: &HTTP{URL: "https://x", DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"}},
 			},
 			[]string{"OneNotNil"},
 		},
@@ -114,7 +114,7 @@ func TestIsPinned(t *testing.T) {
 }
 
 func TestFromJSON_BadFormat(t *testing.T) {
-	body := `{"name":"z","version_url":{"url":"https://z",` +
+	body := `{"name":"z","http":{"url":"https://z",` +
 		`"jq_schema":{"format":"xml","version":".version","download_url":".url"}}}`
 	_, err := FromJSON(body)
 	require.Error(t, err)
@@ -122,7 +122,7 @@ func TestFromJSON_BadFormat(t *testing.T) {
 }
 
 func TestFromJSON_BadSelector(t *testing.T) {
-	body := `{"name":"z","version_url":{"url":"https://z",` +
+	body := `{"name":"z","http":{"url":"https://z",` +
 		`"jq_schema":{"format":"yaml","version":".version]","download_url":".url"}}}`
 	_, err := FromJSON(body)
 	require.Error(t, err)

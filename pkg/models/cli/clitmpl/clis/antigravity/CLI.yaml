@@ -1,5 +1,5 @@
 # Antigravity (Google)
-version_url:
+http:
   url: "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_$goarch.json"
   jq_schema:
     format: json
@@ -8,7 +8,7 @@ version_url:
     sha512:
       selector: ".sha512"
       encoding: hex
-  artifact:
+  extract:
     type: targz
     rel_bin: antigravity
 

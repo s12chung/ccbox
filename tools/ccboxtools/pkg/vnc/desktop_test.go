@@ -10,20 +10,20 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/artifact"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/installer"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/vnc/vncdeps"
 )
 
-// failingGUIApp is Go-constructed only: the config's validation rejects the artifact
+// failingGUIApp is Go-constructed only: the config's validation rejects the extract
 // type, so the install fails before any download
 var failingGUIApp = &pkginfo.GUIPkgInfo{
 	PkgInfo: pkginfo.PkgInfo{
 		Name: "app",
-		ReleaseURL: &pkginfo.ReleaseURL{
+		HTTP: &pkginfo.HTTP{
 			URL:      "https://example.dev/manifest",
 			JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".url"},
-			Artifact: &pkginfo.Artifact{Type: "rpm", RelBin: "opt/App/app"},
+			Extract:  &pkginfo.Extract{Type: "rpm", RelBin: "opt/App/app"},
 		},
 	},
 	DesktopName: "App",
@@ -36,7 +36,7 @@ func writeDesktopScript(t *testing.T) string {
 	desktopFile := filepath.Join(t.TempDir(), "desktop-started")
 	script := filepath.Join(t.TempDir(), "desktop")
 	require.NoError(t, os.WriteFile(script,
-		[]byte("#!/bin/sh\n: > "+desktopFile+"\n"), artifact.ExecFileMode))
+		[]byte("#!/bin/sh\n: > "+desktopFile+"\n"), installer.ExecFileMode))
 	t.Setenv("PATH", filepath.Dir(script))
 	return desktopFile
 }
@@ -100,5 +100,5 @@ func TestSetupDesktop_ErrorsWhenInstallFails(t *testing.T) {
 	_, err := SetupDesktop(t.Context(), &pkginfo.VNCInfo{GUIApp: failingGUIApp})
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `unknown artifact type "rpm"`)
+	assert.Contains(t, err.Error(), `unknown extract type "rpm"`)
 }

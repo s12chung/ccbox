@@ -102,7 +102,7 @@ func TestLoadUser(t *testing.T) {
 		}{
 			{name: "mycli", body: userCliYAML}, // sanity: a good cli does merge
 			{name: "bad", body: "bogus: true\n"},
-			{name: "dual", body: "npm:\n  package: x\nversion_url:\n  url: y\n"},
+			{name: "dual", body: "npm:\n  package: x\nhttp:\n  url: y\n"},
 			{name: "filecfg", body: userCliYAML, configs: map[string]string{"config": "junk"}}, // seed config is a file
 		} {
 			t.Run(tt.name, func(t *testing.T) { testLoadUserSkips(t, tt.name, tt.body, tt.configs) })
@@ -170,10 +170,10 @@ func testLoadUserSkips(t *testing.T, name, body string, configs map[string]strin
 // validCliYAML is a valid CLI.yaml, mutated one bad field at a time in parseRejectsTests
 const validCliYAML = "npm:\n  package: mycli\nconfig_dir: \".mycli\"\ncmd: \"mycli\"\n"
 
-// TestParseCLI_ReleaseURLDoc loads a jq_schema version_url: the selector
+// TestParseCLI_HTTPDoc loads a jq_schema http source: the selector
 // must parse at load, not on first install.
-func TestParseCLI_ReleaseURLDoc(t *testing.T) {
-	body := "version_url:\n" +
+func TestParseCLI_HTTPDoc(t *testing.T) {
+	body := "http:\n" +
 		"  url: \"https://zcode.z.ai/api/v1/releases/electron/manifest\"\n" +
 		"  jq_schema:\n" +
 		"    format: yaml\n" +
@@ -184,9 +184,8 @@ func TestParseCLI_ReleaseURLDoc(t *testing.T) {
 
 	c, err := parseCLI("mycli", []byte(body), false)
 	require.NoError(t, err)
-	rel := c.ReleaseURL
-	assert.Equal(t, "yaml", rel.JQSchema.Format)
-	assert.Equal(t, ".version", rel.JQSchema.Version)
+	assert.Equal(t, "yaml", c.HTTP.JQSchema.Format)
+	assert.Equal(t, ".version", c.HTTP.JQSchema.Version)
 }
 
 func TestParseCLI_Rejects(t *testing.T) {
@@ -197,11 +196,11 @@ func TestParseCLI_Rejects(t *testing.T) {
 	}{
 		{
 			"no install source", "cmd: mycli\n",
-			[]string{"CLI.PkgInfo.OneNotNil", "must have exactly one of [Npm ReleaseURL] non-nil, got []"},
+			[]string{"CLI.PkgInfo.OneNotNil", "must have exactly one of [Npm HTTP] non-nil, got []"},
 		},
 		{
-			"both install sources", "npm:\n  package: mycli\nversion_url:\n  url: https://x\n",
-			[]string{"CLI.PkgInfo.OneNotNil", "must have exactly one of [Npm ReleaseURL] non-nil, got [Npm ReleaseURL]"},
+			"both install sources", "npm:\n  package: mycli\nhttp:\n  url: https://x\n",
+			[]string{"CLI.PkgInfo.OneNotNil", "must have exactly one of [Npm HTTP] non-nil, got [Npm HTTP]"},
 		},
 		{
 			"empty npm package", "npm:\n  package: \"\"\n",
@@ -212,29 +211,29 @@ func TestParseCLI_Rejects(t *testing.T) {
 			[]string{"Npm.Package.Match"},
 		},
 		{
-			"no download source", "version_url:\n  url: https://x\n",
-			[]string{"ReleaseURL.OneNotNil", "must have exactly one of [DownloadTemplate JQSchema] non-nil, got []"},
+			"no download source", "http:\n  url: https://x\n",
+			[]string{"HTTP.OneNotNil", "must have exactly one of [DownloadTemplate JQSchema] non-nil, got []"},
 		},
 		{
-			"jq schema on template mode", "version_url:\n  url: https://x\n  download_template:\n    x64_url: https://x\n    arm64_url: https://x\n" +
+			"jq schema on template mode", "http:\n  url: https://x\n  download_template:\n    x64_url: https://x\n    arm64_url: https://x\n" +
 				"  jq_schema:\n    format: yaml\n    version: \".version\"\n    download_url: \".url\"\n",
-			[]string{"ReleaseURL.OneNotNil", "must have exactly one of [DownloadTemplate JQSchema] non-nil, got [DownloadTemplate JQSchema]"},
+			[]string{"HTTP.OneNotNil", "must have exactly one of [DownloadTemplate JQSchema] non-nil, got [DownloadTemplate JQSchema]"},
 		},
 		{
-			"non-https version_url url", "version_url:\n  url: \"ftp://x\"\n  download_template:\n    x64_url: https://x\n    arm64_url: https://x\n",
+			"non-https http url", "http:\n  url: \"ftp://x\"\n  download_template:\n    x64_url: https://x\n    arm64_url: https://x\n",
 			[]string{"URL.Match"},
 		},
 		{
-			"non-https download_template", "version_url:\n  url: https://x\n  download_template:\n    x64_url: \"ftp://x\"\n    arm64_url: https://x\n",
+			"non-https download_template", "http:\n  url: https://x\n  download_template:\n    x64_url: \"ftp://x\"\n    arm64_url: https://x\n",
 			[]string{"X64URL.Match"},
 		},
 		{
-			"bad jq format", "version_url:\n  url: https://x\n" +
+			"bad jq format", "http:\n  url: https://x\n" +
 				"  jq_schema:\n    format: xml\n    version: \".version\"\n    download_url: \".url\"\n",
 			[]string{"Format.OneOf"},
 		},
 		{
-			"bad jq selector", "version_url:\n  url: https://x\n" +
+			"bad jq selector", "http:\n  url: https://x\n" +
 				"  jq_schema:\n    format: yaml\n    version: \".version]\"\n    download_url: \".url\"\n",
 			[]string{"JQExpr"},
 		},
@@ -331,29 +330,29 @@ func TestCLI_PkgInfoJSON(t *testing.T) {
 	// the CLI_PKGINFO env JSON each CLI's install source renders
 	body, err := MustFor("pi").PkgInfoJSON()
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"name":"pi","npm":{"package":"@earendil-works/pi-coding-agent"},"version_url":null}`, body)
+	assert.JSONEq(t, `{"name":"pi","npm":{"package":"@earendil-works/pi-coding-agent"},"http":null}`, body)
 
 	body, err = MustFor("antigravity").PkgInfoJSON()
 	require.NoError(t, err)
 	const updaterHost = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_$goarch.json"
-	assert.JSONEq(t, `{"name":"antigravity","npm":null,"version_url":{"url":"`+updaterHost+`",`+
+	assert.JSONEq(t, `{"name":"antigravity","npm":null,"http":{"url":"`+updaterHost+`",`+
 		`"download_template":null,"jq_schema":{"format":"json","version":".version","download_url":".url",`+
 		`"sha512":{"selector":".sha512","encoding":"hex"}},`+
-		`"artifact":{"type":"targz","rel_bin":"antigravity"}}}`, body)
+		`"extract":{"type":"targz","rel_bin":"antigravity"}}}`, body)
 
 	// no embedded cli uses a download template, so construct one
-	releaser := CLI{PkgInfo: pkginfo.PkgInfo{Name: "mycli", ReleaseURL: &pkginfo.ReleaseURL{
+	httpCli := CLI{PkgInfo: pkginfo.PkgInfo{Name: "mycli", HTTP: &pkginfo.HTTP{
 		URL: "https://mycli.dev/stable",
 		DownloadTemplate: &pkginfo.DownloadTemplate{
 			X64URL:   "https://mycli.dev/mycli-$version-linux-x86_64",
 			Arm64URL: "https://mycli.dev/mycli-$version-linux-aarch64",
 		},
 	}}}
-	body, err = releaser.PkgInfoJSON()
+	body, err = httpCli.PkgInfoJSON()
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"name":"mycli","npm":null,"version_url":{"url":"https://mycli.dev/stable",`+
+	assert.JSONEq(t, `{"name":"mycli","npm":null,"http":{"url":"https://mycli.dev/stable",`+
 		`"download_template":{"x64_url":"https://mycli.dev/mycli-$version-linux-x86_64",`+
-		`"arm64_url":"https://mycli.dev/mycli-$version-linux-aarch64"},"jq_schema":null,"artifact":null}}`, body)
+		`"arm64_url":"https://mycli.dev/mycli-$version-linux-aarch64"},"jq_schema":null,"extract":null}}`, body)
 }
 
 func TestEnv(t *testing.T) {

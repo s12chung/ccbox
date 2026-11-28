@@ -10,13 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestReleaseURL_ArchedURL(t *testing.T) {
+func TestHTTP_ArchedURL(t *testing.T) {
 	arch := "x64"
 	if runtime.GOARCH == "arm64" {
 		arch = "arm64"
 	}
 
-	r := ReleaseURL{URL: "https://x.ai/manifest?platform=linux-$arch"}
+	r := HTTP{URL: "https://x.ai/manifest?platform=linux-$arch"}
 	assert.Equal(t, "https://x.ai/manifest?platform=linux-"+arch, r.ArchedURL())
 
 	r.URL = "https://x.ai/manifests/linux_$goarch.json"
@@ -29,15 +29,15 @@ func TestReleaseURL_ArchedURL(t *testing.T) {
 	assert.Equal(t, r.URL, r.ArchedURL())
 }
 
-func TestReleaseURL_Validate(t *testing.T) {
+func TestHTTP_Validate(t *testing.T) {
 	tests := []struct {
 		name string
-		urls ReleaseURL
+		src  HTTP
 		want []string
 	}{
 		{
 			"ok template",
-			ReleaseURL{
+			HTTP{
 				URL: "https://x.ai/cli/stable",
 				DownloadTemplate: &DownloadTemplate{
 					X64URL:   "https://x.ai/cli/grok-$version-linux-x86_64",
@@ -48,7 +48,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"ok manifest deb",
-			ReleaseURL{
+			HTTP{
 				URL: "https://zcode.z.ai/manifest/linux-$arch",
 				JQSchema: &JQSchema{
 					Format:      "yaml",
@@ -59,13 +59,13 @@ func TestReleaseURL_Validate(t *testing.T) {
 						Encoding: "base64",
 					},
 				},
-				Artifact: &Artifact{Type: "deb", RelBin: "opt/ZCode/zcode"},
+				Extract: &Extract{Type: "deb", RelBin: "opt/ZCode/zcode"},
 			},
 			nil,
 		},
 		{
 			"jq with template",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				JQSchema:         &JQSchema{Format: "json", Version: ".path"},
@@ -74,7 +74,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"sha512 with template",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://x.ai/cli/stable",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				JQSchema:         &JQSchema{Format: "yaml", Version: ".version", Sha512: &Sha512Pin{Selector: ".sha512"}},
@@ -83,14 +83,14 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"no download source",
-			ReleaseURL{
+			HTTP{
 				URL: "https://zcode.z.ai/manifest",
 			},
 			[]string{"OneNotNil"},
 		},
 		{
 			"template-nil-without-download_url",
-			ReleaseURL{
+			HTTP{
 				URL:      "https://zcode.z.ai/manifest",
 				JQSchema: &JQSchema{Format: "yaml", Version: ".version"},
 			},
@@ -98,7 +98,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"non-https url",
-			ReleaseURL{
+			HTTP{
 				URL:              "http://x.ai/cli/stable",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 			},
@@ -106,33 +106,33 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"non-https template",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://x.ai/cli/stable",
 				DownloadTemplate: &DownloadTemplate{X64URL: "ftp://x", Arm64URL: "https://x"},
 			},
 			[]string{"X64URL.Match"},
 		},
 		{
-			"unknown artifact type",
-			ReleaseURL{
+			"unknown extract type",
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
-				Artifact:         &Artifact{Type: "rpm", RelBin: "opt/ZCode/zcode"},
+				Extract:          &Extract{Type: "rpm", RelBin: "opt/ZCode/zcode"},
 			},
 			[]string{"Type.OneOf"},
 		},
 		{
-			"artifact-without-rel_bin",
-			ReleaseURL{
+			"extract-without-rel_bin",
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
-				Artifact:         &Artifact{Type: "deb"},
+				Extract:          &Extract{Type: "deb"},
 			},
 			[]string{"RelBin.Present"},
 		},
 		{
 			"bad jq format",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				JQSchema:         &JQSchema{Format: "xml", Version: ".version"},
@@ -141,7 +141,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"empty jq version",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				JQSchema:         &JQSchema{Format: "yaml"},
@@ -150,7 +150,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"bad jq selector",
-			ReleaseURL{
+			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				JQSchema:         &JQSchema{Format: "yaml", Version: ".version]"},
@@ -159,7 +159,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 		},
 		{
 			"bad download_url selector",
-			ReleaseURL{
+			HTTP{
 				URL:      "https://zcode.z.ai/manifest",
 				JQSchema: &JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".files["},
 			},
@@ -168,7 +168,7 @@ func TestReleaseURL_Validate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			errMap := firm.ValidateAny(tt.urls)
+			errMap := firm.ValidateAny(tt.src)
 			if tt.want == nil {
 				assert.Nil(t, errMap.ToNil())
 				return

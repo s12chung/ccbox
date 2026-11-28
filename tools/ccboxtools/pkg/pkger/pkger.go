@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/artifact"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/dler"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/installer"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/npm"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
@@ -30,39 +30,39 @@ func ForPkgInfo(info pkginfo.PkgInfo) (Pkger, error) {
 	switch {
 	case info.Npm != nil:
 		return npm.New(info.Name, *info.Npm), nil
-	default: // info is validated: exactly one of Npm/ReleaseURL is set
-		d, err := pkgerize(*info.ReleaseURL)
+	default: // info is validated: exactly one of Npm/HTTP is set
+		d, err := pkgerize(*info.HTTP)
 		if err != nil {
 			return nil, err
 		}
-		installer, err := newInstaller(*info.ReleaseURL, info.Name)
+		inst, err := newInstaller(*info.HTTP, info.Name)
 		if err != nil {
 			return nil, err
 		}
-		return FilePkger{name: info.Name, Downloader: d, Installer: installer}, nil
+		return FilePkger{name: info.Name, Downloader: d, Installer: inst}, nil
 	}
 }
 
-// pkgerize returns the download source for the pkginfo.ReleaseURL, its url's
+// pkgerize returns the download source for the pkginfo.HTTP, its url's
 // $arch resolved for the running arch
-func pkgerize(rel pkginfo.ReleaseURL) (Downloader, error) {
-	if rel.DownloadTemplate == nil {
-		return dler.NewJQ(rel.ArchedURL(), rel.JQSchema)
+func pkgerize(src pkginfo.HTTP) (Downloader, error) {
+	if src.DownloadTemplate == nil {
+		return dler.NewJQ(src.ArchedURL(), src.JQSchema)
 	}
-	return dler.NewURLTemplate(rel.ArchedURL(), *rel.DownloadTemplate), nil
+	return dler.NewURLTemplate(src.ArchedURL(), *src.DownloadTemplate), nil
 }
 
-func newInstaller(rel pkginfo.ReleaseURL, name string) (Installer, error) {
-	if rel.Artifact == nil {
-		return artifact.NewRawBin(name), nil
+func newInstaller(src pkginfo.HTTP, name string) (Installer, error) {
+	if src.Extract == nil {
+		return installer.NewRawBin(name), nil
 	}
-	switch rel.Artifact.Type {
+	switch src.Extract.Type {
 	case "deb":
-		return artifact.NewDeb(rel.Artifact.RelBin), nil
+		return installer.NewDeb(src.Extract.RelBin), nil
 	case "targz":
-		return artifact.NewTarGz(rel.Artifact.RelBin), nil
+		return installer.NewTarGz(src.Extract.RelBin), nil
 	default: // unrepresentable via firm-validated config; Go-constructed configs hit it
-		return nil, fmt.Errorf("pkger: unknown artifact type %q", rel.Artifact.Type)
+		return nil, fmt.Errorf("pkger: unknown extract type %q", src.Extract.Type)
 	}
 }
 

@@ -1,4 +1,4 @@
-package artifact
+package installer
 
 import (
 	"compress/gzip"

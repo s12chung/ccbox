@@ -45,18 +45,18 @@ func TestVNCInfoFromJSON(t *testing.T) {
 			VNCInfo{GUIApp: &GUIPkgInfo{PkgInfo: PkgInfo{Name: "app", Npm: &Npm{Package: "app"}}}},
 		},
 		{
-			"gui app with release_url and launch wiring",
-			`{"gui_app":{"name":"zcode","version_url":{"url":"https://z",` +
+			"gui app with http source and launch wiring",
+			`{"gui_app":{"name":"zcode","http":{"url":"https://z",` +
 				`"jq_schema":{"format":"yaml","version":".version","download_url":".url"},` +
-				`"artifact":{"type":"deb","rel_bin":"opt/Z/z"}},"args":["--no-sandbox"],"desktop_name":"ZCode"}}`,
+				`"extract":{"type":"deb","rel_bin":"opt/Z/z"}},"args":["--no-sandbox"],"desktop_name":"ZCode"}}`,
 			VNCInfo{
 				GUIApp: &GUIPkgInfo{
 					PkgInfo: PkgInfo{
 						Name: "zcode",
-						ReleaseURL: &ReleaseURL{
+						HTTP: &HTTP{
 							URL:      "https://z",
 							JQSchema: &JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".url"},
-							Artifact: &Artifact{Type: "deb", RelBin: "opt/Z/z"},
+							Extract:  &Extract{Type: "deb", RelBin: "opt/Z/z"},
 						},
 					},
 					Args:        []string{"--no-sandbox"},

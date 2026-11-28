@@ -19,10 +19,10 @@ import (
 var debInfo = pkginfo.GUIPkgInfo{
 	PkgInfo: pkginfo.PkgInfo{
 		Name: "app",
-		ReleaseURL: &pkginfo.ReleaseURL{
+		HTTP: &pkginfo.HTTP{
 			URL:      "https://example.dev/manifest",
 			JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".url"},
-			Artifact: &pkginfo.Artifact{Type: "deb", RelBin: "opt/App/app"},
+			Extract:  &pkginfo.Extract{Type: "deb", RelBin: "opt/App/app"},
 		},
 	},
 	Args:        []string{"--no-sandbox"},

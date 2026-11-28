@@ -40,7 +40,7 @@ var App = GUIApp{
 	GUIPkgInfo: pkginfo.GUIPkgInfo{
 		PkgInfo: pkginfo.PkgInfo{
 			Name: "zcode",
-			ReleaseURL: &pkginfo.ReleaseURL{
+			HTTP: &pkginfo.HTTP{
 				// stable (1) lags bare requests (no device_mid); preview (3) ships buggy releases
 				URL: "https://zcode.z.ai/api/v1/releases/electron/manifest?platform=linux-$arch&channel=1",
 				JQSchema: &pkginfo.JQSchema{
@@ -52,7 +52,7 @@ var App = GUIApp{
 						Encoding: "base64",
 					},
 				},
-				Artifact: &pkginfo.Artifact{Type: "deb", RelBin: "opt/ZCode/zcode"},
+				Extract: &pkginfo.Extract{Type: "deb", RelBin: "opt/ZCode/zcode"},
 			},
 		},
 		// electron's sandbox needs the user namespaces the container lacks

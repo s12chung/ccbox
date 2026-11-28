@@ -1,6 +1,6 @@
 # Claude Code (Anthropic)
 
-# Installs via npm; To download via http instead, use version_url block — see the antigravity example
+# Installs via npm; To download via http instead, use the http block — see the antigravity example
 npm:
   package: "@anthropic-ai/claude-code"
 

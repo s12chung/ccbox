@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/artifact"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/dler"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/installer"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkger/npm"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
@@ -29,7 +29,7 @@ func TestForPkgInfo(t *testing.T) {
 	defer srv.Close()
 
 	t.Run("version url", func(t *testing.T) {
-		p, err := ForPkgInfo(pkginfo.PkgInfo{Name: "grok", ReleaseURL: &pkginfo.ReleaseURL{
+		p, err := ForPkgInfo(pkginfo.PkgInfo{Name: "grok", HTTP: &pkginfo.HTTP{
 			URL:              srv.URL,
 			DownloadTemplate: &pkginfo.DownloadTemplate{X64URL: srv.URL, Arm64URL: srv.URL},
 		}})
@@ -39,17 +39,17 @@ func TestForPkgInfo(t *testing.T) {
 		filePkger, ok := p.(FilePkger)
 		require.True(t, ok)
 		assert.IsType(t, dler.URLTemplate{}, filePkger.Downloader)
-		assert.IsType(t, artifact.RawBin{}, filePkger.Installer)
+		assert.IsType(t, installer.RawBin{}, filePkger.Installer)
 		assert.Equal(t, "grok", filePkger.RelBin())
 	})
 
 	t.Run("manifest deb", func(t *testing.T) {
 		p, err := ForPkgInfo(pkginfo.PkgInfo{
 			Name: "zcode",
-			ReleaseURL: &pkginfo.ReleaseURL{
+			HTTP: &pkginfo.HTTP{
 				URL:      srv.URL + "/manifest",
 				JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version", DownloadURL: ".url"},
-				Artifact: &pkginfo.Artifact{Type: "deb", RelBin: "opt/ZCode/zcode"},
+				Extract:  &pkginfo.Extract{Type: "deb", RelBin: "opt/ZCode/zcode"},
 			},
 		})
 		require.NoError(t, err)
@@ -58,12 +58,12 @@ func TestForPkgInfo(t *testing.T) {
 		filePkger, ok := p.(FilePkger)
 		require.True(t, ok)
 		assert.IsType(t, dler.JQ{}, filePkger.Downloader)
-		assert.IsType(t, artifact.Deb{}, filePkger.Installer)
+		assert.IsType(t, installer.Deb{}, filePkger.Installer)
 		assert.Equal(t, "opt/ZCode/zcode", filePkger.RelBin())
 	})
 
 	t.Run("no download source", func(t *testing.T) {
-		_, err := ForPkgInfo(pkginfo.PkgInfo{Name: "grok", ReleaseURL: &pkginfo.ReleaseURL{
+		_, err := ForPkgInfo(pkginfo.PkgInfo{Name: "grok", HTTP: &pkginfo.HTTP{
 			URL: "https://x",
 		}})
 		assert.ErrorContains(t, err, "no download_template or jq_schema download_url")
@@ -73,22 +73,22 @@ func TestForPkgInfo(t *testing.T) {
 func TestPkgerize_ConfigError(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
-		rel     pkginfo.ReleaseURL
+		src     pkginfo.HTTP
 		wantErr string
 	}{
 		{
 			"no download source",
-			pkginfo.ReleaseURL{URL: "https://x"},
+			pkginfo.HTTP{URL: "https://x"},
 			"no download_template or jq_schema download_url",
 		},
 		{
 			"download_url missing",
-			pkginfo.ReleaseURL{URL: "https://x", JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version"}},
+			pkginfo.HTTP{URL: "https://x", JQSchema: &pkginfo.JQSchema{Format: "yaml", Version: ".version"}},
 			"no download_template or jq_schema download_url",
 		},
 		{
 			"unknown jq format",
-			pkginfo.ReleaseURL{
+			pkginfo.HTTP{
 				URL:      "https://x",
 				JQSchema: &pkginfo.JQSchema{Format: "xml", Version: ".version", DownloadURL: ".url"},
 			},
@@ -96,7 +96,7 @@ func TestPkgerize_ConfigError(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := pkgerize(tt.rel)
+			_, err := pkgerize(tt.src)
 			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
@@ -114,12 +114,12 @@ func TestFilePkger_Install(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	d, err := pkgerize(pkginfo.ReleaseURL{
+	d, err := pkgerize(pkginfo.HTTP{
 		URL:              srv.URL + "/stable",
 		DownloadTemplate: &pkginfo.DownloadTemplate{X64URL: srv.URL + "/grok-$version-x64", Arm64URL: srv.URL + "/grok-$version-arm64"},
 	})
 	require.NoError(t, err)
-	p := FilePkger{Downloader: d, Installer: artifact.NewRawBin("grok"), name: "grok"}
+	p := FilePkger{Downloader: d, Installer: installer.NewRawBin("grok"), name: "grok"}
 
 	dir := t.TempDir()
 	require.NoError(t, p.Install(t.Context(), dir, "1.0.5"))
@@ -149,12 +149,12 @@ func TestFilePkger_Latest(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	d, err := pkgerize(pkginfo.ReleaseURL{
+	d, err := pkgerize(pkginfo.HTTP{
 		URL:              srv.URL,
 		DownloadTemplate: &pkginfo.DownloadTemplate{X64URL: srv.URL, Arm64URL: srv.URL},
 	})
 	require.NoError(t, err)
-	p := FilePkger{Downloader: d, Installer: artifact.NewRawBin("grok"), name: "grok"}
+	p := FilePkger{Downloader: d, Installer: installer.NewRawBin("grok"), name: "grok"}
 	v, err := p.Latest(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "1.2.3", v)

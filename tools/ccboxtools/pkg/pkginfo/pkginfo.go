@@ -60,11 +60,11 @@ func IsPinned(version string) bool { return versionRe.MatchString(version) }
 var VersionRule = rule.Or(rule.Equal[string]{To: LatestVersion}, rule.Match{Regexp: versionRe})
 
 // PkgInfo describes a CLI's install source: its name plus exactly one of Npm or
-// ReleaseURL. It travels to the container as the CLI_PKGINFO env JSON.
+// HTTP. It travels to the container as the CLI_PKGINFO env JSON.
 type PkgInfo struct {
-	Name       string      `json:"name"        yaml:"name"`
-	Npm        *Npm        `json:"npm"         yaml:"npm"`
-	ReleaseURL *ReleaseURL `json:"version_url" yaml:"version_url"`
+	Name string `json:"name" yaml:"name"`
+	Npm  *Npm   `json:"npm"  yaml:"npm"`
+	HTTP *HTTP  `json:"http" yaml:"http"`
 }
 
 // Npm installs package from the npm registry, latest or an exact version.
@@ -74,11 +74,11 @@ type Npm struct {
 
 func init() {
 	firm.MustRegisterType(firm.NewDefinition[PkgInfo]().
-		ValidatesSelf(rule.OneNotNil{Fields: []string{"Npm", "ReleaseURL"}}).
+		ValidatesSelf(rule.OneNotNil{Fields: []string{"Npm", "HTTP"}}).
 		Validates(firm.RuleMap{
-			"Name":       {rule.Match{Regexp: regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)}},
-			"Npm":        {firm.Backed()},
-			"ReleaseURL": {firm.Backed()},
+			"Name": {rule.Match{Regexp: regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)}},
+			"Npm":  {firm.Backed()},
+			"HTTP": {firm.Backed()},
 		}))
 	firm.MustRegisterType(firm.NewDefinition[Npm]().Validates(firm.RuleMap{
 		// npm package name, scoped or not, e.g. @anthropic-ai/claude-code

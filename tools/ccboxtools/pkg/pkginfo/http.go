@@ -11,20 +11,24 @@ import (
 	"github.com/s12chung/firm/rule"
 )
 
-// ReleaseURL installs from a URL whose body resolves the version: a bare-version
-// endpoint, or a structured document queried with a jq selector (JQSchema).
-type ReleaseURL struct {
-	// URL's $arch and $goarch placeholders; ArchedURL substitutes them
-	URL              string            `json:"url"               yaml:"url"`
+// HTTP installs the CLI from a https URL.
+type HTTP struct {
+	// URL is the version endpoint — a bare version when DownloadTemplate is set, a
+	// manifest when JQSchema is. $arch and $goarch per ArchedURL
+	URL string `json:"url" yaml:"url"`
+
+	// DownloadTemplate and JQSchema are the two modes — exactly one is set, else rejected at load
 	DownloadTemplate *DownloadTemplate `json:"download_template" yaml:"download_template"`
 	JQSchema         *JQSchema         `json:"jq_schema"         yaml:"jq_schema"`
-	Artifact         *Artifact         `json:"artifact"          yaml:"artifact"`
+
+	// Extract is nil when the downloaded file is the executable
+	Extract *Extract `json:"extract" yaml:"extract"`
 }
 
 // ArchedURL returns URL with $arch substituted by the running arch's vendor name
 // (x64/arm64) and $goarch by its Go name (amd64/arm64); a url without either
 // passes through.
-func (r ReleaseURL) ArchedURL() string {
+func (r HTTP) ArchedURL() string {
 	arch, ok := map[string]string{"amd64": "x64", "arm64": "arm64"}[runtime.GOARCH]
 	if !ok {
 		return r.URL
@@ -32,11 +36,10 @@ func (r ReleaseURL) ArchedURL() string {
 	return strings.NewReplacer("$arch", arch, "$goarch", runtime.GOARCH).Replace(r.URL)
 }
 
-// DownloadTemplate carries the per-arch download URL templates; a literal $version
-// is substituted at download.
+// DownloadTemplate carries the per-arch download URL templates.
 type DownloadTemplate struct {
-	X64URL   string `json:"x64_url"   yaml:"x64_url"`
-	Arm64URL string `json:"arm64_url" yaml:"arm64_url"`
+	X64URL   string `json:"x64_url"   yaml:"x64_url"`   // a literal $version is substituted at download
+	Arm64URL string `json:"arm64_url" yaml:"arm64_url"` // a literal $version is substituted at download
 }
 
 // JQSchema queries the manifest's document with jq selectors.
@@ -53,22 +56,22 @@ type Sha512Pin struct {
 	Encoding string `json:"encoding" yaml:"encoding"` // base64 (StdEncoding) or hex
 }
 
-// Artifact is a packaged download: Type names the unpacker, RelBin is the
-// executable's path inside the extracted tree.
-type Artifact struct {
+// Extract is the packaged download's unpacking: Type names the unpacker, RelBin
+// is the executable's path inside the extracted tree.
+type Extract struct {
 	Type   string `json:"type"    yaml:"type"`
 	RelBin string `json:"rel_bin" yaml:"rel_bin"`
 }
 
 func init() {
 	https := rule.Match{Regexp: regexp.MustCompile(`^https://\S+$`)}
-	firm.MustRegisterType(firm.NewDefinition[ReleaseURL]().
+	firm.MustRegisterType(firm.NewDefinition[HTTP]().
 		ValidatesSelf(rule.OneNotNil{Fields: []string{"DownloadTemplate", "JQSchema"}}).
 		Validates(firm.RuleMap{
 			"URL":              {https},
 			"DownloadTemplate": {firm.Backed()},
 			"JQSchema":         {firm.Backed()},
-			"Artifact":         {firm.Backed()},
+			"Extract":          {firm.Backed()},
 		}))
 	firm.MustRegisterType(firm.NewDefinition[DownloadTemplate]().Validates(firm.RuleMap{
 		"X64URL":   {https},
@@ -84,7 +87,7 @@ func init() {
 		"Selector": {jqExpr{}, rule.Present{}},
 		"Encoding": {rule.OneOf[string]{Values: []string{"base64", "hex"}}},
 	}))
-	firm.MustRegisterType(firm.NewDefinition[Artifact]().Validates(firm.RuleMap{
+	firm.MustRegisterType(firm.NewDefinition[Extract]().Validates(firm.RuleMap{
 		"Type":   {rule.OneOf[string]{Values: []string{"deb", "targz"}}},
 		"RelBin": {rule.Present{}},
 	}))
