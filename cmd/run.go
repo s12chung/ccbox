@@ -13,6 +13,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/cli/clitmpl"
+	"github.com/s12chung/ccbox/pkg/prompt"
 	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/seed"
@@ -41,6 +42,9 @@ func init() {
 // run builds the image, then boots the devbox streaming its logs to the foreground —
 // run and proxy both land here
 func run(ctx context.Context, proxyOptions *docker.ProxyOptions) error {
+	if err := prompt.ConfirmRun(miseState.isUserLevelSeeded); err != nil {
+		return err
+	}
 	if err := build(ctx, config.IsVNC()); err != nil {
 		return err
 	}
@@ -66,7 +70,7 @@ func prepareRun(proxyOptions *docker.ProxyOptions) (docker.RunOptions, func() er
 		return docker.RunOptions{}, nil, err
 	}
 
-	options, clean, err := dmap.NewRunMap(config, miseRuntimes.CacheVolumes(), tagByProject).RunOptions(proxyOptions)
+	options, clean, err := dmap.NewRunMap(config, miseRuntimes.CacheVolumes(), miseState.isProjectLevel).RunOptions(proxyOptions)
 	if err != nil {
 		log.WarnErr("clean run files", clean()) // a render failure cleans its begun shares
 		return docker.RunOptions{}, nil, err

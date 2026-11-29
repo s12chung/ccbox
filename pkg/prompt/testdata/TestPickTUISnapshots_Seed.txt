@@ -1,7 +1,6 @@
 # HarnessCLI
 
   Select a harness CLI
-  see ~/.ccbox/config/clis/README.md to plug your own
 
   ❯ ○ antigravity
     ○ claude
@@ -38,5 +37,15 @@
     [ ] npm:playwright (with chrome)
 
     Save to ~/.ccbox/mise.toml
+
+  ↑/↓ move • enter select • esc quit
+
+# GateBuild
+
+  Build and exec the devbox now?
+  Your mise selections are at ~/.ccbox/mise.toml to review
+
+  ❯ No
+    Yes
 
   ↑/↓ move • enter select • esc quit

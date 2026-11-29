@@ -5,13 +5,11 @@ package prompt
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/models/cli"
-	"github.com/s12chung/ccbox/pkg/models/cli/clitmpl"
 	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/size"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
@@ -57,7 +55,6 @@ func HarnessCLI(clis []cli.CLI) (string, error) {
 	var picked cliModel
 	err := runFn(pick.NewRunner(pick.RunnerOptions{
 		Header:          "Select a harness CLI",
-		Subtext:         []string{fmt.Sprintf("see %s to plug your own", userdir.Tilde(filepath.Join(clitmpl.UserDir(), "README.md")))},
 		SubmitLabel:     "Save to " + userdir.Tilde(cfg.UserConfigFile()),
 		RequireSelected: true,
 	}, pick.NewPicker(cliModels(clis))), &picked)

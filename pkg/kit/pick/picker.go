@@ -9,30 +9,37 @@ func NewPicker[M Model](items []M) Picker {
 	return &picker[M]{items: items, selected: -1}
 }
 
-// picker is the single-pick parts: the items, the one marked with the circle
+// picker is the single-pick parts: the items, the one marked white
 type picker[M Model] struct {
 	items    []M
-	selected int // -1 is nothing marked yet
+	selected int  // -1 is nothing marked yet
+	bullets  bool // the rows carry their circle bullets, set by NewRunner on a submit-row run
 }
 
 func (p *picker[M]) rows() int { return len(p.items) }
 
-// render draws the items, the marked one circled
+// render draws the items, the marked one white
 func (p *picker[M]) render(cursor int, focused bool) []string {
 	rows := make([]string, len(p.items))
 	for i, item := range p.items {
-		circle, style := "○", defaultStyle
+		bullet, style := "", defaultStyle
+		if p.bullets {
+			bullet = "○ "
+		}
 		if i == p.selected {
-			circle, style = "◉", strongStyle
+			bullet, style = "◉ ", strongStyle
 		}
 		mark := "  "
 		if focused && i == cursor {
 			mark = strongStyle.Render("❯ ")
 		}
-		rows[i] = mark + circle + " " + style.Render(item.Name()) + hintSuffix(item.Hint())
+		rows[i] = mark + bullet + style.Render(item.Name()) + hintSuffix(item.Hint())
 	}
 	return rows
 }
+
+// setBullets marks the rows with their circle bullets — the run's one submit row asks for them
+func (p *picker[M]) setBullets(on bool) { p.bullets = on }
 
 // enter marks the cursor's item
 func (p *picker[M]) enter(cursor int) { p.selected = cursor }

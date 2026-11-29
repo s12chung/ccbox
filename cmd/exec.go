@@ -8,6 +8,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/dmap"
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/pkg/prompt"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
@@ -44,6 +45,9 @@ func execSession(ctx context.Context, mode dmap.ExecMode) error {
 		return err
 	}
 	if !running {
+		if err := prompt.ConfirmExec(miseState.isUserLevelSeeded); err != nil {
+			return err
+		}
 		if err := build(ctx, config.IsVNC()); err != nil {
 			return err
 		}

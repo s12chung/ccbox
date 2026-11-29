@@ -27,12 +27,15 @@ var (
 type RunnerOptions struct {
 	Header      string
 	Subtext     []string
-	SubmitLabel string
+	SubmitLabel string // empty: no submit row — the run closes on the pick
 
 	// RequireSelected keeps the submit row gray and out of the cursor's path until every
 	// picker has its pick
 	RequireSelected bool
 }
+
+// hasSubmitRow reports the run closes on its one submit row
+func (o RunnerOptions) hasSubmitRow() bool { return o.SubmitLabel != "" }
 
 // Runner is the prompt chrome over the stacked pickers, closed by the one
 // submit row
@@ -41,10 +44,18 @@ type Runner struct {
 	pickers []*pickerModel
 }
 
+// bulletTaker is the Picker whose rows take the run's submit-row bullets
+type bulletTaker interface {
+	setBullets(on bool)
+}
+
 // NewRunner is the chrome over the pickers, asked in order
 func NewRunner(opts RunnerOptions, pickers ...Picker) Runner {
 	r := Runner{opts: opts, pickers: make([]*pickerModel, len(pickers))}
 	for i, pk := range pickers {
+		if bt, ok := pk.(bulletTaker); ok && opts.hasSubmitRow() {
+			bt.setBullets(true)
+		}
 		r.pickers[i] = &pickerModel{Picker: pk}
 	}
 	return r
@@ -160,6 +171,9 @@ func (s *stackModel) key(msg tea.KeyMsg) tea.Cmd {
 		}
 		m := s.models[s.focus]
 		m.enter(m.cursor)
+		if !s.opts.hasSubmitRow() {
+			return tea.Quit
+		}
 	}
 	return nil
 }
@@ -191,7 +205,11 @@ func (s *stackModel) move(step int) {
 
 // cross lands the cursor on the run's slot i
 func (s *stackModel) cross(i int, step int) {
-	if slots := len(s.models) + 1; i < 0 || i >= slots { // +1 for the submit row
+	slots := len(s.models)
+	if s.opts.hasSubmitRow() {
+		slots++
+	}
+	if i < 0 || i >= slots {
 		i = (i + slots) % slots
 	}
 	if i == len(s.models) { // the submit row
@@ -253,8 +271,11 @@ func (s *stackModel) View() string {
 		}
 		lines = append(lines, m.render(m.cursor, i == s.focus)...)
 	}
-	body := strings.Join(lines, "\n") + "\n\n" + s.submitRow() + "\n\n" +
-		lightStyle.Render("↑/↓ move • enter select • esc quit")
+	body := strings.Join(lines, "\n")
+	if s.opts.hasSubmitRow() {
+		body += "\n\n" + s.submitRow()
+	}
+	body += "\n\n" + lightStyle.Render("↑/↓ move • enter select • esc quit")
 	body = lipgloss.NewStyle().PaddingLeft(2).Render(body)
 	return lipgloss.Place(s.width, s.height, lipgloss.Left, lipgloss.Center, body)
 }

@@ -1,28 +1,22 @@
 package pick
 
-import (
-	"errors"
-)
+// YesNo is the confirm's two answers as Models
+type YesNo bool
 
-// yesNo is Confirm's two answers as Models — the pick itself is the bool
-type yesNo bool
-
-func (y yesNo) Name() string {
+// Name is the answer's label
+func (y YesNo) Name() string {
 	if y {
 		return "Yes"
 	}
 	return "No"
 }
-func (y yesNo) Hint() string { return "" }
 
-// Confirm asks a yes/no question as a TUI list of the two answers, returning
-// true only on "Yes". Quitting the prompt answers no too.
-func Confirm(question string) (bool, error) {
-	var answer yesNo
-	err := NewRunner(RunnerOptions{Header: question, SubmitLabel: "Confirm"},
-		NewPicker([]yesNo{false, true})).Run(&answer)
-	if err != nil && !errors.Is(err, ErrCanceled) {
-		return false, err
-	}
-	return bool(answer), nil
+// Hint is always empty
+func (y YesNo) Hint() string { return "" }
+
+// ConfirmRunner is the yes/no confirm's Runner — the question over the two
+// answers, No under the cursor; either answer closes the run
+func ConfirmRunner(question string, subtext ...string) Runner {
+	return NewRunner(RunnerOptions{Header: question, Subtext: subtext},
+		NewPicker([]YesNo{false, true}))
 }

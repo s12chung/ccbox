@@ -17,18 +17,20 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
 
-// TestSnapshots_InitialRun pins the initial run's two prompts to one golden.
-func TestSnapshots_InitialRun(t *testing.T) {
+// TestPickTUISnapshots_Seed pins the initial run's three prompts to one golden:
+// the two seed asks, then the build gate's confirm
+func TestPickTUISnapshots_Seed(t *testing.T) {
 	views := captureViews(t)
 
 	_, err := HarnessCLI(cli.All())
 	require.NoError(t, err)
 	_, _, err = MiseTools(mise.UserConfigPath(), mise.SeedToolState())
 	require.NoError(t, err)
+	require.NoError(t, ConfirmExec(true))
 
-	require.Len(t, *views, 2)
-	got := snapshot("HarnessCLI", (*views)[0]) + "\n" + snapshot("MiseTools", (*views)[1])
-	assert.Equal(t, golden(t, "TestSnapshots_InitialRun.txt", got), got)
+	require.Len(t, *views, 3)
+	got := snapshot("HarnessCLI", (*views)[0]) + "\n" + snapshot("MiseTools", (*views)[1]) + "\n" + snapshot("GateBuild", (*views)[2])
+	assert.Equal(t, golden(t, "TestPickTUISnapshots_Seed.txt", got), got)
 }
 
 // captureViews stubs the prompt run headless, returning each prompt's view as

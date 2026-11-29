@@ -17,7 +17,7 @@
 
 ## Quickstart
 
-- Install and run [Docker][docker]
+- Install and run [Docker Desktop][docker]
 - Install `ccbox` from the [releases][releases], or:
 
 ```bash
@@ -33,7 +33,7 @@ cd ~/my-project
 ccbox
 ```
 
-`ccbox --help` lists available commands.
+This is the onboarding [Terminal UI][tui]. `ccbox --help` lists available commands.
 
 ## Devboxes
 
@@ -85,8 +85,9 @@ By default, a dynamic `AGENTS.tmpl.md` is provided, which renders to `AGENTS.md`
 [tinyproxy]: https://tinyproxy.github.io
 [networking]: tools/ccboxtools/pkg/security/proxy/network.go
 
-[docker]: https://docs.docker.com/get-started/get-docker/
+[docker]: https://docs.docker.com/get-docker/desktop/
 [releases]: https://github.com/s12chung/ccbox/releases
+[tui]: pkg/prompt/testdata/TestPickTUISnapshots_Seed.txt
 
 [agents_admin]: pkg/dmap/share/admin.md
 [proxied_admin]: pkg/dmap/share/admin.proxied.md

@@ -13,6 +13,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/dmap/share"
 	"github.com/s12chung/ccbox/pkg/dockerfile"
 	"github.com/s12chung/ccbox/pkg/kit/cobrakit"
+	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/mise"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/provider"
@@ -21,6 +22,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/util/flagptr"
 	"github.com/s12chung/ccbox/pkg/util/must"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/errs"
 )
 
 // embedBuildContext is injected from main — package main can't be imported; it holds
@@ -39,7 +41,10 @@ var flags struct {
 var (
 	config       *cfg.Config          // layered config (user < project < flags)
 	miseRuntimes runtime.MiseRuntimes // the picked mise config's runtime selection
-	tagByProject bool                 // whether the project carries its own mise config
+	miseState    struct {             // the run's mise-config state
+		isProjectLevel    bool // whether the project carries its own mise config
+		isUserLevelSeeded bool // whether this run seeded the user mise config
+	}
 )
 
 var rootCmd = &cobra.Command{
@@ -88,16 +93,16 @@ var rootCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		tagByProject = osutil.Present(mise.ProjectConfigPath(config.ProjectDir()))
+		miseState.isProjectLevel = osutil.Present(mise.ProjectConfigPath(config.ProjectDir()))
 		return prompt.ProjectDirSize(config.ProjectDir())
 	},
 }
 
-// Execute runs the CLI; version is the build's, shown by --version
+// Execute runs the CLI
 func Execute(buildContext embed.FS, version string) error {
 	embedBuildContext = buildContext
-	rootCmd.Version = version
-	return rootCmd.Execute()
+	rootCmd.Version = version                                                    // build version
+	return errs.Swallow(rootCmd.Execute(), prompt.ErrDeclined, pick.ErrCanceled) // these are not errors
 }
 
 func init() {
@@ -133,7 +138,8 @@ func rootSeed(ctx context.Context) error {
 	if err := safeSeedUserConfig(ctx); err != nil {
 		return err
 	}
-	_, err := seedMiseConfig(ctx, mise.UserConfigPath())
+	var err error
+	miseState.isUserLevelSeeded, err = seedMiseConfig(ctx, mise.UserConfigPath())
 	return err
 }
 

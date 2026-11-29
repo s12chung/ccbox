@@ -47,11 +47,11 @@ var miseInitCmd = &cobra.Command{
 	Short: "Pick the project's tools and write a starter mise.toml",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		path := mise.ProjectConfigPath(config.ProjectDir())
-		seeded, err := seedMiseConfig(cmd.Context(), path)
+		isSeeded, err := seedMiseConfig(cmd.Context(), path)
 		if err != nil {
 			return err
 		}
-		if seeded {
+		if isSeeded {
 			log.Infof("wrote %s", path)
 		}
 		return nil

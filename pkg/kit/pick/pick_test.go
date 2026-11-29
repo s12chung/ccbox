@@ -55,6 +55,17 @@ func TestRunner_View(t *testing.T) {
 		"",
 		"  ↑/↓ move • enter select • esc quit",
 	}, trimmedLines(view))
+
+	// no submit row: the run closes on the pick, the rows go bare
+	view = NewRunner(RunnerOptions{Header: "pick one"}, NewPicker(testModels("pi", "claude"))).View()
+	assert.Equal(t, []string{
+		"  pick one",
+		"",
+		"  ❯ pi",
+		"    claude",
+		"",
+		"  ↑/↓ move • enter select • esc quit",
+	}, trimmedLines(view))
 }
 
 func key(t *testing.T, s *stackModel, k tea.KeyType) {
@@ -134,6 +145,35 @@ func TestStackModel_UpdateMovesOverGraySubmit(t *testing.T) {
 	key(t, s, tea.KeyUp)
 	assert.Equal(t, 0, s.focus)
 	assert.Equal(t, 1, w.cursor, "wraps up over the gray submit row to the last row")
+}
+
+func TestStackModel_UpdateMovesWithoutSubmitRow(t *testing.T) {
+	// no submit slot: the cursor wraps within the items alone
+	s := stack(RunnerOptions{Header: "pick one"}, NewPicker(testModels("no", "yes")))
+	w := s.models[0]
+
+	key(t, s, tea.KeyDown)
+	key(t, s, tea.KeyDown)
+	assert.Equal(t, 0, s.focus)
+	assert.Equal(t, 0, w.cursor, "wraps down to the first item")
+}
+
+func TestStackModel_UpdateEnterWithoutSubmitRow(t *testing.T) {
+	p := NewPicker(testModels("no", "yes"))
+	s := stack(RunnerOptions{Header: "pick one"}, p)
+
+	// enter on the item itself closes the run, its mark read back
+	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd, "the pick closes the run")
+	var choice testModel
+	require.NoError(t, p.respond(&choice))
+	assert.Equal(t, testModel{name: "no"}, choice)
+
+	s.models[0].cursor = 1
+	_, cmd = s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd)
+	require.NoError(t, p.respond(&choice))
+	assert.Equal(t, testModel{name: "yes"}, choice)
 }
 
 func TestStackModel_UpdateCancelKeys(t *testing.T) {

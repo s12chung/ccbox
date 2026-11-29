@@ -9,12 +9,18 @@ import (
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/dockerfile"
 	"github.com/s12chung/ccbox/pkg/mise"
+	"github.com/s12chung/ccbox/pkg/prompt"
 )
 
 var buildCmd = &cobra.Command{
 	Use:   "build",
 	Short: "Build the devbox image",
-	RunE:  func(cmd *cobra.Command, _ []string) error { return build(cmd.Context(), buildVNC) },
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := prompt.ConfirmBuild(miseState.isUserLevelSeeded); err != nil {
+			return err
+		}
+		return build(cmd.Context(), buildVNC)
+	},
 }
 
 // buildVNC is `build --vnc`: the image's desktop variant
@@ -43,6 +49,6 @@ func build(ctx context.Context, serveVNC bool) error {
 		return err
 	}
 
-	buildMap := dmap.NewBuildMap(projectDir, tagByProject, serveVNC)
+	buildMap := dmap.NewBuildMap(projectDir, miseState.isProjectLevel, serveVNC)
 	return docker.Build(ctx, buildContext, buildMap.Options())
 }
