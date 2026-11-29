@@ -18,7 +18,13 @@
 ## Quickstart
 
 - Install and run [Docker][docker]
-- Install `ccbox` (Linux amd64/arm64, macOS arm64) from the [releases][releases] or `brew install s12chung/tap/ccbox`
+- Install `ccbox` from the [releases][releases], or:
+
+```bash
+brew install s12chung/tap/ccbox
+```
+
+macOS arm64 and Linux amd64/arm64 only.
 
 ```bash
 cd ~/my-project
@@ -27,7 +33,7 @@ cd ~/my-project
 ccbox
 ```
 
-`ccbox help` lists available commands. `ccbox completion bash/fish/powershell/zsh --help` for autocompletion setup.
+`ccbox --help` lists available commands.
 
 ## Devboxes
 

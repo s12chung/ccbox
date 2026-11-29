@@ -33,6 +33,9 @@ homebrew_casks:
       token: "{{ .Env.TAP_TOKEN }}"
     binaries:
       - ccbox
+    generate_completions_from_executable:
+      shell_parameter_format: cobra
+      shells: [bash, zsh, fish]
     homepage: https://github.com/s12chung/ccbox
     description: A mise-managed, egress-restricted devbox for LLM harnesses.
     caveats: |

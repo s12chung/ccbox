@@ -62,6 +62,12 @@ var rootCmd = &cobra.Command{
 		if cmd.CalledAs() == cobra.ShellCompRequestCmd || cmd.CalledAs() == cobra.ShellCompNoDescRequestCmd {
 			return nil
 		}
+		// Called by goreleaser for brew installs headlessly, where seeding/loading breaks
+		for cur := cmd; cur != nil; cur = cur.Parent() {
+			if cur.Name() == "completion" {
+				return nil
+			}
+		}
 
 		if err := rootSeed(cmd.Context()); err != nil {
 			return err
@@ -106,7 +112,14 @@ func init() {
 		return cli.Names(), cobra.ShellCompDirectiveNoFileComp
 	}))
 
-	rootCmd.AddCommand(runCmd, execCmd, buildCmd, proxyCmd, cleanCmd, psCmd, configCmd, doctorCmd, miseCmd)
+	// remove "help" command to avoid confusion with --help: https://github.com/spf13/cobra/issues/587
+	rootCmd.SetHelpCommand(&cobra.Command{Hidden: true})
+	cobrakit.AddGroupedCommands(rootCmd, []cobrakit.Group{
+		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, proxyCmd, runCmd, psCmd}},
+		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, cleanCmd}},
+		{ID: "config", Title: "Config:", Cmds: []*cobra.Command{configCmd, miseCmd}},
+		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd}},
+	})
 }
 
 // rootSeed seeds the user-level harness state if missing

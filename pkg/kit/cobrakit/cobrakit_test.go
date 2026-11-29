@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWithinCmd(t *testing.T) {
@@ -33,4 +34,30 @@ func TestWithinCmd(t *testing.T) {
 			assert.Equal(t, tt.want, WithinCmd(tt.cmd, root))
 		})
 	}
+}
+
+func TestAddGroupedCommands(t *testing.T) {
+	// alphabetical order differs from registration, so view order is observable
+	first, second := &cobra.Command{Use: "zeta"}, &cobra.Command{Use: "alpha"}
+	third, fourth := &cobra.Command{Use: "mud"}, &cobra.Command{Use: "aardvark"}
+	root := &cobra.Command{Use: "root"}
+
+	AddGroupedCommands(root, []Group{
+		{ID: "one", Title: "One:", Cmds: []*cobra.Command{first, second}},
+		{ID: "two", Title: "Two:", Cmds: []*cobra.Command{third, fourth}},
+	})
+
+	groups := root.Groups()
+	require.Len(t, groups, 2)
+	assert.Equal(t, "One:", groups[0].Title)
+	assert.Equal(t, "Two:", groups[1].Title)
+
+	cmds := root.Commands()
+	names := make([]string, 0, len(cmds))
+	for _, c := range cmds {
+		names = append(names, c.Name())
+	}
+	assert.Equal(t, []string{"zeta", "alpha", "mud", "aardvark"}, names)
+	assert.Equal(t, "one", first.GroupID)
+	assert.Equal(t, "two", fourth.GroupID)
 }
