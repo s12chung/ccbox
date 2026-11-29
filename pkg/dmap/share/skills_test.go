@@ -31,7 +31,6 @@ func TestSafeSeedSkills_SeedsMissing(t *testing.T) {
 
 func TestSafeSeedSkills_KeepsExisting(t *testing.T) {
 	testutil.Home(t)
-	require.NoError(t, os.MkdirAll(SkillsDir(), osutil.Dir))
 	seeded := filepath.Join(SkillsDir(), "pdf-tools")
 	require.NoError(t, os.MkdirAll(seeded, osutil.Dir))
 

@@ -21,6 +21,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/util/fsutil"
 	"github.com/s12chung/ccbox/pkg/util/mfs"
 	"github.com/s12chung/ccbox/pkg/util/must"
+	"github.com/s12chung/ccbox/pkg/util/osutil"
 )
 
 const (
@@ -51,6 +52,9 @@ func UserTree() Tree { return Tree{fsys: userFS(), isUserDefined: true} }
 
 // UserDir is the host dir of the user clis tree: ~/.ccbox/config/clis
 func UserDir() string { return filepath.Join(modelset.UserConfigDir(), clisDir) }
+
+// SafeSeedUserDir seeds the user dir when missing
+func SafeSeedUserDir() error { return os.MkdirAll(UserDir(), osutil.Dir) }
 
 // Load parses each clis/<cli> dir's CLI.yaml into a T via parse — which owns the
 // struct and its validation — named after its dir, ordered by name, ignoring files

@@ -16,6 +16,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/mise"
 	"github.com/s12chung/ccbox/pkg/models/cli"
+	"github.com/s12chung/ccbox/pkg/models/cli/clitmpl"
 	"github.com/s12chung/ccbox/pkg/models/provider"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
 	"github.com/s12chung/ccbox/pkg/prompt"
@@ -133,6 +134,15 @@ func rootSeed(ctx context.Context) error {
 		return err
 	}
 	if err := share.SafeSeedSkills(); err != nil {
+		return err
+	}
+	if err := clitmpl.SafeSeedUserDir(); err != nil {
+		return err
+	}
+	if err := provider.SafeSeedUserDir(); err != nil {
+		return err
+	}
+	if err := runtime.SafeSeedUserDir(); err != nil {
 		return err
 	}
 	if err := safeSeedUserConfig(ctx); err != nil {

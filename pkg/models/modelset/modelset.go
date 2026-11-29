@@ -12,6 +12,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/fsutil"
 	"github.com/s12chung/ccbox/pkg/util/must"
+	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
@@ -91,8 +92,11 @@ func (s *Set[T]) LoadBuiltins() { s.items = s.Builtins }
 // All lists every known model, sorted by name
 func (s *Set[T]) All() []T { return slices.Clone(s.items) }
 
-// UserDir is the host dir of the user drop-ins: ~/.ccbox/config/<dir>.
+// UserDir is the host dir of the user drop-ins: ~/.ccbox/config/<dir>
 func (s *Set[T]) UserDir() string { return filepath.Join(userConfigDir, s.Dir) }
+
+// SafeSeedUserDir seeds the user dir when missing
+func (s *Set[T]) SafeSeedUserDir() error { return os.MkdirAll(s.UserDir(), osutil.Dir) }
 
 // AliasedKeyed is a model keyed by name and addressable by allowlist alias
 type AliasedKeyed interface {

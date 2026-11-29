@@ -68,6 +68,26 @@ func embedCliNames(t *testing.T) []string {
 	return names
 }
 
+func TestSafeSeedUserDir_SeedsMissing(t *testing.T) {
+	resetUserConfigDir(t)
+	require.NoError(t, SafeSeedUserDir())
+
+	info, err := os.Stat(UserDir())
+	require.NoError(t, err)
+	assert.True(t, info.IsDir())
+	assert.Equal(t, osutil.Dir, info.Mode().Perm())
+}
+
+func TestSafeSeedUserDir_KeepsExisting(t *testing.T) {
+	resetUserConfigDir(t)
+	seeded := filepath.Join(UserDir(), "mycli")
+	require.NoError(t, os.MkdirAll(seeded, osutil.Dir))
+
+	require.NoError(t, SafeSeedUserDir())
+
+	assert.DirExists(t, seeded, "the seeded dir is never touched")
+}
+
 func TestLoad_Walk(t *testing.T) {
 	t.Run("user tree warns per bad and stray dir, ignoring stray files", func(t *testing.T) {
 		dir := resetUserConfigDir(t)

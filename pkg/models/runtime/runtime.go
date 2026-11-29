@@ -33,6 +33,9 @@ var set = &modelset.AliasedSet[Runtime]{
 // Set is the runtime set
 func Set() *modelset.AliasedSet[Runtime] { return set }
 
+// SafeSeedUserDir seeds the user dir when missing
+func SafeSeedUserDir() error { return set.SafeSeedUserDir() }
+
 // Runtime is a language runtime and everything the image knows about it: the
 // egress wall domains its toolchain talks to, and the image state the build
 // composes from.

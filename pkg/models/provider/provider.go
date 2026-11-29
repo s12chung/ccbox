@@ -29,6 +29,9 @@ var set = &modelset.AliasedSet[Provider]{
 // Set is the provider set
 func Set() *modelset.AliasedSet[Provider] { return set }
 
+// SafeSeedUserDir seeds the user dir when missing
+func SafeSeedUserDir() error { return set.SafeSeedUserDir() }
+
 // Provider is an LLM API provider and the egress wall domains its API talks to.
 type Provider struct {
 	// Name names the provider; its alias derives from it. A user provider's name

@@ -178,6 +178,30 @@ func TestSet_UserDir(t *testing.T) {
 	assert.Equal(t, "/home/me/.ccbox/config/widgets", set.UserDir())
 }
 
+func TestSet_SafeSeedUserDir_SeedsMissing(t *testing.T) {
+	SetUserConfigDir(t.TempDir())
+	t.Cleanup(func() { SetUserConfigDir(userdir.ConfigDir()) })
+	set := &Set[widget]{Dir: widgetsDir}
+	require.NoError(t, set.SafeSeedUserDir())
+
+	info, err := os.Stat(set.UserDir())
+	require.NoError(t, err)
+	assert.True(t, info.IsDir())
+	assert.Equal(t, osutil.Dir, info.Mode().Perm())
+}
+
+func TestSet_SafeSeedUserDir_KeepsExisting(t *testing.T) {
+	SetUserConfigDir(t.TempDir())
+	t.Cleanup(func() { SetUserConfigDir(userdir.ConfigDir()) })
+	set := &Set[widget]{Dir: widgetsDir}
+	seeded := filepath.Join(set.UserDir(), "custom")
+	require.NoError(t, os.MkdirAll(seeded, osutil.Dir))
+
+	require.NoError(t, set.SafeSeedUserDir())
+
+	assert.DirExists(t, seeded, "the seeded dir is never touched")
+}
+
 func TestAliasedSet_Aliases(t *testing.T) {
 	set := newTestSet(builtinWidgets)
 
