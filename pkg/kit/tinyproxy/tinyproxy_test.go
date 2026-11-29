@@ -16,7 +16,7 @@ func TestLevelColor(t *testing.T) {
 		LevelColor(pkginfo.ProxyMuxName+": INFO     Jun 22 21:45:16.558 [1]: listening"))
 
 	assert.Empty(t, LevelColor("boot: installing"), "the boot's own lines uncolored")
-	assert.Empty(t, LevelColor(pkginfo.ProxyMuxName+": DEBUG    something"), "unknown level uncolored")
+	assert.Empty(t, LevelColor(pkginfo.ProxyMuxName+": TRACE    something"), "unknown level uncolored")
 	assert.Empty(t, LevelColor(pkginfo.ProxyMuxName+":"), "a tagless-body line uncolored")
 	assert.Empty(t, LevelColor("   "), "blank line uncolored")
 }

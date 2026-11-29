@@ -14,8 +14,9 @@ var levelColors = map[string]term.Color{
 	"ERROR":    term.ColorRed,
 	"WARNING":  term.ColorYellow,
 	"NOTICE":   term.ColorGreen,
-	"CONNECT":  term.ColorCyan,
-	"INFO":     term.ColorDim,
+	"DEBUG":    term.ColorCyan,
+	"CONNECT":  term.ColorDim,
+	"INFO":     term.ColorDim, // Log Level set to not appear
 }
 
 // LevelColor tints tinyproxy's log lines by level; the boot's own lines stay
