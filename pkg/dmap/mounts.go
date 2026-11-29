@@ -118,7 +118,7 @@ func readOnlyGlobBinds(projectDir string, relPaths []string) []docker.Mount {
 	return binds
 }
 
-// readOnlyBinds binds each host dir read-only at its container mount, sorted by the mount for
+// readOnlyBinds binds each host path read-only at its container mount, sorted by the mount for
 // a deterministic spec.
 func readOnlyBinds(binds map[string]string) []docker.Mount {
 	hosts := slices.SortedFunc(maps.Keys(binds), func(a, b string) int {

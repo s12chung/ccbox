@@ -44,7 +44,7 @@ var (
 	// ImageRef is a docker image ref with its tag
 	ImageRef = rule.Match{Regexp: regexp.MustCompile(
 		`^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*:[a-zA-Z0-9][a-zA-Z0-9._-]*$`)}
-	// bindPath is a read_only_binds host dir or container mount: absolute (/…) or
+	// bindPath is a read_only_binds host path or container mount: absolute (/…) or
 	// home-relative (~/…), segmented like MaskPath to bar ".." traversal
 	bindPath = rule.Match{Regexp: regexp.MustCompile(
 		`^(~/|/)([^/~]*[^./~][^/~]*)(/[^/~]*[^./~][^/~]*)*$`)}

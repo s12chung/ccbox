@@ -189,6 +189,16 @@ func TestConfig_ReadOnlyBinds(t *testing.T) {
 		}, c.ReadOnlyBindsAbsent())
 	})
 
+	t.Run("a host file mounts like a dir", func(t *testing.T) {
+		home := testutil.Home(t)
+		require.NoError(t, os.WriteFile(filepath.Join(home, ".gitconfig"), nil, osutil.File))
+
+		c := loadBindsConfig(t, map[string]string{"~/.gitconfig": "/home/ccbox/.gitconfig"})
+
+		assert.Equal(t, map[string]string{filepath.Join(home, ".gitconfig"): "/home/ccbox/.gitconfig"}, c.ReadOnlyBindsPresent())
+		assert.Nil(t, c.ReadOnlyBindsAbsent())
+	})
+
 	t.Run("the expansion caches, the present-filter re-stats", func(t *testing.T) {
 		home := testutil.Home(t)
 

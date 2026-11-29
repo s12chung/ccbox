@@ -236,12 +236,11 @@ func TestConfig_renderTmpl(t *testing.T) {
 	}
 }
 
-// docsConfig is the user seed with every section set
+// docsConfig is the user seed plus the sections the docs shows live
 func docsConfig() *config {
 	c := userSeedConfig("pi", testImages)
 	c.DefaultVariant = &defaultVariant{PortBindings: &portBindings{TCP: "3000,8000,5173"}}
 	c.HostGateway = &hostGateway{TCP: "5432"}
-	c.VNC = &vnc{Enabled: new(true)}
 	return c
 }
 

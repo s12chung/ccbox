@@ -21,7 +21,7 @@ read_only_globs:
   # - .conf
 
 read_only_binds:
-  # gitconfig: enabled # special value that binds the XDG git config dir
+  # gitconfig: enabled # Special value that binds the host's XDG git config dir (~/.config/git)
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 

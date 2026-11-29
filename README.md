@@ -8,7 +8,7 @@
 - Pluggable CLIs, providers, and runtimes - built in, or bring your own:
   - LLM harness CLIs ([skill][cli_skill]) - Antigravity, Claude Code, OpenCode, and Pi are built in with defaults and safeguards
   - Model providers ([skill][provider_skill]) - [a bunch][providers] are built in
-  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, and Rust are built in with lint tooling
+  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, and Rust are built in with optional lint tooling; only NodeJS is required
 - Hardened:
   - Unprivileged user, no root, disposable container (key [identity src][identity] and [seccomp src][seccomp])
   - Configurable filesystem and ENV var access (see [config file][config])
@@ -37,7 +37,7 @@ Container creation can be foregrounded via `ccbox proxy`/`ccbox run`, streaming 
 
 The host can access container ports via `port_bindings`. The container can access host ports via `host_gateway`. Conflicts error out.
 
-`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `forward_env` for ENV vars. Base images and harness CLI versions are configurable. See documented [config file][config] for more.
+`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `forward_env` for ENV vars. See documented [config file][config] for more.
 
 See the [`adminSection`][agents_admin] of `AGENTS.tmpl.md` for notes on persistence.
 
@@ -45,7 +45,7 @@ We lock down as much as possible, but trust anything you bind-mount into the con
 
 ## Egress Wall (Proxy)
 
-Execs run in a netns through [tinyproxy][tinyproxy], which forwards an allowlist of domains. The allowlist is configurable with `ccbox-*` aliases for runtimes, providers, and applicable harness. `ccbox config defaults` prints these alias expansions.
+Execs run in a netns through [tinyproxy][tinyproxy], which forwards only to an allowlist of domains. Runtimes, providers, and harnesses have allowlists too, which are accessible via `ccbox-*` aliases. `ccbox config defaults` prints expansions for these aliases.
 
 To disable the proxy, use `ccbox run`, `--no-proxy`, or set the config. The proxy is reloadable via `ccbox proxy reload`.
 

@@ -28,7 +28,7 @@ read_only_globs: [
 ]
 
 read_only_binds:
-  gitconfig: enabled # special value that binds the XDG git config dir
+  gitconfig: enabled # Special value that binds the host's XDG git config dir (~/.config/git)
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 
@@ -41,8 +41,8 @@ proxy:
   enabled: true
   allowlist:
     - ccbox-defaults # shared tooling domains
-    - ccbox-all-runtimes # every runtime's domains (node, python, go, rust)
-    - ccbox-set-harness # the selected CLI's — and on --vnc, the GUI app's
-    # - ccbox-anthropic-provider # anthropic's API domains (also ccbox-openai-provider, xai, zai, etc.)
-    # - ccbox-all-providers # every provider's domains
+    - ccbox-all-runtimes # every runtime's domains
+    - ccbox-set-harness # the selected CLI's and VNC's GUI app domains
+    # - ccbox-anthropic-provider
+    # - ccbox-all-providers
     # - example.com

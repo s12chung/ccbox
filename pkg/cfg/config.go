@@ -41,7 +41,7 @@ type Config struct {
 	TmpfsMasks     []string          // project-relative paths to mask with a writable tmpfs
 	VolumeMasks    []string          // project-relative dirs to mask with a persistent per-project volume
 	ReadOnlyGlobs  []string          // project-relative globs to re-mount read-only
-	ReadOnlyBinds  map[string]string // host dir → container mount dir, bound read-only
+	ReadOnlyBinds  map[string]string // host path → container mount path, bound read-only
 	ForwardEnv     []string          // host env vars forwarded into the container
 	Proxy          *Proxy            // the egress wall's section; nil runs without it
 
@@ -229,7 +229,7 @@ func (c *Config) ManyReadOnlyMatches() bool {
 	return globkit.ManyMatches(c.projectDir, c.readOnlyGlobsMatchers()...)
 }
 
-// ReadOnlyBindsExpanded resolves the raw binds to host dir → container mount.
+// ReadOnlyBindsExpanded resolves the raw binds to host path → container mount path.
 func (c *Config) ReadOnlyBindsExpanded() map[string]string {
 	if c.expandedReadOnlyBinds == nil {
 		c.expandedReadOnlyBinds = expand.Map(c.ReadOnlyBinds,
@@ -248,12 +248,12 @@ func (c *Config) ReadOnlyBindsExpanded() map[string]string {
 	return c.expandedReadOnlyBinds
 }
 
-// ReadOnlyBindsPresent filters ReadOnlyBindsExpanded() to the host dirs present on disk
+// ReadOnlyBindsPresent filters ReadOnlyBindsExpanded() to the host paths present on disk
 func (c *Config) ReadOnlyBindsPresent() map[string]string {
 	return presentKeys(c.ReadOnlyBindsExpanded())
 }
 
-// ReadOnlyBindsAbsent filters ReadOnlyBindsExpanded() to the host dirs NOT present on disk
+// ReadOnlyBindsAbsent filters ReadOnlyBindsExpanded() to the host paths NOT present on disk
 func (c *Config) ReadOnlyBindsAbsent() map[string]string {
 	return absentKeys(c.ReadOnlyBindsExpanded(), c.ReadOnlyBindsPresent())
 }
@@ -362,11 +362,11 @@ func (c *Config) RunConfigJSON() (string, error) {
 	return string(body), nil
 }
 
-// presentKeys filters binds to the keys present as dirs on disk
+// presentKeys filters binds to the keys present on disk, file or dir
 func presentKeys(binds map[string]string) map[string]string {
 	present := make(map[string]string, len(binds))
 	for key, value := range binds {
-		if info, err := os.Stat(key); err == nil && info.IsDir() { // #nosec G703 -- key is the user's own dir
+		if _, err := os.Stat(key); err == nil { // #nosec G703 -- key is the user's own path
 			present[key] = value
 		}
 	}

@@ -80,7 +80,7 @@ type config struct {
 	TmpfsMasks     *[]string          `yaml:"tmpfs_masks"`     // project-relative paths to mask with a writable tmpfs
 	VolumeMasks    *[]string          `yaml:"volume_masks"`    // project-relative dirs to mask with a persistent per-project volume
 	ReadOnlyGlobs  *[]string          `yaml:"read_only_globs"` // project-relative globs to re-mount read-only
-	ReadOnlyBinds  *map[string]string `yaml:"read_only_binds"` // host dir → container mount dir, bound read-only
+	ReadOnlyBinds  *map[string]string `yaml:"read_only_binds"` // host path → container mount path, bound read-only
 	ForwardEnv     *[]string          `yaml:"forward_env"`     // host env vars forwarded into the container
 	Proxy          *proxy             `yaml:"proxy"`           // the egress wall's section
 }
@@ -99,7 +99,7 @@ func init() {
 			"VolumeMasks":   {firm.Elems[[]string](rule.ShowValue(firmrule.MaskPath))},
 			"ReadOnlyGlobs": {firm.Elems[[]string](rule.ShowValue(firmrule.MaskGlob))},
 
-			// host dir → container mount dir, bound read-only
+			// host path → container mount path, bound read-only
 			"ReadOnlyBinds": {firm.KeyValues[map[string]string](firmrule.Bind{
 				Specials: []string{GitConfigKey},
 			})},
@@ -151,8 +151,8 @@ func (c *config) renderTmpl() ([]byte, error) {
 		allowlist = c.Proxy.Allowlist
 		allowlistComments = yamlkit.EntryToComments(c.Proxy.Allowlist, map[string]string{
 			DefaultsAlias:            "shared tooling domains",
-			runtime.AllRuntimesAlias: "every runtime's domains (node, python, go, rust)",
-			SetHarnessAlias:          "the selected CLI's — and on --vnc, the GUI app's",
+			runtime.AllRuntimesAlias: "every runtime's domains",
+			SetHarnessAlias:          "the selected CLI's and VNC's GUI app domains",
 		})
 	}
 	var b bytes.Buffer
@@ -169,7 +169,7 @@ func (c *config) renderTmpl() ([]byte, error) {
 		Allowlist:         allowlist,
 		AllowlistComments: allowlistComments,
 		ReadOnlyBindsComments: yamlkit.EntryToComments(ptrx.Deref(c.ReadOnlyBinds), map[string]string{
-			GitConfigKey: "special value that binds the XDG git config dir",
+			GitConfigKey: "Special value that binds the host's XDG git config dir (~/.config/git)",
 		}),
 	}
 	if err := tmpl.Execute(&b, data); err != nil {
