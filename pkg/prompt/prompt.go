@@ -4,13 +4,19 @@
 package prompt
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/userdir"
+	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/size"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 	"github.com/s12chung/ccbox/pkg/util/term"
@@ -27,7 +33,7 @@ var (
 // ProjectDirSize gates projectDir when its size is over ProjectDirLimit. A recorded
 // dir — a past yes — skips the walk entirely.
 func ProjectDirSize(projectDir string) error {
-	confirmed, err := loadConfirm()
+	confirmed, err := confirmProjectDir()
 	if err != nil {
 		return err
 	}
@@ -46,7 +52,41 @@ func ProjectDirSize(projectDir string) error {
 		return confirmed.saveProjectDir(projectDir)
 	}
 	return fmt.Errorf("%s is over %d GB and wasn't confirmed: rerun to confirm it, or add it to %s",
-		userdir.Tilde(projectDir), ProjectDirLimit>>30, userdir.Tilde(confirmPath()))
+		userdir.Tilde(projectDir), ProjectDirLimit>>30, userdir.Tilde(projectDirConfirmPath()))
+}
+
+// projectDirConfirmPath is confirm.json's path
+func projectDirConfirmPath() string { return filepath.Join(userdir.ConfigDir(), "confirm.json") }
+
+// projectDirConfirm is confirm.json's shape
+type projectDirConfirm struct {
+	ProjectDirs []string `json:"project_dirs"`
+}
+
+// confirmProjectDir reads confirm.json; a missing file is nothing confirmed yet
+func confirmProjectDir() (projectDirConfirm, error) {
+	body, err := os.ReadFile(projectDirConfirmPath()) // #nosec G304 -- the package's own file
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return projectDirConfirm{}, nil
+	case err != nil:
+		return projectDirConfirm{}, err
+	}
+	var c projectDirConfirm
+	if err := json.Unmarshal(body, &c); err != nil {
+		return projectDirConfirm{}, fmt.Errorf("%s: %w", projectDirConfirmPath(), err)
+	}
+	return c, nil
+}
+
+// save appends dir to the recorded dirs and writes confirm.json
+func (c *projectDirConfirm) saveProjectDir(dir string) error {
+	c.ProjectDirs = append(c.ProjectDirs, dir)
+	body, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	return osutil.AtomicWriteFile(projectDirConfirmPath(), append(body, '\n'))
 }
 
 // HarnessCLI asks which harness CLI to seed the user config with. No terminal to

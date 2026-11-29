@@ -38,14 +38,14 @@ func TestProjectDirSize(t *testing.T) {
 	// confirmed reads the recorded dirs
 	confirmed := func(t *testing.T) []string {
 		t.Helper()
-		c, err := loadConfirm()
+		c, err := confirmProjectDir()
 		require.NoError(t, err)
 		return c.ProjectDirs
 	}
 	// recordDir pre-records dir, like a past run's yes
 	recordDir := func(t *testing.T, dir string) {
 		t.Helper()
-		c, err := loadConfirm()
+		c, err := confirmProjectDir()
 		require.NoError(t, err)
 		require.NoError(t, c.saveProjectDir(dir))
 	}
@@ -85,7 +85,7 @@ func TestProjectDirSize(t *testing.T) {
 		err := ProjectDirSize(dir)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "wasn't confirmed")
-		assert.Contains(t, err.Error(), filepath.Base(confirmPath()))
+		assert.Contains(t, err.Error(), filepath.Base(projectDirConfirmPath()))
 	})
 
 	t.Run("eof reads as no", func(t *testing.T) {
@@ -113,6 +113,36 @@ func TestProjectDirSize(t *testing.T) {
 		t.Cleanup(func() { dirOver = size.DirOver })
 
 		require.ErrorIs(t, ProjectDirSize(dir), os.ErrPermission)
+	})
+}
+
+func TestConfirmProjectDir(t *testing.T) {
+	t.Run("missing file is nothing confirmed", func(t *testing.T) {
+		t.Setenv("HOME", t.TempDir())
+
+		c, err := confirmProjectDir()
+		require.NoError(t, err)
+		assert.Empty(t, c.ProjectDirs)
+	})
+
+	t.Run("reads the recorded dirs", func(t *testing.T) {
+		t.Setenv("HOME", t.TempDir())
+		var recorded projectDirConfirm
+		require.NoError(t, recorded.saveProjectDir("/repo/a"))
+		require.NoError(t, recorded.saveProjectDir("/repo/b"))
+
+		c, err := confirmProjectDir()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"/repo/a", "/repo/b"}, c.ProjectDirs)
+	})
+
+	t.Run("broken json errors", func(t *testing.T) {
+		t.Setenv("HOME", t.TempDir())
+		require.NoError(t, os.MkdirAll(filepath.Dir(projectDirConfirmPath()), osutil.Dir))
+		require.NoError(t, os.WriteFile(projectDirConfirmPath(), []byte("{"), osutil.File))
+
+		_, err := confirmProjectDir()
+		require.Error(t, err)
 	})
 }
 
