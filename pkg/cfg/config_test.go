@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/s12chung/ccbox/pkg/kit/firmrule"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
 	"github.com/s12chung/ccbox/pkg/models/provider"
@@ -139,35 +138,26 @@ func loadBindsConfig(t *testing.T, binds map[string]string) *Config {
 }
 
 func TestConfig_ReadOnlyBinds(t *testing.T) {
-	t.Run("expands the special entry and ~/ keys, keeps absolute keys", func(t *testing.T) {
+	t.Run("expands ~/ keys, keeps absolute keys", func(t *testing.T) {
 		home := testutil.Home(t)
 
 		c := loadBindsConfig(t, map[string]string{
-			GitConfigKey:     firmrule.EnabledValue,
+			"~/.config/git":  "~/.config/git",
 			"~/shared/fonts": "/home/ccbox/fonts",
 			"/srv/ca":        "/home/ccbox/.local/share/ca",
 		})
 
 		assert.Equal(t, map[string]string{
-			filepath.Join(home, ".config", "git"): GitConfigMount,
+			filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git",
 			filepath.Join(home, "shared/fonts"):   "/home/ccbox/fonts",
 			"/srv/ca":                             "/home/ccbox/.local/share/ca",
 		}, c.ReadOnlyBindsExpanded())
 	})
 
-	t.Run("gitconfig honors XDG_CONFIG_HOME", func(t *testing.T) {
-		xdg := t.TempDir()
-		t.Setenv("XDG_CONFIG_HOME", xdg)
-
-		c := loadBindsConfig(t, map[string]string{GitConfigKey: firmrule.EnabledValue})
-
-		assert.Equal(t, map[string]string{filepath.Join(xdg, "git"): GitConfigMount}, c.ReadOnlyBindsExpanded())
-	})
-
 	t.Run("an unresolvable home panics like userdir", func(t *testing.T) {
 		testutil.NoHome(t)
 
-		c := &Config{ReadOnlyBinds: map[string]string{GitConfigKey: firmrule.EnabledValue}}
+		c := &Config{ReadOnlyBinds: map[string]string{"~/.config/git": "~/.config/git"}}
 
 		assert.Panics(t, func() { c.ReadOnlyBindsExpanded() })
 	})
@@ -177,12 +167,12 @@ func TestConfig_ReadOnlyBinds(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "git"), osutil.Dir))
 
 		c := loadBindsConfig(t, map[string]string{
-			GitConfigKey: firmrule.EnabledValue,
-			"~/fonts":    "/home/ccbox/fonts",
+			"~/.config/git": "~/.config/git",
+			"~/fonts":       "/home/ccbox/fonts",
 		})
 
 		assert.Equal(t, map[string]string{
-			filepath.Join(home, ".config", "git"): GitConfigMount,
+			filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git",
 		}, c.ReadOnlyBindsPresent())
 		assert.Equal(t, map[string]string{
 			filepath.Join(home, "fonts"): "/home/ccbox/fonts",
@@ -202,12 +192,12 @@ func TestConfig_ReadOnlyBinds(t *testing.T) {
 	t.Run("the expansion caches, the present-filter re-stats", func(t *testing.T) {
 		home := testutil.Home(t)
 
-		c := loadBindsConfig(t, map[string]string{GitConfigKey: firmrule.EnabledValue})
+		c := loadBindsConfig(t, map[string]string{"~/.config/git": "~/.config/git"})
 		expanded := c.ReadOnlyBindsExpanded()
 		assert.Nil(t, c.ReadOnlyBindsPresent())
 
 		require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "git"), osutil.Dir))
-		assert.Equal(t, map[string]string{filepath.Join(home, ".config", "git"): GitConfigMount}, c.ReadOnlyBindsPresent())
+		assert.Equal(t, map[string]string{filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git"}, c.ReadOnlyBindsPresent())
 		assert.Equal(t, expanded, c.ReadOnlyBindsExpanded()) // the cached expansion holds
 	})
 }
@@ -526,8 +516,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 	// present stays resolved in, the absent drop: build, .venv, vendor/bundle, cache, .env
 	mkDirs(t, dir, append(append([]string{}, tmpfsDefaults...), "dist", "node_modules", "target", "secrets")...)
 	mkFiles(t, dir, "notes.txt")
-	t.Setenv("XDG_CONFIG_HOME", "") // the gitconfig bind resolves $HOME's XDG dir
-	home := os.Getenv("HOME")       // TestMain's temp home
+	home := os.Getenv("HOME") // TestMain's temp home
 	mkDirs(t, home, ".config/git")
 	c := &Config{
 		CLIRef:         "pi@latest",
@@ -538,7 +527,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		TmpfsMasks:     slices.Concat(tmpfsDefaults, []string{"dist", "build", "notes.txt"}),
 		VolumeMasks:    append(append([]string{}, volumeDefaults...), "cache"),
 		ReadOnlyGlobs:  roGlobDefaults,
-		ReadOnlyBinds:  map[string]string{GitConfigKey: firmrule.EnabledValue},
+		ReadOnlyBinds:  map[string]string{"~/.config/git": "~/.config/git"},
 		ForwardEnv:     []string{"FOO"},
 		Proxy: &Proxy{
 			Allowlist: []string{"user.example.dev", DefaultsAlias, "example.com"},
@@ -560,8 +549,8 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		TmpfsMasks:     new(slices.Concat(tmpfsDefaults, []string{"dist", "notes.txt"})),
 		VolumeMasks:    new([]string{"node_modules", "target"}),
 		ReadOnlyGlobs:  new([]string{"secrets"}),
-		ReadOnlyBinds: new(map[string]string{ // the gitconfig dir is present here: kept, resolved
-			filepath.Join(home, ".config", "git"): GitConfigMount,
+		ReadOnlyBinds: new(map[string]string{ // the git config dir is present here: kept, resolved
+			filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git",
 		}),
 		ForwardEnv: new([]string{"FOO"}),
 		Proxy: &proxy{ // the allowlist renders raw: the alias stays a token

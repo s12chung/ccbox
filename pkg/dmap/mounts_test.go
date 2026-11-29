@@ -123,22 +123,22 @@ func TestReadOnlyBinds(t *testing.T) {
 		}))
 	})
 
-	t.Run("binds the enabled gitconfig at the container's default XDG path", func(t *testing.T) {
+	t.Run("binds a present host dir at its ~ mount, resolved per side", func(t *testing.T) {
 		home := testutil.Home(t)
 		require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "git"), osutil.Dir))
 
-		config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\n"+"read_only_binds:\n  gitconfig: enabled\n"), cfg.Flags{})
+		config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\n"+"read_only_binds:\n  ~/.config/git: ~/.config/git\n"), cfg.Flags{})
 		require.NoError(t, err)
 
 		assert.Equal(t, []docker.Mount{
-			docker.NewBind(filepath.Join(home, ".config", "git"), cfg.GitConfigMount).ReadOnly(),
+			docker.NewBind(filepath.Join(home, ".config", "git"), "/home/ccbox/.config/git").ReadOnly(),
 		}, readOnlyBinds(config.ReadOnlyBindsPresent()))
 	})
 
-	t.Run("no bind when the host git dir is absent", func(t *testing.T) {
+	t.Run("no bind when the host dir is absent", func(t *testing.T) {
 		testutil.Home(t)
 
-		config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\n"+"read_only_binds:\n  gitconfig: enabled\n"), cfg.Flags{})
+		config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\n"+"read_only_binds:\n  ~/.config/git: ~/.config/git\n"), cfg.Flags{})
 		require.NoError(t, err)
 
 		assert.Empty(t, readOnlyBinds(config.ReadOnlyBindsPresent()))

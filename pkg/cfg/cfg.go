@@ -99,11 +99,10 @@ func init() {
 			"VolumeMasks":   {firm.Elems[[]string](rule.ShowValue(firmrule.MaskPath))},
 			"ReadOnlyGlobs": {firm.Elems[[]string](rule.ShowValue(firmrule.MaskGlob))},
 
-			// host path → container mount path, bound read-only
-			"ReadOnlyBinds": {firm.KeyValues[map[string]string](firmrule.Bind{
-				Specials: []string{GitConfigKey},
-			})},
-
+			"ReadOnlyBinds": {
+				firm.Keys[map[string]string](rule.ShowValue(firmrule.BindPath)),
+				firm.Values[map[string]string](rule.ShowValue(firmrule.BindPath)),
+			},
 			"ForwardEnv": {firm.Elems[[]string](rule.ShowValue(firmrule.EnvVar))},
 			"Proxy":      {firm.Backed()},
 		}))
@@ -159,18 +158,14 @@ func (c *config) renderTmpl() ([]byte, error) {
 	data := struct {
 		config
 
-		ReadOnlyGlobFlow      string
-		AllowlistComments     []string
-		Allowlist             []string
-		ReadOnlyBindsComments []string
+		ReadOnlyGlobFlow  string
+		AllowlistComments []string
+		Allowlist         []string
 	}{
 		config:            *c,
 		ReadOnlyGlobFlow:  yamlkit.Flow(ptrx.Deref(c.ReadOnlyGlobs), roGlobGroups),
 		Allowlist:         allowlist,
 		AllowlistComments: allowlistComments,
-		ReadOnlyBindsComments: yamlkit.EntryToComments(ptrx.Deref(c.ReadOnlyBinds), map[string]string{
-			GitConfigKey: "Special value that binds the host's XDG git config dir (~/.config/git)",
-		}),
 	}
 	if err := tmpl.Execute(&b, data); err != nil {
 		return nil, fmt.Errorf("render Config template: %w", err)
@@ -289,7 +284,6 @@ func userSeedConfig(cliName string, refs Images) *config {
 		TmpfsMasks:    new(tmpfsDefaults),
 		VolumeMasks:   new(volumeDefaults),
 		ReadOnlyGlobs: new(roGlobDefaults),
-		ReadOnlyBinds: new(map[string]string{GitConfigKey: firmrule.EnabledValue}),
 		Proxy: &proxy{
 			Enabled:   new(true),
 			Allowlist: []string{DefaultsAlias, runtime.AllRuntimesAlias, SetHarnessAlias},

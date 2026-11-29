@@ -11,7 +11,6 @@ import (
 	"github.com/gobwas/glob"
 
 	"github.com/s12chung/ccbox/pkg/cfg/expand"
-	"github.com/s12chung/ccbox/pkg/kit/git"
 	"github.com/s12chung/ccbox/pkg/kit/globkit"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
@@ -22,13 +21,6 @@ import (
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
-)
-
-const (
-	// GitConfigKey is read_only_binds' special key: the host's XDG git config dir
-	GitConfigKey = "gitconfig"
-	// GitConfigMount is the gitconfig entry's container mount (git's default XDG path)
-	GitConfigMount = pkginfo.ContainerHome + "/.config/git"
 )
 
 // Config is the loaded .ccbox.yaml
@@ -232,18 +224,11 @@ func (c *Config) ManyReadOnlyMatches() bool {
 // ReadOnlyBindsExpanded resolves the raw binds to host path → container mount path.
 func (c *Config) ReadOnlyBindsExpanded() map[string]string {
 	if c.expandedReadOnlyBinds == nil {
-		c.expandedReadOnlyBinds = expand.Map(c.ReadOnlyBinds,
-			map[string]expand.Expansion{
-				// gitconfig: the host's XDG git dir at its default mount
-				GitConfigKey: {
-					Key:   git.XDGConfigDir(),
-					Value: func(string) string { return GitConfigMount },
-				},
-			},
-			func(key, mount string) (string, string) { // ~/ resolves to their own side's home
-				return osutil.ExpandHome(key, userdir.MustHome()), osutil.ExpandHome(mount, pkginfo.ContainerHome)
-			},
-		)
+		expanded := make(map[string]string, len(c.ReadOnlyBinds))
+		for host, mount := range c.ReadOnlyBinds {
+			expanded[osutil.ExpandHome(host, userdir.MustHome())] = osutil.ExpandHome(mount, pkginfo.ContainerHome)
+		}
+		c.expandedReadOnlyBinds = mapx.NilIfEmpty(expanded)
 	}
 	return c.expandedReadOnlyBinds
 }

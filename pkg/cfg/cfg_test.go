@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/s12chung/ccbox/pkg/kit/firmrule"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
@@ -173,18 +172,20 @@ func TestConfig_ValidateErrors(t *testing.T) {
 		CLIRef:        new("pi@latest"),
 		TmpfsMasks:    new([]string{"/etc"}),
 		ReadOnlyGlobs: new([]string{"../escape"}),
-		ReadOnlyBinds: new(map[string]string{GitConfigKey: "/home/ccbox/.config/git", "~/fonts": "mnt"}),
+		ReadOnlyBinds: new(map[string]string{"fonts": "/mnt", "~/fonts": "mnt"}),
 		Proxy:         &proxy{Allowlist: []string{"X.AI"}},
 	}
 	errMap := firm.ValidateAny(c)
 	require.NotEmpty(t, errMap)
-	// ShowValue appends the failing element, bindErr the failing mount, to each error
+	// ShowValue appends the failing element to each error
 	assert.Equal(t, strings.Join([]string{
 		`cfg.config.Images.Nil: Images is nil`,
 		`cfg.config.Proxy.Allowlist.[0].DomainOrAlias: Allowlist[0] is not a domain or one of ` +
 			fmt.Sprintf("%v", quoted) + `: "X.AI"`,
-		`cfg.config.ReadOnlyBinds.[gitconfig].Bind: ReadOnlyBinds[gitconfig] must be enabled: "/home/ccbox/.config/git"`,
-		`cfg.config.ReadOnlyBinds.[~/fonts].Bind: ReadOnlyBinds[~/fonts] must be a container mount path (~/… or /…, no .. segment): "mnt"`,
+		`cfg.config.ReadOnlyBinds.[fonts].Match: ReadOnlyBinds[fonts] does not match ` +
+			`^(~/|/)([^/~]*[^./~][^/~]*)(/[^/~]*[^./~][^/~]*)*$: "fonts"`,
+		`cfg.config.ReadOnlyBinds.[~/fonts].Match: ReadOnlyBinds[~/fonts] does not match ` +
+			`^(~/|/)([^/~]*[^./~][^/~]*)(/[^/~]*[^./~][^/~]*)*$: "mnt"`,
 		`cfg.config.ReadOnlyGlobs.[0].Match: ReadOnlyGlobs[0] does not match ` +
 			`^[A-Za-z0-9_.*-]*[A-Za-z0-9_*-][A-Za-z0-9_.*-]*(/[A-Za-z0-9_.*-]*[A-Za-z0-9_*-][A-Za-z0-9_.*-]*)*$: "../escape"`,
 		`cfg.config.TmpfsMasks.[0].Match: TmpfsMasks[0] does not match ` +
@@ -301,7 +302,6 @@ func TestSeedConfig(t *testing.T) {
 		TmpfsMasks:    tmpfsDefaults,
 		VolumeMasks:   volumeDefaults,
 		ReadOnlyGlobs: roGlobDefaults,
-		ReadOnlyBinds: map[string]string{GitConfigKey: firmrule.EnabledValue},
 		Proxy: &Proxy{
 			Allowlist: []string{DefaultsAlias, runtime.AllRuntimesAlias, SetHarnessAlias},
 		},
@@ -353,7 +353,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 		TmpfsMasks:    new([]string{"dist"}),
 		VolumeMasks:   new([]string{"target"}),
 		ReadOnlyGlobs: new([]string{".env"}),
-		ReadOnlyBinds: new(map[string]string{GitConfigKey: firmrule.EnabledValue, "~/fonts": "/home/ccbox/fonts"}),
+		ReadOnlyBinds: new(map[string]string{"~/.config/git": "~/.config/git", "~/fonts": "/home/ccbox/fonts"}),
 		ForwardEnv:    new([]string{"FOO", "BAR"}),
 		Proxy: &proxy{
 			Enabled:   new(true),
@@ -384,9 +384,9 @@ func TestConfig_mergeOverlays(t *testing.T) {
 		VolumeMasks:   new([]string{"target", "cache"}),
 		ReadOnlyGlobs: new([]string{".env", ".envrc"}),
 		ReadOnlyBinds: new(map[string]string{ // maps merge per key, the later layer's entry wins
-			GitConfigKey: firmrule.EnabledValue,
-			"~/fonts":    "/mnt/fonts",
-			"~/certs":    "/home/ccbox/certs",
+			"~/.config/git": "~/.config/git",
+			"~/fonts":       "/mnt/fonts",
+			"~/certs":       "/home/ccbox/certs",
 		}),
 		ForwardEnv: new([]string{"FOO", "BAR", "FOO"}), // lists append
 		Proxy: &proxy{ // both layers set: per field; a nil later layer would keep the whole section
@@ -434,7 +434,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 	mkDirs(t, dir, "dist", "build") // the layers' own mask dirs must exist to survive
 	bodies := map[string]string{    // one entry per configFiles term
 		"user": "cli: pi@0.9.2\n" + imagesYAML + "tmpfs_masks:\n  - .idea\n  - dist\n" +
-			"read_only_binds:\n  gitconfig: enabled\n  ~/fonts: /home/ccbox/fonts\n" +
+			"read_only_binds:\n  ~/.config/git: ~/.config/git\n  ~/fonts: /home/ccbox/fonts\n" +
 			"forward_env:\n  - FOO\n  - BAR\nvnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
 		"project": "cli: pi@latest\n" + imagesYAML + "tmpfs_masks:\n  - build\n" +
 			"read_only_binds:\n  ~/fonts: /mnt/fonts\n  ~/certs: /home/ccbox/certs\n" +
@@ -459,9 +459,9 @@ func TestLoad_LayersFiles(t *testing.T) {
 
 	// binds merge per key, the later layer's entry wins
 	assert.Equal(t, map[string]string{
-		"gitconfig": "enabled",
-		"~/fonts":   "/mnt/fonts",
-		"~/certs":   "/home/ccbox/certs",
+		"~/.config/git": "~/.config/git",
+		"~/fonts":       "/mnt/fonts",
+		"~/certs":       "/home/ccbox/certs",
 	}, c.ReadOnlyBinds)
 
 	// the proxy section's lists append too, layer order
@@ -690,23 +690,15 @@ func TestLoad_RejectsInvalidValues(t *testing.T) {
 			"unknown allowlist alias", "proxy:\n  allowlist:\n    - ccbox-bogus-alias\n",
 			[]string{"Allowlist", "DomainOrAlias", "is not a domain or one of " + fmt.Sprintf("%v", quotedAllowlistAliases())},
 		},
-		{"bad bind key", "read_only_binds:\n  fonts: /mnt\n", []string{"ReadOnlyBinds.[fonts]", "must be gitconfig or a host path"}},
-		{"bind key traversal", "read_only_binds:\n  ../escape: /mnt\n", []string{"ReadOnlyBinds.[../escape]", "must be gitconfig or a host path"}},
+		{"bad bind key", "read_only_binds:\n  fonts: /mnt\n", []string{"ReadOnlyBinds.[fonts].Match", `"fonts"`}},
+		{"bind key traversal", "read_only_binds:\n  ../escape: /mnt\n", []string{"ReadOnlyBinds.[../escape].Match", `"../escape"`}},
 		{
 			"bind mount not a path", "read_only_binds:\n  ~/fonts: mnt\n",
-			[]string{"ReadOnlyBinds.[~/fonts]", "must be a container mount path"},
+			[]string{"ReadOnlyBinds.[~/fonts].Match", `"mnt"`},
 		},
 		{
 			"bind mount traversal", "read_only_binds:\n  ~/fonts: /mnt/../x\n",
-			[]string{"ReadOnlyBinds.[~/fonts]", "must be a container mount path"},
-		},
-		{
-			"enabled off the gitconfig key", "read_only_binds:\n  ~/fonts: enabled\n",
-			[]string{"ReadOnlyBinds.[~/fonts]", "must be a container mount path"},
-		},
-		{
-			"gitconfig pairs with enabled only", "read_only_binds:\n  gitconfig: /home/ccbox/.config/git\n",
-			[]string{"ReadOnlyBinds.[gitconfig]", "must be enabled"},
+			[]string{"ReadOnlyBinds.[~/fonts].Match", `"/mnt/../x"`},
 		},
 	}
 	for _, tt := range tests {

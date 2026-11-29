@@ -44,9 +44,9 @@ var (
 	// ImageRef is a docker image ref with its tag
 	ImageRef = rule.Match{Regexp: regexp.MustCompile(
 		`^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*:[a-zA-Z0-9][a-zA-Z0-9._-]*$`)}
-	// bindPath is a read_only_binds host path or container mount: absolute (/…) or
+	// BindPath is a read_only_binds host path or container mount: absolute (/…) or
 	// home-relative (~/…), segmented like MaskPath to bar ".." traversal
-	bindPath = rule.Match{Regexp: regexp.MustCompile(
+	BindPath = rule.Match{Regexp: regexp.MustCompile(
 		`^(~/|/)([^/~]*[^./~][^/~]*)(/[^/~]*[^./~][^/~]*)*$`)}
 
 	// aliasPrefixRule matches the reserved aliasPrefix, for DomainOrAlias's Not
@@ -58,42 +58,14 @@ var (
 var Domains = []firm.Rule{rule.Len{Min: 1}, firm.Elems[[]string](Domain)}
 
 const (
-	// EnabledValue is read_only_binds' special value: a Specials key's entry mounts at its default
-	EnabledValue = "enabled"
 	// aliasPrefix is the allowlist aliases' reserved namespace, enforced by DomainOrAlias
 	aliasPrefix = "ccbox-"
 
-	bindName          = "Bind"
 	domainOrAliasName = "DomainOrAlias"
 	portListName      = "PortList"
 	templateName      = "Template"
 	appRefName        = "AppRef"
 )
-
-// Bind validates a read_only_binds key-value pair for rule.KeyValues
-type Bind struct{ Specials []string }
-
-// TypeCheck restricts the rule to string maps
-func (Bind) TypeCheck(typ reflect.Type) *firm.RuleTypeError {
-	if typ.Kind() != reflect.Map || typ.Key().Kind() != reflect.String || typ.Elem().Kind() != reflect.String {
-		return firm.NewRuleTypeError(bindName, typ, "is not a Map with string keys and values")
-	}
-	return nil
-}
-
-// ValidateValue validates the pair (assumes TypeCheck is called)
-func (b Bind) ValidateValue(value reflect.Value) firm.ErrorMap {
-	binds, ok := reflect.TypeAssert[map[string]string](value)
-	if !ok {
-		return nil
-	}
-	for host, mount := range binds {
-		if errMap := bindEntryError(b.Specials, host, mount); errMap != nil {
-			return errMap
-		}
-	}
-	return nil
-}
 
 // PortList validates a comma-separated tcp port list: each entry trimmed, a port
 // 1-65535, no duplicates — "" is the unset list
@@ -239,29 +211,4 @@ func quotedValues[T comparable](values []T) string {
 		}
 	}
 	return fmt.Sprintf("%v", strs)
-}
-
-// bindEntryError returns the pair's specific TemplateError, or nil for a good pair
-func bindEntryError(specials []string, host, mount string) firm.ErrorMap {
-	switch {
-	case slices.Contains(specials, host):
-		if mount != EnabledValue {
-			return bindErr("must be enabled", mount)
-		}
-		return nil
-	case !bindPath.Regexp.MatchString(host):
-		return bindErr("must be "+strings.Join(specials, ", ")+" or a host path (~/… or /…, no .. segment)", mount)
-	case !bindPath.Regexp.MatchString(mount):
-		return bindErr("must be a container mount path (~/… or /…, no .. segment)", mount)
-	default:
-		return nil
-	}
-}
-
-// bindErr names the pair's bad mount, quoted so empty values show — the error key already names the host
-func bindErr(requirement, mount string) firm.ErrorMap {
-	return firm.ErrorMap{bindName: firm.TemplateError{
-		TemplateFields: map[string]string{"Mount": strconv.Quote(mount)},
-		Template:       requirement + ": {{.Mount}}",
-	}}
 }

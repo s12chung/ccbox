@@ -64,6 +64,11 @@ func TestMatchRules(t *testing.T) {
 			[]string{"https://x.ai/cli/stable", "https://x.ai/cli/grok-$version-linux-x86_64"},
 			[]string{"", "http://x", "ftp://x", "https://", "x.ai/cli"},
 		},
+		{
+			"BindPath", BindPath,
+			[]string{"~/shared/fonts", "/srv/ca", "~/.config/git", "~/fonts", "/dot", "/srv"},
+			[]string{"", "fonts", "../escape", "fonts/", "enabled", "mnt", "/mnt/../x"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,58 +115,6 @@ func TestDomainOrAlias(t *testing.T) {
 		assert.NotEmpty(t, v.Validate("ccbox-user-provider"))
 		loaded = append(loaded, "ccbox-user-provider")
 		assert.Nil(t, v.Validate("ccbox-user-provider").ToNil())
-	})
-}
-
-func TestBind(t *testing.T) {
-	valid := []map[string]string{
-		{"gitconfig": "enabled"},
-		{"~/shared/fonts": "~/fonts"}, // a home-relative mount
-		{"~/shared/fonts": "/home/ccbox/fonts"},
-		{"/srv/ca": "/home/ccbox/.local/share/ca"},
-		{"~/.config": "/dot", "/srv": "/srv"},
-	}
-	invalid := []struct {
-		binds map[string]string
-		want  string
-	}{
-		{map[string]string{"gitconfig": "/home/ccbox/.config/git"}, `must be enabled: "/home/ccbox/.config/git"`}, // no custom mount over the default
-		{map[string]string{"gitconfig": ""}, `must be enabled: ""`},
-		{map[string]string{"fonts": "/mnt"}, `must be gitconfig or a host path (~/… or /…, no .. segment): "/mnt"`},
-		{map[string]string{"../escape": "/mnt"}, `must be gitconfig or a host path (~/… or /…, no .. segment): "/mnt"`},
-		{map[string]string{"fonts/": "/mnt"}, `must be gitconfig or a host path (~/… or /…, no .. segment): "/mnt"`},
-		{map[string]string{"~/fonts": "enabled"}, `must be a container mount path (~/… or /…, no .. segment): "enabled"`},
-		{map[string]string{"~/fonts": "mnt"}, `must be a container mount path (~/… or /…, no .. segment): "mnt"`},
-		{map[string]string{"~/fonts": "/mnt/../x"}, `must be a container mount path (~/… or /…, no .. segment): "/mnt/../x"`},
-	}
-
-	// the pair rule runs per entry, as KeyValues passes it down
-	v := firm.KeyValues[map[string]string](Bind{Specials: []string{"gitconfig"}})
-	for _, binds := range valid {
-		assert.Nilf(t, v.Validate(binds).ToNil(), "want %v valid", binds)
-	}
-	for _, tt := range invalid {
-		errMap := v.Validate(tt.binds)
-		require.NotEmptyf(t, errMap, "want %v invalid", tt.binds)
-		assert.Containsf(t, errMap.Error(), tt.want, "%v", tt.binds)
-		for host := range tt.binds { // the error names the entry
-			assert.Containsf(t, errMap.Error(), "["+host+"]", "%v", tt.binds)
-		}
-	}
-	// the full string: the key names the entry's host, the template shows the bad mount
-	assert.Equal(t, `map[string]string.[fonts].Bind: map[string]string.[fonts] must be gitconfig or a host path (~/… or /…, no .. segment): "/mnt"`,
-		v.Validate(map[string]string{"fonts": "/mnt"}).Error())
-
-	t.Run("specials are injectable", func(t *testing.T) {
-		v := firm.KeyValues[map[string]string](Bind{Specials: []string{"cas"}})
-		assert.Nil(t, v.Validate(map[string]string{"cas": "enabled"}).ToNil())
-		assert.NotEmpty(t, v.Validate(map[string]string{"gitconfig": "enabled"})) // no longer special
-	})
-
-	t.Run("type checks to a string map", func(t *testing.T) {
-		assert.Nil(t, Bind{}.TypeCheck(reflect.TypeFor[map[string]string]()))
-		assert.NotNil(t, Bind{}.TypeCheck(reflect.TypeFor[map[string]int]()))
-		assert.NotNil(t, Bind{}.TypeCheck(reflect.TypeOf(true)))
 	})
 }
 

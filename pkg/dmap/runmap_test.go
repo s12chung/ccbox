@@ -243,7 +243,7 @@ volume_masks:
 read_only_globs:
   - .env
 read_only_binds:
-  gitconfig: enabled
+  ~/.config/git: ~/.config/git
   ~/fonts: /home/ccbox/fonts
 `)
 
@@ -285,7 +285,7 @@ read_only_binds:
 		docker.NewBind("/dev/null", workspace+"/notes.txt"),
 		docker.NewVolume("ccbox"+s+"-node_modules", workspace+"/node_modules"),
 		docker.NewBind(filepath.Join(projectDir, ".env"), workspace+"/.env").ReadOnly(),
-		docker.NewBind(filepath.Join(home, ".config", "git"), cfg.GitConfigMount).ReadOnly(),
+		docker.NewBind(filepath.Join(home, ".config", "git"), "/home/ccbox/.config/git").ReadOnly(),
 		docker.NewBind(filepath.Join(home, "fonts"), "/home/ccbox/fonts").ReadOnly(),
 		docker.NewBind(filepath.Join(home, ".ccbox", "tmp", "agents", "pi", "AGENTS.md"), "/home/ccbox/.ccbox/tmp/agents/pi/AGENTS.md"),
 	}, hostOptions.Mounts)

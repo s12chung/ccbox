@@ -13,7 +13,7 @@ host_gateway: # Gives container access to host via host.docker.internal:<port>, 
   tcp: "5432" # PostgreSQL
 
 # vnc: # Run the vnc variant through port 5900 (experimental, TigerVNC recommended)
-#  enabled: true           # Default is false
+#  enabled: true            # Default is false
 #  gui_app: zcode@latest    # Not defined means no GUI app
 
 # Project relative paths to mask: dirs with tmpfs, files with an empty file that discards writes.
@@ -45,7 +45,7 @@ read_only_globs: [
 # Use for config shared across projects (AWS creds, CAs, dotfiles).
 # Missing host paths are safely ignored.
 read_only_binds:
-  gitconfig: enabled # Special value that binds the host's XDG git config dir (~/.config/git)
+  # ~/.config/git: ~/.config/git # If not SSH, may have plaintext creds
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 

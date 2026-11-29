@@ -286,7 +286,7 @@ func TestEntryToComments_Slice(t *testing.T) {
 
 func TestEntryToComments_Map(t *testing.T) {
 	assert.Nil(t, EntryToComments(map[string]string(nil), nil))
-	m := map[string]string{"gitconfig": "special value"}
+	m := map[string]string{"fonts": "the fonts"}
 	// yaml sorts its keys its own way — symbols before letters
-	assert.Equal(t, []string{"", "special value"}, EntryToComments(map[string]string{"gitconfig": "enabled", "~/.aws": "~/.aws"}, m))
+	assert.Equal(t, []string{"", "the fonts"}, EntryToComments(map[string]string{"~/.aws": "~/.aws", "fonts": "/mnt/fonts"}, m))
 }
