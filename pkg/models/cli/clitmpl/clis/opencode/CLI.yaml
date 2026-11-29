@@ -15,4 +15,3 @@ setup:
   proxied:
     allow_domains:
       - ccbox-all-providers
-      - opencode.ai

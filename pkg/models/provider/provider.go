@@ -68,6 +68,7 @@ var builtinProviders = []Provider{
 		"oauth2.googleapis.com",
 	}},
 	{Name: "openai", Domains: []string{"api.openai.com", "auth.openai.com"}},
+	{Name: "opencode", Domains: []string{"opencode.ai"}},
 	{Name: "openrouter", Domains: []string{"openrouter.ai"}},
 	{Name: "xai", Domains: []string{"x.ai"}},
 	{Name: "zai", Domains: []string{"api.z.ai"}},
