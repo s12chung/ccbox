@@ -45,26 +45,31 @@ func TestSelectAll_Render(t *testing.T) {
 	// the check reads off the pickers at render: all of them checked checks
 	// the row — the hidden child counting with its item
 	sa := selectAllStack(NewMultiPicker(testItems(), []string{"go", "golangci-lint", "python", "ruby"}))[0]
-	assert.Contains(t, sa.render(0, false)[0], "[x] Select All")
+	assert.Contains(t, sa.render(0, false)[0], "[x] Deselect All")
 
 	sa = selectAllStack(NewMultiPicker(testItems(), []string{"go", "golangci-lint", "python"}))[0]
 	assert.Contains(t, sa.render(0, false)[0], "[ ] Select All", "ruby unchecked leaves the row unchecked")
 }
 
-func TestSelectAll_EnterChecksEveryRow(t *testing.T) {
+func TestSelectAll_EnterTogglesEveryRow(t *testing.T) {
 	m := NewMultiPicker(testItems(), nil)
 	s := stack(RunnerOptions{Header: "pick some", SubmitLabel: "Save"}, selectAllStack(m)...)
 
 	key(t, s, tea.KeyEnter) // enter on the select-all row
 	assert.Equal(t, []bool{true, true, true}, checklistChecks(t, m))
 	assert.Equal(t, []bool{true}, multi(t, m).checklist[0].checks, "the hidden child checks with its item")
-	assert.Contains(t, s.models[0].render(0, false)[0], "[x] Select All", "all checked checks the row with them")
+	assert.Contains(t, s.models[0].render(0, false)[0], "[x] Deselect All")
 
-	// down off the row crosses into the checklist; unchecking go unchecks the row
+	key(t, s, tea.KeyEnter)
+	assert.Equal(t, []bool{false, false, false}, checklistChecks(t, m))
+	assert.Equal(t, []bool{false}, multi(t, m).checklist[0].checks, "the hidden child unchecks with its item")
+	assert.Contains(t, s.models[0].render(0, false)[0], "[ ] Select All")
+
+	key(t, s, tea.KeyEnter)
 	key(t, s, tea.KeyDown)
 	key(t, s, tea.KeyEnter)
 	assert.Equal(t, []bool{false, true, true}, checklistChecks(t, m))
-	assert.Contains(t, s.models[0].render(0, false)[0], "[ ] Select All", "the row's check is the pickers', never its own")
+	assert.Contains(t, s.models[0].render(0, false)[0], "[ ] Select All", "the row's state is the pickers', never its own")
 }
 
 func TestSelectAll_Picked(t *testing.T) {

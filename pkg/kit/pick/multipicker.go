@@ -156,6 +156,17 @@ func (p *MultiPicker[M]) SelectAll() {
 	}
 }
 
+// DeselectAll unchecks every row
+func (p *MultiPicker[M]) DeselectAll() {
+	for i := range p.checklist {
+		item := &p.checklist[i]
+		item.checked = false
+		for j := range item.checks {
+			item.checks[j] = false
+		}
+	}
+}
+
 // AllSelected reports every row checked
 func (p *MultiPicker[M]) AllSelected() bool {
 	for i := range p.checklist {

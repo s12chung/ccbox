@@ -3,11 +3,12 @@ package pick
 import "fmt"
 
 // SelectAllPicker is the checklist parts the select-all row drives: the mass
-// check, and the read its own check renders from
+// toggle, and the read its own state renders from
 type SelectAllPicker interface {
 	Picker
 
 	SelectAll()
+	DeselectAll()
 	AllSelected() bool
 }
 
@@ -28,22 +29,27 @@ func (s SelectAll) PickerStack() []Picker {
 
 func (s SelectAll) rows() int { return 1 }
 
-// render draws the row, its check read off the pickers
+// render draws the row, its state read off the pickers
 func (s SelectAll) render(cursor int, focused bool) []string {
 	mark := "  "
 	if focused && cursor == 0 {
 		mark = strongStyle.Render("❯ ")
 	}
-	box := defaultStyle.Render("[ ]")
+	row := defaultStyle.Render("[ ] Select All")
 	if s.allSelected() {
-		box = strongStyle.Render("[x]")
+		row = strongStyle.Render("[x] Deselect All")
 	}
-	return []string{mark + box + " Select All"}
+	return []string{mark + row}
 }
 
-// enter checks every row of every picker
+// enter toggles every row of every picker
 func (s SelectAll) enter(int) {
+	isDeselecting := s.allSelected()
 	for _, p := range s.Pickers {
+		if isDeselecting {
+			p.DeselectAll()
+			continue
+		}
 		p.SelectAll()
 	}
 }
