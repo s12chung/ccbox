@@ -43,9 +43,14 @@ const (
 // UserConfigFile is the user-level config's path
 func UserConfigFile() string { return filepath.Join(userdir.Dir(), userConfigFileName) }
 
+// ProjectConfigFile is the project-level config's path
+func ProjectConfigFile(projectDir string) string {
+	return filepath.Join(projectDir, projectConfigFileName)
+}
+
 // layerPaths lists the config file paths in load order: user, project
 func layerPaths(projectDir string) []string {
-	return []string{UserConfigFile(), filepath.Join(projectDir, projectConfigFileName)}
+	return []string{UserConfigFile(), ProjectConfigFile(projectDir)}
 }
 
 // LoadedPaths returns the layer config paths split into loaded and not loaded, each in load order
@@ -294,7 +299,7 @@ func userSeedConfig(cliName string, refs Images) *config {
 
 // Init writes a starter .ccbox.yaml to projectDir
 func Init(projectDir string) error {
-	return initConfig(filepath.Join(projectDir, projectConfigFileName), config{})
+	return initConfig(ProjectConfigFile(projectDir), config{})
 }
 
 // SeedConfig safe-seeds the config with ccbox's own defaults, naming the seeded cli

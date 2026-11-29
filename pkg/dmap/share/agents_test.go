@@ -163,6 +163,16 @@ func TestAgentsMd_PromotesRendered(t *testing.T) {
 	}
 }
 
+func TestAgentsMd_ComposesSharedAgentsMd(t *testing.T) {
+	userDir := resetUserDir(t)
+	writeFile(t, userAgentsTmplMd(userDir), "<!--{{ if IsProxied }}-->shared proxied<!--{{ else }}-->shared plain<!--{{ end }}-->")
+	writeFile(t, piTmplMd(userDir), "<!--{{ sharedAgentsMd }}-->\ncli rules")
+
+	piShareBegin(t, true, func(scratchFile string) {
+		assert.Equal(t, "shared proxied\ncli rules", readFile(t, scratchFile), "the shared doc's rendered body precedes the CLI body")
+	})
+}
+
 // TestAdminMd checks the default template's rendered doc against the testdata fixtures.
 // Regenerate with `UPDATE_FIXTURES=1 go test ./pkg/dmap/share/ -run TestAdminMd`
 func TestAdminMd(t *testing.T) {

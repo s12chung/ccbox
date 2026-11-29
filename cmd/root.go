@@ -37,7 +37,7 @@ var flags struct {
 
 // loaded once together before any command runs
 var (
-	config       *cfg.Config          // layered config (user < project < local < flags)
+	config       *cfg.Config          // layered config (user < project < flags)
 	miseRuntimes runtime.MiseRuntimes // the picked mise config's runtime selection
 	tagByProject bool                 // whether the project carries its own mise config
 )

@@ -39,7 +39,7 @@ host_gateway:
 #   tcp: "5432" ## PostgreSQL
 {{- end}}
 
-## vnc: Experimental --vnc session via. port 5900 (macOS Screen Sharing is limited, clipboard sync, auto-resize, etc.)
+## vnc: Experimental --vnc session via port 5900 (macOS Screen Sharing is limited, clipboard sync, auto-resize, etc.)
 {{- if .VNC}}
 vnc:
   {{- if .VNC.Enabled}}

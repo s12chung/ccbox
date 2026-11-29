@@ -18,7 +18,7 @@ default_variant:
 host_gateway:
   tcp: "5432" # PostgreSQL
 
-# vnc: Experimental --vnc session via. port 5900 (macOS Screen Sharing is limited, clipboard sync, auto-resize, etc.)
+# vnc: Experimental --vnc session via port 5900 (macOS Screen Sharing is limited, clipboard sync, auto-resize, etc.)
 vnc:
   enabled: true
   gui_app: # the GUI app at a version like cli's (app@latest, app@1.2.3); empty means none

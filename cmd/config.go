@@ -100,11 +100,11 @@ var configInitCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Write a starter .ccbox.yaml template to fill in",
 	RunE: func(_ *cobra.Command, _ []string) error {
-		path := config.ProjectDir()
-		if err := cfg.Init(path); err != nil {
+		dir := config.ProjectDir()
+		if err := cfg.Init(dir); err != nil {
 			return err
 		}
-		log.Infof("wrote %s", path)
+		log.Infof("wrote %s", cfg.ProjectConfigFile(dir))
 		return nil
 	},
 }

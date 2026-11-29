@@ -1,40 +1,87 @@
 # ccbox
 
-> A protected Docker devbox for running a harness CLI — Claude Code, Antigravity, etc.
+> A mise-managed, hardened, egress-restricted devbox CLI for LLM harnesses.
 
-Run `ccbox` from a repo root to run the harness CLI in a Docker container. `ccbox exec` opens a shell in it instead; `ccbox exec <command...>` execs a command there. `ccbox run` boots the devbox and streams its logs until Ctrl-C.
+- Simple configurations, user and project scoped:
+  - A [mise.toml][mise_config] to install anything, and
+  - A [config file][config] for everything else for your project
+- Pluggable CLIs, providers, and runtimes - built in, or bring your own:
+  - LLM harness CLIs ([skill][cli_skill]) - Antigravity, Claude Code, OpenCode, and Pi are built in with defaults and safeguards
+  - Model providers ([skill][provider_skill]) - [a bunch][providers] are built in
+  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, and Rust are built in with lint tooling
+- Hardened:
+  - Unprivileged user, no root, disposable container (key [identity src][identity] and [seccomp src][seccomp])
+  - Configurable filesystem and ENV var access (see [config file][config])
+  - Configurable allowlist egress firewall under a netns through [tinyproxy][tinyproxy] (key [networking src][networking])
+- Shareable `skills` and dynamic `AGENTS.md`
 
-- Limits harness access — unprivileged user, no root, no Docker daemon, a disposable container
-- Configurable [protective host-mounts](#protective-mounts) to the container
-- Full control over harness configuration, including adding your own
+## Quickstart
 
-## Install
+- Install and run [Docker][docker]
+- Install `ccbox` (Linux amd64/arm64, macOS arm64) from the [releases][releases] or `brew install s12chung/tap/ccbox`
 
-`brew install s12chung/tap/ccbox` (Linux amd64/arm64, macOS arm64), or a binary from the [releases](https://github.com/s12chung/ccbox/releases). Needs [Docker](https://docs.docker.com/get-started/get-docker/).
+```bash
+cd ~/my-project
+# opens Terminal UI to create config file and mise.toml
+# then once accepted, it builds and execs you in the devbox
+ccbox
+```
 
-## Config
+`ccbox help` lists available commands. `ccbox completion bash/fish/powershell/zsh --help` for autocompletion setup.
 
-Your first run of a harness CLI will create the CLI's config folder in `~/.ccbox`.
+## Devboxes
 
-The `ccbox` config scope hierarchy is:
+`ccbox`/`ccbox exec` create one container per project per variant (like proxy/no-proxy). Repeated calls `docker exec` inside. When the last `ccbox` process disconnects, the container is deleted.
 
-- User - `~/.ccbox/ccbox.yaml` (no dot) — seeded with ccbox's defaults on first run
-- Project - `project_dir/.ccbox.yaml`
-- `ccbox` flags
+Container creation can be foregrounded via `ccbox proxy`/`ccbox run`, streaming its logs.
 
-`ccbox config` prints the effective config with its aliases expanded. `ccbox config init` creates a commented empty config. When merging configs, arrays and maps are merged.
+The host can access container ports via `port_bindings`. The container can access host ports via `host_gateway`. Conflicts error out.
 
-## Protective Mounts
+`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `forward_env` for ENV vars. Base images and harness CLI versions are configurable. See documented [config file][config] for more.
 
-Protect your protect these configs:
+See the [`adminSection`][agents_admin] of `AGENTS.tmpl.md` for notes on persistence.
 
-- `tmpfs_masks` — hide directories behind a throwaway temp filesystem, or files behind an empty one: in-session reads see nothing, writes are discarded. For editor junk (`.vscode`) or throwaway build output.
-- `volume_masks` — cover directories with a persistent per-project volume: the container keeps its own copy across runs. For `node_modules`-like folders.
-- `read_only_globs` — block writes to glob paths (files or directories) with read-only re-mounts: the real files, never modified. For files that must never change (configs, secrets).
+We lock down as much as possible, but trust anything you bind-mount into the container and your egress wall allowlist.
 
-`ccbox` built-in LLM harness configurations prevent reads, as external container configurations can't. You can [add your own harnesses](docs/cli_SKILL.md) that do so too.
+## Egress Wall (Proxy)
 
-## Docs
+Execs run in a netns through [tinyproxy][tinyproxy], which forwards an allowlist of domains. The allowlist is configurable with `ccbox-*` aliases for runtimes, providers, and applicable harness. `ccbox config defaults` prints these alias expansions.
 
-- **[`pkg/dmap/share/admin.md`](pkg/dmap/share/admin.md)** — start here: the container the CLI runs inside (user, egress wall, what's installed), exposed to the AGENTS doc templates as `adminSection`, alongside its proxied-only `admin.proxied.md` as `proxySection`.
-- **[`AGENTS.md`](AGENTS.md)** — the project layout: the `ccbox` CLI, the build inputs, and how to build/test.
+To disable the proxy, use `ccbox run`, `--no-proxy`, or set the config. The proxy is reloadable via `ccbox proxy reload`.
+
+## Configuration
+
+ccbox's user dir is `~/.ccbox`, where you can control:
+
+- The user level [mise.toml][mise_config] and its lock file, which are overridden by the project level ones
+- The [config file][config], which is merged with the project level config
+- Global [LLM harness CLIs][cli_skill], [model providers][provider_skill], and [runtimes][runtime_skill] -- just read or use the skills in the links
+- Each CLI's native config dir, `~/.ccbox/<cli>`, bind-mounted to the harness's `~/<config_dir>`
+- `AGENTS.md` and `skills` shared with each CLI if none exist in the CLI's native harness config directory
+
+By default, a dynamic `AGENTS.tmpl.md` is provided, which renders to `AGENTS.md` if none exist. CLI `AGENTS.md` always takes precedence.
+
+`AGENTS.tmpl.md` is a golang template file, where template code is markdown comments. `sharedAgentsMd` (returns `~/.ccbox/AGENTS[.tmpl].md`), [`adminSection`][agents_admin], [`proxySection`][proxied_admin], and `IsProxied` (bool) are provided.
+
+## License
+
+[Mozilla Public License 2.0][license].
+
+[mise_config]: https://mise.jdx.dev/configuration.html
+[config]: docs/config_commented.yaml
+[cli_skill]: docs/cli_SKILL.md
+[provider_skill]: docs/provider_SKILL.md
+[providers]: pkg/models/provider/provider.go
+[runtime_skill]: docs/runtime_SKILL.md
+
+[identity]: tools/ccboxtools/pkg/security/identity/identity.go
+[seccomp]: tools/ccboxtools/pkg/util/seccomputil/seccomputil.go
+[tinyproxy]: https://tinyproxy.github.io
+[networking]: tools/ccboxtools/pkg/security/proxy/network.go
+
+[docker]: https://docs.docker.com/get-started/get-docker/
+[releases]: https://github.com/s12chung/ccbox/releases
+
+[agents_admin]: pkg/dmap/share/admin.md
+[proxied_admin]: pkg/dmap/share/admin.proxied.md
+[license]: LICENSE
