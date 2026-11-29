@@ -42,6 +42,21 @@ func TestRunner_RunNoPrompts(t *testing.T) {
 	require.Error(t, Runner{}.Run())
 }
 
+func TestRunner_View(t *testing.T) {
+	view := NewRunner(RunnerOptions{Header: "pick one", SubmitLabel: "Save"}, NewPicker(testModels("pi", "claude"))).View()
+
+	assert.Equal(t, []string{
+		"  pick one",
+		"",
+		"  ❯ ○ pi",
+		"    ○ claude",
+		"",
+		"    Save",
+		"",
+		"  ↑/↓ move • enter select • esc quit",
+	}, trimmedLines(view))
+}
+
 func key(t *testing.T, s *stackModel, k tea.KeyType) {
 	t.Helper()
 	s.Update(tea.KeyMsg{Type: k})

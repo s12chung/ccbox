@@ -10,7 +10,8 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/models/cli"
-	"github.com/s12chung/ccbox/pkg/util/must"
+	"github.com/s12chung/ccbox/pkg/models/modelset"
+	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/size"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
@@ -18,12 +19,11 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// point HOME at a temp tree, so confirm.json lands there, not the real ~/.ccbox
-	dir := must.Get(os.MkdirTemp("", "ccbox-prompt-test"))
-	must.Do(os.Setenv("HOME", dir))
-	code := m.Run()
-	must.Do(os.RemoveAll(dir))
-	os.Exit(code)
+	os.Exit(testutil.MainHome(m, func() {
+		modelset.SetUserConfigDir(userdir.ConfigDir()) // the dir cached at init, before HOME moved
+		// the embedded clis alone — a fresh user's set
+		cli.Load()
+	}))
 }
 
 func TestProjectDirSize(t *testing.T) {

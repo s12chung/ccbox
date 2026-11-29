@@ -81,6 +81,12 @@ func (r Runner) Run(ptrs ...any) error {
 	return nil
 }
 
+// View renders the run's view as Run would show it, without a terminal
+func (r Runner) View() string {
+	s := &stackModel{opts: r.opts, models: r.pickers}
+	return s.View()
+}
+
 // Picker is one question the Runner asks: its rows under the cursor, what
 // enter does on the cursor's row, whether it has its pick, and the read it
 // writes into the caller's pointer

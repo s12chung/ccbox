@@ -1,0 +1,42 @@
+# HarnessCLI
+
+  Select a harness CLI
+  see ~/.ccbox/config/clis/README.md to plug your own
+
+  ❯ ○ antigravity
+    ○ claude
+    ○ opencode
+    ○ pi
+
+    Save to ~/.ccbox/ccbox.yaml
+
+  ↑/↓ move • enter select • esc quit
+
+# MiseTools
+
+  Select the tools to install
+
+  ❯ [ ] Select All
+
+    [ ] go
+    [x] node (required)
+     ∟[ ] npm:oxlint
+     ∟[ ] npm:oxfmt
+    [ ] python
+    [ ] rust
+
+    [x] ripgrep
+    [x] shellcheck (shell linter)
+    [x] jq
+    [x] yq (jq for YAML)
+
+    [ ] build-essential (C/C++)
+
+    [ ] aqua:quarylabs/sqruff (SQL linter)
+    [ ] hadolint (Dockerfile linter)
+    [ ] bats (bash tests)
+    [ ] npm:playwright (with chrome)
+
+    Save to ~/.ccbox/mise.toml
+
+  ↑/↓ move • enter select • esc quit
