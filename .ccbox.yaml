@@ -1,31 +1,36 @@
-# Run `ccbox config` to see effective config. Arrays and maps merge down scoped configs.
+# Run `ccbox config` to see the effective config — arrays and maps merge down scoped configs.
+# Commented reference: https://github.com/s12chung/ccbox/blob/main/docs/config_commented.yaml
 
-# tmpfs_masks: hide project-relative directories behind a throwaway temp filesystem.
-# Use for editor junk (.vscode) or throwaway build output. Directories that do not exist in the project are safely ignored.
+# cli: pi@latest
+
+# images:
+#   base: debian:trixie-YYYYMMDD-slim
+#   mise: ghcr.io/jdx/mise:YYYY.MM.DD
+
+# default_variant:
+#   port_bindings:
+#     tcp: "3000,8000,5173"
+# host_gateway:
+#   tcp: "5432"
+
 tmpfs_masks:
   - dist
-
-# volume_masks: cover project-relative directories with a persistent per-project volume.
-# Use for node_modules-like folders. Directories that do not exist in the project are safely ignored.
 volume_masks:
-
-# read_only_globs: block writes to project-relative glob paths (files or directories) with read-only re-mounts.
-# Use for files that must never change (configs, secrets). External container configuration cannot prevent reads.
-# tmpfs_masks/volume_masks dirs are never re-mounted read-only. Paths that do not exist in the project are safely ignored.
+  # - vendor/bundle
 read_only_globs:
   # - .conf
 
-# read_only_binds: bind host dirs into the container read-only. Use for config shared across
-# projects (AWS creds, CAs, dotfiles). Dirs missing on the host are safely ignored.
 read_only_binds:
+  # ~/.config/git: ~/.config/git # If not SSH, may have plaintext creds
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 
-
-# forward_env: forward the host's env vars into the container.
 forward_env:
   # - GH_TOKEN
 
 proxy:
-  # allowlist: domains the egress wall lets through. Each entry also matches all its subdomains
+  # enabled: false
   allowlist:
+    # - ccbox-anthropic-provider
+    # - ccbox-all-providers
+    # - example.com
