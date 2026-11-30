@@ -53,7 +53,7 @@ We lock down as much as possible, but trust anything you bind-mount into the con
 
 ## Egress Wall (Proxy)
 
-Execs run in a netns through [tinyproxy][tinyproxy], which forwards only to an allowlist of domains. Runtimes, providers, and harnesses have allowlists too, which are accessible via `ccbox-*` aliases. `ccbox config defaults` prints expansions for these aliases.
+Execs run in a netns through [tinyproxy][tinyproxy], which forwards only to an allowlist of domains. Runtimes, providers, and harnesses have allowlists too, which are accessible via `ccbox-*` aliases. `ccbox config aliases` prints expansions for these aliases.
 
 To disable the proxy, use `ccbox run`, `--no-proxy`, or set the config. The proxy is reloadable via `ccbox proxy reload`.
 

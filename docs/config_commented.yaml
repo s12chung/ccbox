@@ -56,7 +56,7 @@ forward_env: # Forwards ENV vars from the host
 
 proxy: # Section applies only when proxy is on
   enabled: true # Default is false
-  allowlist: # Allowed domains, subdomains included; `ccbox config defaults` expands aliases
+  allowlist: # Allowed domains, subdomains included; `ccbox config aliases` expands aliases
     - ccbox-defaults # shared tooling domains
     - ccbox-all-runtimes # every runtime's domains
     - ccbox-set-harness # the selected CLI's and VNC's GUI app domains

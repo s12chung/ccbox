@@ -40,7 +40,7 @@ func TestPrintConfig(t *testing.T) {
 			"images:\n  base: debian:trixie-20250113-slim\n  mise: ghcr.io/jdx/mise:2026.10.12\n"+
 			"forward_env:\n  - TERM\n"+
 			"proxy:\n  enabled: true\n  allowlist:\n    - ccbox-defaults\n")
-	// the allowlist's aliases render raw — `ccbox config defaults` shows the expansions
+	// the allowlist's aliases render raw — `ccbox config aliases` shows the expansions
 	writeConfig(t, filepath.Join(proj, ".ccbox.yaml"),
 		"tmpfs_masks:\n  - .idea\n  - .vscode\n  - notes.txt\n"+
 			"volume_masks:\n  - node_modules\n"+

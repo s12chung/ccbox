@@ -1,4 +1,4 @@
-# Run `ccbox config defaults` for the alias expansions
+# Run `ccbox config aliases` for the alias expansions
 
 # Config files, in load order:
 #   ~/.ccbox/ccbox.yaml

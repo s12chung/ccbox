@@ -78,7 +78,7 @@ proxy: ## Section applies only when proxy is on
 {{- else}}
   # enabled: false
 {{- end}}
-  allowlist:{{if .Allowlist}} ## Allowed domains, subdomains included; `ccbox config defaults` expands aliases{{end}}{{yaml .Allowlist .AllowlistComments | indent 2}}
+  allowlist:{{if .Allowlist}} ## Allowed domains, subdomains included; `ccbox config aliases` expands aliases{{end}}{{yaml .Allowlist .AllowlistComments | indent 2}}
     # - ccbox-anthropic-provider
     # - ccbox-all-providers
     # - example.com

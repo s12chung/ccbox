@@ -30,7 +30,7 @@ var configCmd = &cobra.Command{
 
 // printConfig prints the effective .ccbox.yaml, with the loaded paths and the guard mounts' run effects
 func printConfig() error {
-	log.Info("# Run `ccbox config defaults` for the alias expansions")
+	log.Info("# Run `ccbox config aliases` for the alias expansions")
 	printLoadedPaths()
 	if !confirmReadOnlyPaths() {
 		return nil
@@ -109,8 +109,8 @@ var configInitCmd = &cobra.Command{
 	},
 }
 
-var configDefaultsCmd = &cobra.Command{
-	Use:   "defaults",
+var configAliasesCmd = &cobra.Command{
+	Use:   "aliases",
 	Short: "Print the domains each allowlist alias (ccbox-*) expands to",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		printutil.PrintSections(aliasSections())
@@ -121,7 +121,7 @@ var configDefaultsCmd = &cobra.Command{
 	},
 }
 
-// aliasSections are `ccbox config defaults`' sections: every ccbox- alias's
+// aliasSections are `ccbox config aliases`' sections: every ccbox- alias's
 // expansion, in print order
 func aliasSections() []printutil.Section {
 	return slices.Concat(
@@ -143,4 +143,4 @@ func aliasSections() []printutil.Section {
 	)
 }
 
-func init() { configCmd.AddCommand(configInitCmd, configDefaultsCmd) }
+func init() { configCmd.AddCommand(configInitCmd, configAliasesCmd) }
