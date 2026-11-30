@@ -1,6 +1,4 @@
-// Package prompt asks the questions ccbox won't proceed without an answer to.
-// An accepted answer is recorded in ConfigDir's confirm.json — the stuff
-// confirmed — so its question never asks again.
+// Package prompt collects the user decisions ccbox needs to continue.
 package prompt
 
 import (
@@ -10,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/kit/pick"
@@ -30,14 +27,14 @@ var (
 	dirOver = size.DirOver    // indirected so tests can stub out the sizing.
 )
 
-// ProjectDirSize gates projectDir when its size is over ProjectDirLimit. A recorded
-// dir — a past yes — skips the walk entirely.
+// ProjectDirSize refuses an unrecorded project over ProjectDirLimit unless the
+// user accepts it. Recorded projects skip sizing.
 func ProjectDirSize(projectDir string) error {
 	confirmed, err := confirmProjectDir()
 	if err != nil {
 		return err
 	}
-	if slices.Contains(confirmed.ProjectDirs, projectDir) {
+	if confirmed.ProjectDirs[projectDir] {
 		return nil
 	}
 	over, err := dirOver(projectDir, ProjectDirLimit)
@@ -45,7 +42,7 @@ func ProjectDirSize(projectDir string) error {
 		return err
 	}
 	if !over {
-		return nil
+		return confirmed.saveProjectDir(projectDir)
 	}
 	question := fmt.Sprintf("%s is over %d GB--proceed?", userdir.Tilde(projectDir), ProjectDirLimit>>30)
 	if term.Confirm(question) {
@@ -55,15 +52,17 @@ func ProjectDirSize(projectDir string) error {
 		userdir.Tilde(projectDir), ProjectDirLimit>>30, userdir.Tilde(projectDirConfirmPath()))
 }
 
-// projectDirConfirmPath is confirm.json's path
-func projectDirConfirmPath() string { return filepath.Join(userdir.ConfigDir(), "confirm.json") }
-
-// projectDirConfirm is confirm.json's shape
-type projectDirConfirm struct {
-	ProjectDirs []string `json:"project_dirs"`
+// projectDirConfirmPath is the project directory confirmation record's path
+func projectDirConfirmPath() string {
+	return filepath.Join(userdir.Tmp(), "confirmed-project-dirs.json")
 }
 
-// confirmProjectDir reads confirm.json; a missing file is nothing confirmed yet
+// projectDirConfirm is the project directory confirmation record's shape
+type projectDirConfirm struct {
+	ProjectDirs map[string]bool `json:"project_dirs"`
+}
+
+// confirmProjectDir reads the confirmation record; a missing file is nothing confirmed yet
 func confirmProjectDir() (projectDirConfirm, error) {
 	body, err := os.ReadFile(projectDirConfirmPath()) // #nosec G304 -- the package's own file
 	switch {
@@ -79,10 +78,12 @@ func confirmProjectDir() (projectDirConfirm, error) {
 	return c, nil
 }
 
-// save appends dir to the recorded dirs and writes confirm.json
 func (c *projectDirConfirm) saveProjectDir(dir string) error {
-	c.ProjectDirs = append(c.ProjectDirs, dir)
-	body, err := json.MarshalIndent(c, "", "  ")
+	if c.ProjectDirs == nil {
+		c.ProjectDirs = map[string]bool{}
+	}
+	c.ProjectDirs[dir] = true
+	body, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}

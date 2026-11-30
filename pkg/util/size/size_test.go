@@ -35,6 +35,17 @@ func TestDirOver(t *testing.T) {
 		assert.True(t, over)
 	})
 
+	t.Run("git directory skipped", func(t *testing.T) {
+		dir := t.TempDir()
+		gitDir := filepath.Join(dir, ".git")
+		require.NoError(t, os.Mkdir(gitDir, 0o700))
+		writeSparse(t, filepath.Join(gitDir, "big"), 2<<30)
+
+		over, err := DirOver(dir, 1<<30)
+		require.NoError(t, err)
+		assert.False(t, over)
+	})
+
 	t.Run("symlink not followed", func(t *testing.T) {
 		dir := t.TempDir()
 		outside := filepath.Join(t.TempDir(), "outside")

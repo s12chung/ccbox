@@ -7,9 +7,8 @@ import (
 	"path/filepath"
 )
 
-// DirOver reports whether dir's files — symlinks not followed — total over limit.
-// The walk stops at the first pass, so a dir far over limit costs no more than one
-// just under it.
+// DirOver reports whether dir exceeds limit, excluding .git contents and symlink
+// targets.
 func DirOver(dir string, limit int64) (bool, error) {
 	var total int64
 	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
@@ -17,6 +16,9 @@ func DirOver(dir string, limit int64) (bool, error) {
 			return err
 		}
 		if d.IsDir() {
+			if d.Name() == ".git" {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		info, err := d.Info()
@@ -29,7 +31,6 @@ func DirOver(dir string, limit int64) (bool, error) {
 		}
 		return nil
 	})
-	// SkipAll is the early pass: the answer, not an error
 	if errors.Is(err, fs.SkipAll) {
 		err = nil
 	}
