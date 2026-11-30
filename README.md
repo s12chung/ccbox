@@ -8,7 +8,7 @@
 - Pluggable CLIs, providers, and runtimes - built in, or bring your own:
   - LLM harness CLIs ([skill][cli_skill]) - Antigravity, Claude Code, OpenCode, and Pi are built in with defaults and safeguards
   - Model providers ([skill][provider_skill]) - [a bunch][providers] are built in
-  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, and Rust are built in with optional lint tooling; only NodeJS is required
+  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, C/C++, and Rust are built in with optional lint tooling; only NodeJS is required
 - Hardened:
   - Unprivileged user, no root, disposable container (key [identity src][identity] and [seccomp src][seccomp])
   - Configurable filesystem and ENV var access (see [config file][config])
@@ -28,7 +28,7 @@ macOS arm64 and Linux amd64/arm64 only.
 
 ```bash
 cd ~/my-project
-# opens Terminal UI to create config file and mise.toml
+# opens Terminal UI to create config file and mise.toml pinned to the latest versions
 # then once accepted, it builds and execs you in the devbox
 ccbox
 ```
