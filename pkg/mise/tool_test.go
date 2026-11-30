@@ -1,6 +1,7 @@
 package mise
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -82,7 +83,7 @@ func TestNewResolvedTool(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt, err := newResolvedTool(tt.tool, tt.state)
+			rt, err := newResolvedTool(t.Context(), tt.tool, tt.state)
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, rt)
@@ -94,7 +95,7 @@ func TestNewResolvedTool_Errors(t *testing.T) {
 	python := Tool{Name: "python", PostInstallCmdTmpl: pipCmdTmpl, PostInstallTools: pipTools}
 
 	t.Run("a fetch error propagates", func(t *testing.T) {
-		_, err := newResolvedTool(python, ToolState{VersionFunc: func(string) (string, error) {
+		_, err := newResolvedTool(t.Context(), python, ToolState{VersionFunc: func(context.Context, string) (string, error) {
 			return "", errors.New("the versions service is down")
 		}})
 
@@ -102,9 +103,9 @@ func TestNewResolvedTool_Errors(t *testing.T) {
 	})
 
 	t.Run("a fetch coming back empty is the unresolved pin erroring", func(t *testing.T) {
-		_, err := newResolvedTool(python, ToolState{
+		_, err := newResolvedTool(t.Context(), python, ToolState{
 			Pins:        map[string]string{"python": "3.13"},
-			VersionFunc: func(string) (string, error) { return "", nil },
+			VersionFunc: func(context.Context, string) (string, error) { return "", nil },
 		})
 
 		require.ErrorContains(t, err, "mise: pypi:setuptools: no pin resolved")
@@ -113,14 +114,14 @@ func TestNewResolvedTool_Errors(t *testing.T) {
 	// the tmpl is user-authored in a runtime yaml — it fails as an error, never a panic
 	t.Run("an unparseable tmpl errors", func(t *testing.T) {
 		tool := Tool{Name: "ruby", PostInstallCmdTmpl: "{{bogus", PostInstallTools: []Tool{{Name: "rubygems:bundler"}}}
-		_, err := newResolvedTool(tool, ToolState{Pins: map[string]string{"ruby": "3.3", "rubygems:bundler": "2.5"}})
+		_, err := newResolvedTool(t.Context(), tool, ToolState{Pins: map[string]string{"ruby": "3.3", "rubygems:bundler": "2.5"}})
 
 		require.ErrorContains(t, err, "mise: ruby: postinstall_cmd_tmpl")
 	})
 
 	t.Run("a tmpl field no package carries errors", func(t *testing.T) {
 		tool := Tool{Name: "ruby", PostInstallCmdTmpl: "{{.Bogus}}", PostInstallTools: []Tool{{Name: "rubygems:bundler"}}}
-		_, err := newResolvedTool(tool, ToolState{Pins: map[string]string{"ruby": "3.3", "rubygems:bundler": "2.5"}})
+		_, err := newResolvedTool(t.Context(), tool, ToolState{Pins: map[string]string{"ruby": "3.3", "rubygems:bundler": "2.5"}})
 
 		require.ErrorContains(t, err, "mise: ruby: postinstall_cmd_tmpl")
 	})

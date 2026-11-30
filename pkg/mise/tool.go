@@ -1,9 +1,13 @@
 package mise
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"text/template"
+	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/s12chung/ccbox/pkg/kit/tomlkit"
 )
@@ -30,7 +34,7 @@ type Tool struct {
 
 // postInstallCmd is the tool's final postinstall cmd: the config's written one
 // as-is, else the tmpl over the tool's packages
-func (t Tool) postInstallCmd(state ToolState) (string, error) {
+func (t Tool) postInstallCmd(ctx context.Context, state ToolState) (string, error) {
 	if post := state.PostInstalls[t.Name]; post != "" {
 		return post, nil // the written post carries its packages' pins — they never fetch, never render
 	}
@@ -39,7 +43,7 @@ func (t Tool) postInstallCmd(state ToolState) (string, error) {
 	}
 	pkgs := make([]postInstallPkg, 0, len(t.PostInstallTools))
 	for _, pkg := range t.PostInstallTools {
-		version, err := state.PinFor(pkg.Name)
+		version, err := state.PinFor(ctx, pkg.Name)
 		if err != nil {
 			return "", err
 		}
@@ -65,28 +69,40 @@ type ResolvedTool struct {
 	Comment     string // renders above the row when the tool needs a why
 }
 
-// ResolvedTools resolves the tools to their config rows
-func ResolvedTools(tools []Tool, state ToolState) ([]ResolvedTool, error) {
-	resolved := make([]ResolvedTool, 0, len(tools))
-	for _, t := range tools {
-		rt, err := newResolvedTool(t, state)
-		if err != nil {
-			return nil, err
-		}
-		resolved = append(resolved, rt)
+const resolutionTimeout = 10 * time.Minute
+
+// ResolvedTools returns each tool's config row in input order.
+func ResolvedTools(ctx context.Context, tools []Tool, state ToolState) ([]ResolvedTool, error) {
+	ctx, cancel := context.WithTimeout(ctx, resolutionTimeout)
+	defer cancel()
+
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(resolutionConcurrency)
+	resolved := make([]ResolvedTool, len(tools))
+	for i, tool := range tools {
+		group.Go(func() error {
+			var err error
+			resolved[i], err = newResolvedTool(ctx, tool, state)
+			return err
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return nil, err
 	}
 	return resolved, nil
 }
 
+const resolutionConcurrency = 4
+
 // newResolvedTool fully resolves t: the pin, then the postinstall cmd
-func newResolvedTool(t Tool, state ToolState) (ResolvedTool, error) {
+func newResolvedTool(ctx context.Context, t Tool, state ToolState) (ResolvedTool, error) {
 	rt := ResolvedTool{Name: t.Name, Comment: t.Comment}
 	var err error
-	rt.Pin, err = state.PinFor(t.Name)
+	rt.Pin, err = state.PinFor(ctx, t.Name)
 	if err != nil {
 		return ResolvedTool{}, err
 	}
-	if rt.PostInstall, err = t.postInstallCmd(state); err != nil {
+	if rt.PostInstall, err = t.postInstallCmd(ctx, state); err != nil {
 		return ResolvedTool{}, err
 	}
 	return rt, nil

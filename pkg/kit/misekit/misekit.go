@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,8 +15,6 @@ import (
 // releaseAge is mise's minimum_release_age default, mirrored here so a pin
 // never races the lock
 const releaseAge = 24 * time.Hour
-
-var versionsClient = &http.Client{Timeout: 30 * time.Second}
 
 // LatestVersion resolves the tool's latest installable release, pinned as its
 // source binds it
@@ -87,6 +84,17 @@ type VersionEntry struct {
 // isInstallable reports the release is one the lock's mise would resolve
 func (e VersionEntry) isInstallable() bool {
 	return !e.isPreRelease() && e.isStable() && !e.isYoungerThan(time.Now().Add(-releaseAge))
+}
+
+// HasInstallable reports whether entries contain a stable release old enough to install.
+func HasInstallable(entries []VersionEntry) bool {
+	for _, entry := range entries {
+		entry.segments = parseSegments(entry.Version)
+		if entry.isInstallable() {
+			return true
+		}
+	}
+	return false
 }
 
 func (e VersionEntry) isPreRelease() bool {

@@ -2,6 +2,11 @@ package misekit
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -42,6 +47,15 @@ func TestIndexSource(t *testing.T) {
 		require.ErrorContains(t, err, "404 Not Found")
 	})
 
+	t.Run("fetch errors include index context", func(t *testing.T) {
+		stubVersions(t, nil)
+		src := IndexSource(enrichingStubIndex{}, nil)
+
+		_, err := src.List(t.Context(), "wheel")
+
+		require.ErrorContains(t, err, "enriched: "+VersionsURL+"/releases.json: 404 Not Found")
+	})
+
 	t.Run("a nil pin rule keeps the full release", func(t *testing.T) {
 		src := IndexSource(stubIndex{}, nil)
 
@@ -49,10 +63,43 @@ func TestIndexSource(t *testing.T) {
 	})
 }
 
+func TestIndexSource_Paginates(t *testing.T) {
+	t.Run("pages retain listing order", func(t *testing.T) {
+		stubPages(t, map[int]string{
+			1: `{"releases":{"2.0.0":{}}}`,
+			2: `{"releases":{"1.0.0":{}}}`,
+		})
+
+		entries, err := IndexSource(pagedStubIndex{forceRequestPages: 2}, nil).List(t.Context(), "wheel")
+
+		require.NoError(t, err)
+		assert.Equal(t, []VersionEntry{Entry("2.0.0", ""), Entry("1.0.0", "")}, entries)
+	})
+
+	t.Run("a failed page returns no partial listing", func(t *testing.T) {
+		stubPages(t, map[int]string{1: `{"releases":{"2.0.0":{}}}`})
+
+		entries, err := IndexSource(pagedStubIndex{forceRequestPages: 2}, nil).List(t.Context(), "wheel")
+
+		require.ErrorContains(t, err, "404 Not Found")
+		assert.Nil(t, entries)
+	})
+
+	t.Run("a pagination failure is returned", func(t *testing.T) {
+		stubPages(t, map[int]string{1: `{"releases":{"2.0.0":{}}}`})
+
+		_, err := IndexSource(pagedStubIndex{forceRequestPages: 2, nextErr: errors.New("pagination exhausted")}, nil).List(t.Context(), "wheel")
+
+		require.ErrorContains(t, err, "pagination exhausted")
+	})
+}
+
 // stubIndex is an IndexSource test's index — its body one dated release
 type stubIndex struct{}
 
 func (stubIndex) Label() string { return "stub" }
+
+func (stubIndex) Paginator() Paginator { return nil }
 
 func (stubIndex) ListURL(string) string { return VersionsURL + "/releases.json" }
 
@@ -70,6 +117,56 @@ func (stubIndex) BodyToEntries(body []byte) ([]VersionEntry, error) {
 		entries = append(entries, Entry(version, release.At))
 	}
 	return entries, nil
+}
+
+type enrichingStubIndex struct{ stubIndex }
+
+func (enrichingStubIndex) FetchError(err error) error { return fmt.Errorf("enriched: %w", err) }
+
+type pagedStubIndex struct {
+	stubIndex
+
+	forceRequestPages int
+	nextErr           error
+}
+
+func (i pagedStubIndex) Paginator() Paginator {
+	return pagedStubPaginator{pages: i.forceRequestPages, err: i.nextErr}
+}
+
+type pagedStubPaginator struct {
+	pages int
+	err   error
+}
+
+func (pagedStubPaginator) PageURL(listURL string, page int) string {
+	return fmt.Sprintf("%s?page=%d", listURL, page)
+}
+
+func (p pagedStubPaginator) NextPage(_ []VersionEntry, page int) (bool, error) {
+	if p.err != nil {
+		return false, p.err
+	}
+	return page < p.pages, nil
+}
+
+func stubPages(t *testing.T, pages map[int]string) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if !assert.NoError(t, err) {
+			return
+		}
+		body, ok := pages[page]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+	VersionsURL = server.URL
+	t.Cleanup(func() { VersionsURL = VersionsBaseURL })
 }
 
 func TestEntry(t *testing.T) {

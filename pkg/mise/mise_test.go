@@ -2,6 +2,7 @@ package mise
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -33,13 +34,12 @@ const (
 
 func TestLatestRelease(t *testing.T) {
 	t.Run("the latest installable release, its v prefix trimmed", func(t *testing.T) {
-		aged := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 		fresh := time.Now().Add(time.Hour).Format(time.RFC3339) // younger than the release age
 		stubAqua(t, map[string]string{"/repos/jdx/mise/releases": fmt.Sprintf(
 			`[{"tag_name":"v2026.11.0","prerelease":true,"published_at":%q},`+ // a flagged prerelease
 				`{"tag_name":"v2026.10.15","published_at":%q},`+
 				`{"tag_name":"v2026.10.12","published_at":%q}]`,
-			fresh, fresh, aged)})
+			fresh, fresh, agedPublished)})
 
 		version, err := LatestRelease(t.Context())
 
@@ -281,7 +281,7 @@ func TestPinFor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pin, err := tt.state.PinFor("go")
+			pin, err := tt.state.PinFor(t.Context(), "go")
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, pin)
@@ -291,7 +291,7 @@ func TestPinFor(t *testing.T) {
 
 func TestPinFor_Errors(t *testing.T) {
 	t.Run("a nil VersionFunc is the unresolved pin erroring", func(t *testing.T) {
-		_, err := ToolState{}.PinFor("go")
+		_, err := ToolState{}.PinFor(t.Context(), "go")
 
 		require.ErrorContains(t, err, "mise: go: no pin resolved")
 	})
@@ -418,13 +418,13 @@ func stubAqua(t *testing.T, releases map[string]string) {
 }
 
 // pinned serves the map as the version func
-func pinned(latests map[string]string) func(string) (string, error) {
-	return func(name string) (string, error) { return latests[name], nil }
+func pinned(latests map[string]string) func(context.Context, string) (string, error) {
+	return func(_ context.Context, name string) (string, error) { return latests[name], nil }
 }
 
 // resolvedConfig resolves the tools, wrapping them with the packages rows
 func resolvedConfig(tools []Tool, state ToolState, packages []string) (ConfigSet, error) {
-	rts, err := ResolvedTools(tools, state)
+	rts, err := ResolvedTools(context.Background(), tools, state)
 	if err != nil {
 		return ConfigSet{}, err
 	}

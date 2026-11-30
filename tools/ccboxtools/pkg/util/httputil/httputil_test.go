@@ -78,3 +78,25 @@ func TestBody(t *testing.T) {
 	_, err = Body(t.Context(), nil, srv.URL+"/missing", nil)
 	assert.ErrorContains(t, err, "404 Not Found")
 }
+
+func TestBodyLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte("12345"))
+	}))
+	defer srv.Close()
+
+	body, err := BodyLimit(t.Context(), nil, srv.URL, nil, 5)
+	require.NoError(t, err)
+	assert.Equal(t, "12345", string(body))
+
+	_, err = BodyLimit(t.Context(), nil, srv.URL, nil, 4)
+	require.ErrorContains(t, err, "4-byte limit")
+	assert.Contains(t, err.Error(), srv.URL)
+
+	_, err = BodyLimit(t.Context(), nil, srv.URL+"/missing", nil, 5)
+	assert.ErrorContains(t, err, "404 Not Found")
+}

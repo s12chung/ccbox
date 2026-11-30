@@ -85,6 +85,39 @@ func TestLatest(t *testing.T) {
 	})
 }
 
+func TestHasInstallable(t *testing.T) {
+	aged := time.Now().Add(-48 * time.Hour)
+	young := time.Now()
+	prerelease := true
+
+	tests := []struct {
+		name    string
+		entries []VersionEntry
+		want    bool
+	}{
+		{name: "an empty list has no installable release", entries: nil, want: false},
+		{name: "a young release is not installable", entries: []VersionEntry{{Version: "4.2.0", CreatedAt: &young}}, want: false},
+		{
+			name:    "a flagged prerelease is not installable",
+			entries: []VersionEntry{{Version: "4.1.0", CreatedAt: &aged, PreRelease: &prerelease}},
+			want:    false,
+		},
+		{name: "an unstable version is not installable", entries: []VersionEntry{{Version: "4.1-dev", CreatedAt: &aged}}, want: false},
+		{name: "an aged stable release is installable", entries: []VersionEntry{{Version: "4.0.7", CreatedAt: &aged}}, want: true},
+		{name: "an undated stable release is installable", entries: []VersionEntry{{Version: "4.0.7"}}, want: true},
+		{
+			name:    "one installable release is enough",
+			entries: []VersionEntry{{Version: "4.1-dev", CreatedAt: &aged}, {Version: "4.2.0", CreatedAt: &young}, {Version: "4.0.7", CreatedAt: &aged}},
+			want:    true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, HasInstallable(tt.entries))
+		})
+	}
+}
+
 func TestParseSegments(t *testing.T) {
 	assert.Equal(t, []int{1, 14, 0}, parseSegments("1.14.0"))
 	assert.Equal(t, []int{4}, parseSegments("4"))

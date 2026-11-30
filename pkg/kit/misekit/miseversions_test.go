@@ -84,4 +84,22 @@ func TestVersionsSource_List(t *testing.T) {
 
 		require.ErrorContains(t, err, "/data/bats.toml")
 	})
+
+	t.Run("the client timeout bounds a request", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			time.Sleep(200 * time.Millisecond)
+		}))
+		defer server.Close()
+		VersionsURL = server.URL
+		t.Cleanup(func() { VersionsURL = VersionsBaseURL })
+		original := versionsClient
+		versionsClient = &http.Client{Timeout: 20 * time.Millisecond}
+		t.Cleanup(func() { versionsClient = original })
+
+		started := time.Now()
+		_, err := versionsSource{}.List(t.Context(), "bats")
+
+		require.Error(t, err)
+		assert.Less(t, time.Since(started), 150*time.Millisecond)
+	})
 }

@@ -79,17 +79,17 @@ type ToolState struct {
 	// (build-essential), sorted
 	Packages []string
 	// VersionFunc fetches a name's latest version
-	VersionFunc func(name string) (string, error)
+	VersionFunc func(ctx context.Context, name string) (string, error)
 }
 
 // PinFor is the name's pin — written pins as-is, the rest fetched; an
 // unresolved pin errors, never renders empty
-func (s ToolState) PinFor(name string) (string, error) {
+func (s ToolState) PinFor(ctx context.Context, name string) (string, error) {
 	if pin := s.Pins[name]; pin != "" {
 		return pin, nil
 	}
 	if s.VersionFunc != nil {
-		pin, err := s.VersionFunc(name)
+		pin, err := s.VersionFunc(ctx, name)
 		if err != nil {
 			return "", err
 		}

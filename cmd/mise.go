@@ -8,6 +8,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/misekit"
 	"github.com/s12chung/ccbox/pkg/mise"
 	"github.com/s12chung/ccbox/pkg/prompt"
+	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
@@ -46,15 +47,8 @@ var miseInitCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Pick the project's tools and write a starter mise.toml",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		path := mise.ProjectConfigPath(config.ProjectDir())
-		isSeeded, err := seedMiseConfig(cmd.Context(), path)
-		if err != nil {
-			return err
-		}
-		if isSeeded {
-			log.Infof("wrote %s", path)
-		}
-		return nil
+		_, err := seedMiseConfig(cmd.Context(), mise.ProjectConfigPath(config.ProjectDir()))
+		return err
 	},
 }
 
@@ -99,20 +93,21 @@ func seedMiseConfig(ctx context.Context, path string) (bool, error) {
 	if err := mise.SeedConfig(path, configSet); err != nil {
 		return false, err
 	}
+	log.Infof("seeded mise config at: %s", userdir.Tilde(path))
 	return true, nil
 }
 
 // promptConfigSet picks the mise tools and resolves their pins — the pick
 // fetched off each source's latests
 func promptConfigSet(ctx context.Context, savePath string, state mise.ToolState) (mise.ConfigSet, error) {
-	state.VersionFunc = func(name string) (string, error) {
-		return misekit.LatestVersion(ctx, name)
-	}
+	state.VersionFunc = misekit.LatestVersion
 	tools, packages, err := prompt.MiseTools(savePath, state)
 	if err != nil {
 		return mise.ConfigSet{}, err
 	}
-	resolved, err := mise.ResolvedTools(tools, state)
+
+	log.Infof("fetching latest tool versions to define %s constraints", mise.ConfigName)
+	resolved, err := mise.ResolvedTools(ctx, tools, state)
 	if err != nil {
 		return mise.ConfigSet{}, err
 	}

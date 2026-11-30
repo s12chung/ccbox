@@ -22,6 +22,16 @@ func Get(ctx context.Context, client *http.Client, url string, headers http.Head
 	return client.Do(req)
 }
 
+// StatusError is a non-200 HTTP response with its headers preserved.
+type StatusError struct {
+	URL        string
+	Status     string
+	StatusCode int
+	Header     http.Header
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("%s: %s", e.URL, e.Status) }
+
 // GetOK GETs the url through the client — nil is the default — failing on
 // non-200; the caller closes the body.
 func GetOK(ctx context.Context, client *http.Client, url string, headers http.Header) (*http.Response, error) {
@@ -31,7 +41,12 @@ func GetOK(ctx context.Context, client *http.Client, url string, headers http.He
 	}
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close() //nolint:errcheck // failing is ok
-		return nil, fmt.Errorf("%s: %s", resp.Request.URL, resp.Status)
+		return nil, &StatusError{
+			URL:        resp.Request.URL.String(),
+			Status:     resp.Status,
+			StatusCode: resp.StatusCode,
+			Header:     resp.Header.Clone(),
+		}
 	}
 	return resp, nil
 }
@@ -44,4 +59,16 @@ func Body(ctx context.Context, client *http.Client, url string, headers http.Hea
 	}
 	defer resp.Body.Close() //nolint:errcheck // failing is ok
 	return io.ReadAll(resp.Body)
+}
+
+// BodyLimit returns the response body unless it exceeds limit.
+func BodyLimit(ctx context.Context, client *http.Client, url string, headers http.Header, limit int) ([]byte, error) {
+	body, err := Body(ctx, client, url, headers)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > limit {
+		return nil, fmt.Errorf("%s: response body exceeds %d-byte limit", url, limit)
+	}
+	return body, nil
 }

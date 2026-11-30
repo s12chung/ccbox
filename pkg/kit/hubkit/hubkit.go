@@ -42,9 +42,11 @@ func LatestTag(ctx context.Context, repo string, matchRegexp *regexp.Regexp) (st
 	return latest, nil
 }
 
+const hubBodyLimit = 8 << 20
+
 // pullToken takes the repo's anonymous pull token off the token service
 func pullToken(ctx context.Context, repo string) (string, error) {
-	body, err := httputil.Body(ctx, client, fmt.Sprintf(tokenURLFormat, repo), nil)
+	body, err := httputil.BodyLimit(ctx, client, fmt.Sprintf(tokenURLFormat, repo), nil, hubBodyLimit)
 	if err != nil {
 		return "", err
 	}
@@ -60,8 +62,8 @@ func pullToken(ctx context.Context, repo string) (string, error) {
 // listTags fetches the repo's full tag list — the listing arrives whole, no
 // paging with the n param unset
 func listTags(ctx context.Context, repo, token string) ([]string, error) {
-	body, err := httputil.Body(ctx, client, fmt.Sprintf(listURLFormat, repo),
-		http.Header{"Authorization": []string{"Bearer " + token}})
+	body, err := httputil.BodyLimit(ctx, client, fmt.Sprintf(listURLFormat, repo),
+		http.Header{"Authorization": []string{"Bearer " + token}}, hubBodyLimit)
 	if err != nil {
 		return nil, err
 	}

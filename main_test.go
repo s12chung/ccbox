@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"io/fs"
 	"os"
 	"strings"
@@ -70,8 +71,8 @@ func composedContext(t *testing.T) fs.FS {
 	t.Helper()
 	testutil.Home(t) // keeps the test off the host's user level
 	miseRuntimes := runtime.MiseRuntimes(runtime.All())
-	rts := must.Get(mise.ResolvedTools(allTools(miseRuntimes), mise.ToolState{
-		VersionFunc: func(string) (string, error) { return "0.0.0", nil }, // a stand-in pin — the golden pins paths, not pins
+	rts := must.Get(mise.ResolvedTools(t.Context(), allTools(miseRuntimes), mise.ToolState{
+		VersionFunc: func(context.Context, string) (string, error) { return "0.0.0", nil },
 	}))
 	configSet := mise.ConfigSet{Tools: rts, Packages: miseRuntimes.Packages()}
 	require.NoError(t, mise.SeedConfig(mise.UserConfigPath(), configSet))

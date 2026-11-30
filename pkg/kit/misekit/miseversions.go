@@ -3,7 +3,9 @@ package misekit
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -14,7 +16,10 @@ import (
 const VersionsBaseURL = "https://mise-versions.jdx.dev"
 
 // VersionsURL is indirected so tests can point at a fixture server
-var VersionsURL = VersionsBaseURL
+var (
+	VersionsURL    = VersionsBaseURL
+	versionsClient = &http.Client{Timeout: 30 * time.Second}
+)
 
 var defaultSource Source = versionsSource{}
 
@@ -22,8 +27,10 @@ type versionsSource struct{}
 
 func (versionsSource) Name() string { return "mise" }
 
+const versionsBodyLimit = 8 << 20
+
 func (versionsSource) List(ctx context.Context, tool string) ([]VersionEntry, error) {
-	body, err := httputil.Body(ctx, versionsClient, toolURL(tool), nil)
+	body, err := httputil.BodyLimit(ctx, versionsClient, toolURL(tool), nil, versionsBodyLimit)
 	if err != nil {
 		return nil, err
 	}

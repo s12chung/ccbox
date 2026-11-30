@@ -2,9 +2,15 @@ package mise
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/s12chung/ccbox/pkg/kit/misekit"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 )
 
 const (
@@ -33,6 +39,8 @@ func init() {
 type pypiIndex struct{}
 
 func (pypiIndex) Label() string { return "pypi" }
+
+func (pypiIndex) Paginator() misekit.Paginator { return nil }
 
 // ListURL is the package's index path
 func (pypiIndex) ListURL(tool string) string {
@@ -65,8 +73,6 @@ type pypiFile struct {
 	UploadTime string `json:"upload_time_iso_8601"`
 }
 
-// aquaIndex is the aqua: tools' release index as their source — the pin
-// truncates to its minor, the config's depth off the versions service
 type aquaIndex struct{}
 
 func (aquaIndex) Label() string { return "aqua" }
@@ -91,6 +97,49 @@ func (aquaIndex) BodyToEntries(body []byte) ([]misekit.VersionEntry, error) {
 		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+const (
+	aquaPageSize = 100
+	aquaMaxPages = 3
+)
+
+type aquaPaginator struct{}
+
+func (aquaIndex) Paginator() misekit.Paginator { return aquaPaginator{} }
+
+func (aquaPaginator) PageURL(listURL string, page int) string {
+	return fmt.Sprintf("%s?per_page=%d&page=%d", listURL, aquaPageSize, page)
+}
+
+func (aquaPaginator) NextPage(entries []misekit.VersionEntry, page int) (bool, error) {
+	if misekit.HasInstallable(entries) || len(entries) < aquaPageSize {
+		return false, nil
+	}
+	if page == aquaMaxPages {
+		return false, fmt.Errorf("GitHub releases pagination exhausted after %d pages (%d entries)", aquaMaxPages, aquaMaxPages*aquaPageSize)
+	}
+	return true, nil
+}
+
+func (aquaIndex) FetchError(err error) error {
+	var statusErr *httputil.StatusError
+	if !errors.As(err, &statusErr) {
+		return err
+	}
+
+	if statusErr.StatusCode == http.StatusForbidden && statusErr.Header.Get("X-Ratelimit-Remaining") == "0" {
+		reset, parseErr := strconv.ParseInt(statusErr.Header.Get("X-Ratelimit-Reset"), 10, 64)
+		if parseErr == nil {
+			return fmt.Errorf("%w: GitHub rate limit exhausted until %s", err, time.Unix(reset, 0).UTC().Format(time.RFC3339))
+		}
+	}
+	if statusErr.StatusCode == http.StatusTooManyRequests {
+		if retryAfter := statusErr.Header.Get("Retry-After"); retryAfter != "" {
+			return fmt.Errorf("%w: GitHub rate limited; retry after %s", err, retryAfter)
+		}
+	}
+	return err
 }
 
 // aquaRelease is one repo release
