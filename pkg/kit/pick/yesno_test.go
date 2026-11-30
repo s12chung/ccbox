@@ -11,27 +11,27 @@ func TestYesNo_Name(t *testing.T) {
 	assert.Equal(t, "Yes", YesNo(true).Name())
 }
 
-func TestConfirmRunner_View(t *testing.T) {
-	view := ConfirmRunner("reseed?").View()
+func TestYesNoRunner_View(t *testing.T) {
+	view := YesNoRunner("reseed?").View()
 
 	assert.Equal(t, []string{
 		"  reseed?",
 		"",
-		"  ❯ No",
-		"    Yes",
+		"  ❯ Yes",
+		"    No",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
 	}, trimmedLines(view))
 
 	// a subtext note renders gray under the question
-	view = ConfirmRunner("reseed?", "your selections are at ~/.ccbox/mise.toml to review").View()
+	view = YesNoRunner("reseed?", "your selections are at ~/.ccbox/mise.toml to review").View()
 
 	assert.Equal(t, []string{
 		"  reseed?",
 		"  your selections are at ~/.ccbox/mise.toml to review",
 		"",
-		"  ❯ No",
-		"    Yes",
+		"  ❯ Yes",
+		"    No",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
 	}, trimmedLines(view))

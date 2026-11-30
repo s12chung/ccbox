@@ -34,7 +34,7 @@ func confirmAsk(isFreshSeed bool, question string) error {
 	}
 	answer := pick.YesNo(true) // Run leaves it unwritten without a terminal — headless proceeds
 	note := "Your mise selections are at " + userdir.Tilde(mise.UserConfigPath()) + " to review"
-	err := runFn(pick.ConfirmRunner(question, note), &answer)
+	err := runFn(pick.YesNoRunner(question, note), &answer)
 	if errors.Is(err, pick.ErrCanceled) || (err == nil && !bool(answer)) {
 		return ErrDeclined
 	}

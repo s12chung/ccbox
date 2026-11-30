@@ -45,7 +45,7 @@
   Build and exec the devbox now?
   Your mise selections are at ~/.ccbox/mise.toml to review
 
-  ❯ No
-    Yes
+  ❯ Yes
+    No
 
   ↑/↓ move • enter select • esc quit
