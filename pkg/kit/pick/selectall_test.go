@@ -72,6 +72,25 @@ func TestSelectAll_EnterTogglesEveryRow(t *testing.T) {
 	assert.Contains(t, s.models[0].render(0, false)[0], "[ ] Select All", "the row's state is the pickers', never its own")
 }
 
+func TestSelectAll_UncheckedParentDropsSelectedChild(t *testing.T) {
+	m := NewMultiPicker(testItems(), nil)
+	s := stack(RunnerOptions{Header: "pick some", SubmitLabel: "Save"}, selectAllStack(m)...)
+
+	key(t, s, tea.KeyEnter) // enter on the select-all row
+	assert.True(t, multi(t, m).checklist[0].checked, "go is checked")
+	assert.Equal(t, []bool{true}, multi(t, m).checklist[0].checks, "golangci-lint is checked")
+
+	key(t, s, tea.KeyDown)
+	key(t, s, tea.KeyEnter) // uncheck go
+
+	var picked []Item[testModel]
+	require.NoError(t, m.respond(&picked))
+	assert.Equal(t, []Item[testModel]{
+		{Model: testModel{name: "python"}},
+		{Model: testModel{name: "ruby", hint: "from-source build"}},
+	}, picked, "golangci-lint is not returned after go is unchecked")
+}
+
 func TestSelectAll_Picked(t *testing.T) {
 	sa := selectAllStack(NewMultiPicker(testItems(), nil))[0]
 	assert.True(t, sa.picked(), "the row never holds the submit back")
