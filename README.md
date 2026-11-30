@@ -33,7 +33,7 @@ cd ~/my-project
 ccbox
 ```
 
-Your web browser has no access to the container without `port_bindings` configured, so logging in through OAuth can be tricky. API keys or device codes (OpenAI Codex) are recommended.
+The host web browser has no access to the container without `port_bindings` configured, so logging in through OAuth can be tricky. API keys or device codes (OpenAI Codex) are recommended.
 
 This is the onboarding [Terminal UI][tui]. `ccbox --help` lists available commands.
 
