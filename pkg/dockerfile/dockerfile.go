@@ -14,6 +14,8 @@ import (
 	"strings"
 	"text/template"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/kit/hubkit"
@@ -112,12 +114,20 @@ var (
 
 // LatestImages resolves the FROM images' latest pins
 func LatestImages(ctx context.Context) (cfg.Images, error) {
-	baseTag, err := latestBaseTag(ctx)
-	if err != nil {
-		return cfg.Images{}, err
-	}
-	miseVersion, err := latestMiseRelease(ctx)
-	if err != nil {
+	group, ctx := errgroup.WithContext(ctx)
+	var baseTag, miseVersion string
+
+	group.Go(func() error {
+		var err error
+		baseTag, err = latestBaseTag(ctx)
+		return err
+	})
+	group.Go(func() error {
+		var err error
+		miseVersion, err = latestMiseRelease(ctx)
+		return err
+	})
+	if err := group.Wait(); err != nil {
 		return cfg.Images{}, err
 	}
 	return cfg.Images{Base: "debian:" + baseTag, Mise: "ghcr.io/jdx/mise:" + miseVersion}, nil

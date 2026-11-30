@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -124,16 +125,26 @@ func TestPatchFS(t *testing.T) {
 // stubMiseRelease stubs the mise side of LatestImages
 func stubMiseRelease(t *testing.T, version string) {
 	t.Helper()
+	stubMiseReleaseWith(t, func(context.Context) (string, error) { return version, nil })
+}
+
+func stubMiseReleaseWith(t *testing.T, fetch func(context.Context) (string, error)) {
+	t.Helper()
 	orig := latestMiseRelease
-	latestMiseRelease = func(context.Context) (string, error) { return version, nil }
+	latestMiseRelease = fetch
 	t.Cleanup(func() { latestMiseRelease = orig })
 }
 
 // stubBaseTag stubs the base tag side of LatestImages
 func stubBaseTag(t *testing.T, tag string) {
 	t.Helper()
+	stubBaseTagWith(t, func(context.Context) (string, error) { return tag, nil })
+}
+
+func stubBaseTagWith(t *testing.T, fetch func(context.Context) (string, error)) {
+	t.Helper()
 	orig := latestBaseTag
-	latestBaseTag = func(context.Context) (string, error) { return tag, nil }
+	latestBaseTag = fetch
 	t.Cleanup(func() { latestBaseTag = orig })
 }
 
@@ -150,12 +161,71 @@ func TestLatestImages(t *testing.T) {
 	}, images)
 }
 
+func TestLatestImages_Concurrent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	t.Cleanup(cancel)
+	baseStarted, miseStarted := make(chan struct{}), make(chan struct{})
+
+	stubBaseTagWith(t, func(ctx context.Context) (string, error) {
+		close(baseStarted)
+		select {
+		case <-miseStarted:
+			return "trixie-20250929-slim", nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	})
+	stubMiseReleaseWith(t, func(ctx context.Context) (string, error) {
+		close(miseStarted)
+		select {
+		case <-baseStarted:
+			return "2026.10.12", nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	})
+
+	images, err := LatestImages(ctx)
+
+	require.NoError(t, err)
+	assert.Equal(t, cfg.Images{
+		Base: "debian:trixie-20250929-slim",
+		Mise: "ghcr.io/jdx/mise:2026.10.12",
+	}, images)
+}
+
+func TestLatestImages_CancelsSibling(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	t.Cleanup(cancel)
+	miseStarted, miseCanceled := make(chan struct{}), make(chan error, 1)
+
+	stubBaseTagWith(t, func(ctx context.Context) (string, error) {
+		select {
+		case <-miseStarted:
+			return "", errors.New("base boom")
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	})
+	stubMiseReleaseWith(t, func(ctx context.Context) (string, error) {
+		close(miseStarted)
+		<-ctx.Done()
+		miseCanceled <- ctx.Err()
+		return "", ctx.Err()
+	})
+
+	_, err := LatestImages(ctx)
+
+	require.ErrorContains(t, err, "base boom")
+	require.ErrorIs(t, <-miseCanceled, context.Canceled)
+}
+
 func TestLatestImages_Errors(t *testing.T) {
 	t.Run("a failed mise fetch errors", func(t *testing.T) {
 		stubBaseTag(t, "trixie-20250929-slim")
-		orig := latestMiseRelease
-		latestMiseRelease = func(context.Context) (string, error) { return "", errors.New("fetch boom") }
-		t.Cleanup(func() { latestMiseRelease = orig })
+		stubMiseReleaseWith(t, func(context.Context) (string, error) {
+			return "", errors.New("fetch boom")
+		})
 
 		_, err := LatestImages(t.Context())
 
@@ -164,9 +234,9 @@ func TestLatestImages_Errors(t *testing.T) {
 
 	t.Run("a failed base fetch errors", func(t *testing.T) {
 		stubMiseRelease(t, "2026.10.12")
-		orig := latestBaseTag
-		latestBaseTag = func(context.Context) (string, error) { return "", errors.New("base boom") }
-		t.Cleanup(func() { latestBaseTag = orig })
+		stubBaseTagWith(t, func(context.Context) (string, error) {
+			return "", errors.New("base boom")
+		})
 
 		_, err := LatestImages(t.Context())
 

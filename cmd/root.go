@@ -20,10 +20,12 @@ import (
 	"github.com/s12chung/ccbox/pkg/models/provider"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
 	"github.com/s12chung/ccbox/pkg/prompt"
+	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/flagptr"
 	"github.com/s12chung/ccbox/pkg/util/must"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/errs"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
 // embedBuildContext is injected from main — package main can't be imported; it holds
@@ -163,11 +165,17 @@ func safeSeedUserConfig(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	log.Info("fetching latest image tags to pin")
 	refs, err := dockerfile.LatestImages(ctx)
 	if err != nil {
 		return err
 	}
-	return cfg.SeedConfig(path, cliName, refs)
+	if err := cfg.SeedConfig(path, cliName, refs); err != nil {
+		return err
+	}
+	log.Infof("seeded config at: %s", userdir.Tilde(path))
+	return nil
 }
 
 func mustGetwd() string {
