@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -60,6 +61,14 @@ var (
 			return fmt.Errorf("iptables %s: %w\n%s", strings.Join(args, " "), err, out)
 		}
 		return nil
+	}
+	// readForwardPolicy returns the parent netns FORWARD policy.
+	readForwardPolicy = func(ctx context.Context) ([]byte, error) {
+		out, err := exec.CommandContext(ctx, "iptables", "-S", "FORWARD").CombinedOutput() //nolint:gosec // fixed command
+		if err != nil {
+			return nil, fmt.Errorf("iptables -S FORWARD: %w\n%s", err, out)
+		}
+		return out, nil
 	}
 	// runPin execs the parent-side pin script — a var so tests aim it at a recorder.
 	runPin = func(ctx context.Context, script string) error {
@@ -120,7 +129,10 @@ func buildNetns(ctx context.Context, portBindings, gatewayPorts []uint16) error 
 	if err := runPin(ctx, pinParent); err != nil {
 		return fmt.Errorf("egress wall: %w", err)
 	}
-	return requirePins(ctx)
+	if err := requirePins(ctx); err != nil {
+		return err
+	}
+	return requireForwardPolicy(ctx)
 }
 
 // ipArgs is the egress wall's build table: one `ip` invocation per row, run
@@ -302,4 +314,17 @@ func childSysctl(ctx context.Context, path string) ([]byte, error) {
 		return nil, fmt.Errorf("ip netns exec %s cat %s: %w\n%s", netnsName, path, err, out)
 	}
 	return out, nil
+}
+
+func requireForwardPolicy(ctx context.Context) error {
+	body, err := readForwardPolicy(ctx)
+	if err != nil {
+		return fmt.Errorf("egress wall: verify forwarding policy: %w", err)
+	}
+	for line := range strings.SplitSeq(string(body), "\n") {
+		if line == "-P FORWARD DROP" {
+			return nil
+		}
+	}
+	return errors.New("egress wall: forwarding policy mismatch: want -P FORWARD DROP")
 }

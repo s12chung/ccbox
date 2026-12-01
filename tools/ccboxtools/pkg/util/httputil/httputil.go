@@ -1,13 +1,26 @@
-// Package httputil does context-bound GETs on the default client, which honors
-// proxy env (the egress wall) via ProxyFromEnvironment.
+// Package httputil provides small HTTP request and response helpers.
 package httputil
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 )
+
+// IsSuccess reports whether statusCode is in the HTTP 2xx range.
+func IsSuccess(statusCode int) bool {
+	return statusCode >= http.StatusOK && statusCode < http.StatusMultipleChoices
+}
+
+// RoundTrip writes req and reads its response over rw. The caller closes the body.
+func RoundTrip(rw io.ReadWriter, req *http.Request) (*http.Response, error) {
+	if err := req.Write(rw); err != nil {
+		return nil, err
+	}
+	return http.ReadResponse(bufio.NewReader(rw), req)
+}
 
 // Get is the client's GET — nil is the default — context-bound, sending headers
 func Get(ctx context.Context, client *http.Client, url string, headers http.Header) (*http.Response, error) {

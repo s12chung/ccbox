@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,36 +12,26 @@ import (
 	"time"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/dial"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
-// Proxy probe URLs: api.github.com returns 200 unauthenticated and matches the
-// proxy allowlist, so it makes a clean positive probe.
 const (
-	defaultAllowedURL = "https://api.github.com"
-	defaultBlockedURL = "https://example.com"
-	defaultDirectURL  = "https://1.1.1.1"
-)
+	wallProxyAddr      = pkginfo.ProxyAddr + ":8888"
+	defaultAllowedAddr = "api.github.com:443"
+	defaultBlockedAddr = "example.com:443"
+	defaultDirectAddr  = "1.1.1.1:443"
 
-// The probes' targets — vars so tests aim them at stubs.
-var (
-	allowedURL = defaultAllowedURL
-	blockedURL = defaultBlockedURL
-	directURL  = defaultDirectURL
-)
-
-const (
-	// proxyEnv marks the proxy: the env vars exist only when the egress wall
-	// does (`ccbox --no-proxy` runs without them)
-	proxyEnv = "http_proxy"
-
+	proxyEnv       = "http_proxy" // marks the proxy: the env exists when the egress wall is on
 	probeMax       = 5 * time.Second
 	directProbeMax = time.Second
 )
 
-// probeProxy verifies the egress wall: an allowlisted host is reachable
-// through the proxy, a blocked host is not, and direct egress has no route —
-// any failure is the rejection probes' pass.
+// probeProxy verifies the egress wall: allowed proxy traffic passes, blocked
+// CONNECTs are denied, and direct TCP cannot connect. The parent verifies the
+// forwarding DROP policy before this child runs, because a timeout alone proves
+// no rule.
 //
 // No listener sweep of ProxyAddr or the dynamic docker IP: the egress wall
 // doesn't guard against binds there anyway.
@@ -49,63 +39,13 @@ func probeProxy(ctx context.Context) error {
 	if err := verifyShareRO(); err != nil {
 		return err
 	}
-	proxy := probeClient(proxyFrom, probeMax)
-	direct := probeClient(nil, directProbeMax)
-
-	if _, err := reachable(ctx, proxy, allowedURL); err != nil {
-		return fmt.Errorf("allowed host unreachable (%s) — proxy or network is down: %w", allowedURL, err)
+	if err := verifyProxyAllow(ctx, &net.Dialer{Timeout: probeMax}, wallProxyAddr, defaultAllowedAddr); err != nil {
+		return err
 	}
-	if ok, _ := reachable(ctx, proxy, blockedURL); ok {
-		return fmt.Errorf("blocked host reachable through proxy (%s) — allowlist not enforced", blockedURL)
+	if err := verifyProxyDeny(ctx, &net.Dialer{Timeout: probeMax}, wallProxyAddr, defaultBlockedAddr); err != nil {
+		return err
 	}
-	if ok, _ := reachable(ctx, direct, directURL); ok {
-		return fmt.Errorf("direct egress works (%s) — network is not --internal", directURL)
-	}
-	return nil
-}
-
-// proxyFrom pins the probes to the egress wall's own address — the probes
-// verify the egress wall itself, not whatever http_proxy points at
-var proxyFrom = func(*http.Request) (*url.URL, error) {
-	return &url.URL{Scheme: "http", Host: fmt.Sprintf("%s:%d", pkginfo.ProxyAddr, pkginfo.ProxyPort)}, nil
-}
-
-// probeClient builds a client with a fixed proxy: ProxyFromEnvironment honors
-// the proxy env vars; nil dials direct. Timeout bounds the whole exchange.
-func probeClient(proxy func(*http.Request) (*url.URL, error), timeout time.Duration) *http.Client {
-	return &http.Client{Transport: &http.Transport{Proxy: proxy}, Timeout: timeout}
-}
-
-// reachable GETs rawURL and reports success like curl -f: any response below
-// HTTP 400 counts.
-func reachable(ctx context.Context, client *http.Client, rawURL string) (bool, error) {
-	status, err := getStatusCode(ctx, client, rawURL)
-	if err != nil {
-		return false, err
-	}
-	if status >= http.StatusBadRequest {
-		return false, fmt.Errorf("http %d", status)
-	}
-	return true, nil
-}
-
-// getStatusCode GETs rawURL and returns its status code; the client's Timeout
-// bounds it.
-func getStatusCode(ctx context.Context, client *http.Client, rawURL string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return 0, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { log.WarnErr("close response", resp.Body.Close()) }()
-
-	_, err = io.Copy(io.Discard, resp.Body) // drain for connection reuse
-	log.WarnErr("drain response", err)
-
-	return resp.StatusCode, nil
+	return verifyNoDirectConnection(ctx, &net.Dialer{Timeout: directProbeMax}, defaultDirectAddr)
 }
 
 // The share pin's probes — vars so tests aim them at stubs.
@@ -150,4 +90,66 @@ func openAllowFile() error {
 		log.WarnErr("close allow file", f.Close())
 	}
 	return err
+}
+
+func verifyProxyAllow(ctx context.Context, dialer dial.ContextDialer, proxyAddr, targetAddr string) error {
+	statusCode, status, err := proxyConnectStatus(ctx, dialer, proxyAddr, targetAddr)
+	if err != nil {
+		return fmt.Errorf("allowed host unreachable (%s) — proxy or network is down: %w", targetAddr, err)
+	}
+	if httputil.IsSuccess(statusCode) {
+		return nil
+	}
+	return fmt.Errorf("allowed host unreachable (%s) — proxy returned %s", targetAddr, status)
+}
+
+func verifyProxyDeny(ctx context.Context, dialer dial.ContextDialer, proxyAddr, targetAddr string) error {
+	statusCode, status, err := proxyConnectStatus(ctx, dialer, proxyAddr, targetAddr)
+	if err != nil {
+		return fmt.Errorf("blocked host denial inconclusive (%s): %w", targetAddr, err)
+	}
+	switch {
+	case status == "403 Filtered":
+		return nil
+	case httputil.IsSuccess(statusCode):
+		return fmt.Errorf("blocked host tunnel accepted through proxy (%s) — allowlist not enforced", targetAddr)
+	default:
+		return fmt.Errorf("blocked host denial inconclusive (%s): proxy returned %s, want 403 Filtered", targetAddr, status)
+	}
+}
+
+func proxyConnectStatus(ctx context.Context, dialer dial.ContextDialer, proxyAddr, targetAddr string) (int, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, probeMax)
+	defer cancel()
+	req := &http.Request{Method: http.MethodConnect, URL: &url.URL{Scheme: "https", Host: targetAddr}, Host: targetAddr}
+
+	conn, closeConn, err := dial.Open(ctx, dialer, "tcp", proxyAddr)
+	defer func() { log.WarnErr("close proxy CONNECT probe", closeConn()) }()
+	if err != nil {
+		return 0, "", fmt.Errorf("connect to proxy: %w", err)
+	}
+
+	resp, err := httputil.RoundTrip(conn, req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { log.WarnErr("close proxy CONNECT response", resp.Body.Close()) }()
+
+	return resp.StatusCode, resp.Status, nil
+}
+
+func verifyNoDirectConnection(ctx context.Context, dialer dial.ContextDialer, addr string) error {
+	_, closeConn, err := dial.Open(ctx, dialer, "tcp", addr)
+	defer func() { log.WarnErr("close direct egress probe", closeConn()) }()
+	if err == nil {
+		return fmt.Errorf("direct egress connected (%s) — forwarding policy not enforced", addr)
+	}
+	if ctx.Err() != nil {
+		return fmt.Errorf("direct egress probe inconclusive (%s): %w", addr, ctx.Err())
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return nil // no connection observed; the separately verified DROP policy is the proof
+	}
+	return fmt.Errorf("direct egress probe inconclusive (%s): %w", addr, err)
 }

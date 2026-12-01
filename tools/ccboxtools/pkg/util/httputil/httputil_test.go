@@ -1,14 +1,67 @@
 package httputil
 
 import (
+	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestIsSuccess(t *testing.T) {
+	tests := []struct {
+		statusCode int
+		want       bool
+	}{
+		{http.StatusContinue, false},
+		{http.StatusOK, true},
+		{http.StatusNoContent, true},
+		{http.StatusMultipleChoices - 1, true},
+		{http.StatusMultipleChoices, false},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, IsSuccess(tt.statusCode))
+	}
+}
+
+func TestRoundTrip(t *testing.T) {
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.test/path", nil)
+	require.NoError(t, err)
+	buffer := bytes.Buffer{}
+
+	resp, err := RoundTrip(splitReadWriter{Reader: strings.NewReader("HTTP/1.1 204 No Content\r\n\r\n"), Writer: &buffer}, req)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
+
+	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
+	assert.Contains(t, buffer.String(), "GET /path HTTP/1.1")
+}
+
+func TestRoundTrip_WriteError(t *testing.T) {
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.test", nil)
+	require.NoError(t, err)
+
+	wantErr := errors.New("write")
+	_, err = RoundTrip( //nolint:bodyclose // error path returns no response
+		splitReadWriter{Reader: strings.NewReader(""), Writer: errorReadWriter{wantErr}},
+		req,
+	)
+	require.ErrorIs(t, err, wantErr)
+}
+
+func TestRoundTrip_ReadError(t *testing.T) {
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.test", nil)
+	require.NoError(t, err)
+
+	wantErr := errors.New("read")
+	_, err = RoundTrip(splitReadWriter{Reader: errorReadWriter{wantErr}, Writer: io.Discard}, req) //nolint:bodyclose // error path returns no response
+	require.ErrorIs(t, err, wantErr)
+}
 
 func TestGetOK(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
@@ -19,7 +72,7 @@ func TestGetOK(t *testing.T) {
 
 		resp, err := GetOK(t.Context(), nil, srv.URL, nil)
 		require.NoError(t, err)
-		defer resp.Body.Close() //nolint:errcheck // failing is ok
+		t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
 
 		body, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)
@@ -57,7 +110,7 @@ func TestGetOK(t *testing.T) {
 		headers := http.Header{"Authorization": []string{"Bearer stub"}}
 		resp, err := GetOK(t.Context(), nil, srv.URL, headers)
 		require.NoError(t, err)
-		defer resp.Body.Close() //nolint:errcheck // failing is ok
+		t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
 	})
 }
 
@@ -100,3 +153,13 @@ func TestBodyLimit(t *testing.T) {
 	_, err = BodyLimit(t.Context(), nil, srv.URL+"/missing", nil, 5)
 	assert.ErrorContains(t, err, "404 Not Found")
 }
+
+type splitReadWriter struct {
+	io.Reader
+	io.Writer
+}
+
+type errorReadWriter struct{ err error }
+
+func (rw errorReadWriter) Read([]byte) (int, error)  { return 0, rw.err }
+func (rw errorReadWriter) Write([]byte) (int, error) { return 0, rw.err }

@@ -1,6 +1,6 @@
 package scratch
 
-import "github.com/s12chung/ccbox/pkg/util/klean"
+import "github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/klean"
 
 // Binder is a Share with the container path its run binds, as a klean.Sharer:
 // Begin pairs the Share's host bind path with BindPath.

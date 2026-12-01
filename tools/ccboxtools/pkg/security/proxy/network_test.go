@@ -311,12 +311,15 @@ func recordIP(t *testing.T, fail func(args []string) error) *[][]string {
 func recordIPTables(t *testing.T, fail func(args []string) error) *[][]string {
 	t.Helper()
 	calls := &[][]string{}
-	orig := runIPTables
+	origRun, origRead := runIPTables, readForwardPolicy
 	runIPTables = func(_ context.Context, args ...string) error {
 		*calls = append(*calls, args)
 		return fail(args)
 	}
-	t.Cleanup(func() { runIPTables = orig })
+	readForwardPolicy = func(context.Context) ([]byte, error) {
+		return []byte("-P FORWARD DROP\n"), nil
+	}
+	t.Cleanup(func() { runIPTables, readForwardPolicy = origRun, origRead })
 	return calls
 }
 
