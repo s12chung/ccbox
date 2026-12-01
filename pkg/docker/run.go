@@ -177,9 +177,17 @@ func withHeldDevbox(ctxD *dock.CtxD, o RunOptions, use func(*dock.CtxD) error) e
 
 // holdDevbox joins the devbox's holder session, ensuring the boot is up
 func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
+	created := false
+	create := func() error {
+		if err := createDevbox(ctxD, o); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	}
 	leave, err := flock.MultiFlock{Dir: o.HoldersDir}.Join(
-		func() error { return verifyAndHeal(ctxD, o) },
-		func() error { return createDevbox(ctxD, o) },
+		func() error { return verifyAndHeal(ctxD, o, create) },
+		create,
 		func() error { return stopDevbox(ctxD, o) },
 	)
 	if err != nil {
@@ -205,8 +213,10 @@ func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
 			return nil, err
 		}
 	}
-	if err = streamLogs(ctxD, o.Name, o.Foreground); err != nil {
-		return nil, err
+	if !created { // handles case when you run `ccbox run` twice
+		if err = streamLogs(ctxD, o.Name, o.Foreground); err != nil {
+			return nil, err
+		}
 	}
 	return leave, nil
 }
@@ -254,13 +264,13 @@ func streamLogs(ctxD *dock.CtxD, name string, fg *Foreground) error {
 	return nil
 }
 
-func verifyAndHeal(ctxD *dock.CtxD, o RunOptions) error {
+func verifyAndHeal(ctxD *dock.CtxD, o RunOptions, heal func() error) error {
 	own, err := claimDevbox(ctxD, o)
 	if err != nil {
 		return err
 	}
 	if own == nil {
-		return createDevbox(ctxD, o)
+		return heal()
 	}
 	return nil
 }

@@ -65,7 +65,7 @@ func TestFollow_CanceledContextEndsQuietly(t *testing.T) {
 
 	require.NoError(t, Follow(func() (io.ReadCloser, error) {
 		return &followStream{readErr: errors.New("interrupt signal received")}, nil
-	}, Options{Ctx: ctx, OnEnd: onEnd}))
+	}, Options{Canceled: ctx.Done(), OnEnd: onEnd}))
 
 	require.Eventually(t, ended, 2*time.Second, 2*time.Millisecond)
 	assert.Empty(t, stderr.String(), "context cancellation intentionally ends the stream")

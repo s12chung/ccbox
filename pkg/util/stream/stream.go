@@ -18,8 +18,8 @@ import (
 
 // Options configures the stream's follow: its views and its ready wait
 type Options struct {
-	Writers []io.Writer     // the stream's views
-	Ctx     context.Context // its cancellation makes the stream's end expected; nil never cancels
+	Writers  []io.Writer     // the stream's views
+	Canceled <-chan struct{} // its close makes the stream's end expected; nil never cancels
 
 	ReadyWait *ReadyWait
 	OnEnd     func() error // runs once, at the stream's end or a failed open; nil runs nothing
@@ -59,8 +59,12 @@ func Follow(open func() (io.ReadCloser, error), o Options) error {
 		end := <-done
 		ended <- end // ahead of the cleanup: the wait fails closed on the raw end
 		endErr := errs.Swallow(end, io.ErrClosedPipe, os.ErrClosed, net.ErrClosed, context.Canceled)
-		if o.Ctx != nil && o.Ctx.Err() != nil {
-			endErr = nil
+		if o.Canceled != nil {
+			select {
+			case <-o.Canceled:
+				endErr = nil
+			default:
+			}
 		}
 		log.WarnErr("close stream views", errors.Join(endErr, o.end()))
 	}()
