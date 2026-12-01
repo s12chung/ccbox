@@ -80,7 +80,7 @@ func TestMultiFlock_Join_Existing(t *testing.T) {
 		nil,
 	)
 	require.NoError(t, err)
-	assert.True(t, validateRan, "the held entry counts as an existing holder: verify, don't create")
+	assert.True(t, validateRan, "the held entry counts as an existing holder: validate, don't create")
 	assert.False(t, fnRan)
 
 	require.ErrorIs(t, leave(), ErrNotLast) // the existing holder keeps the calling holder from being last
@@ -219,15 +219,15 @@ func TestMultiFlock_Join_RegistrationError(t *testing.T) {
 
 	// the leftover resource is uncounted: the next joiner finds no holder and creates anew
 	require.NoError(t, os.Chmod(m.Dir, tempDirMode))
-	fnRanAnew, verified := false, false
+	fnRanAnew, validated := false, false
 	leave, err := m.Join(
-		func() error { verified = true; return nil },
+		func() error { validated = true; return nil },
 		func() error { fnRanAnew = true; return nil },
 		nil,
 	)
 	require.NoError(t, err)
-	assert.True(t, fnRanAnew, "the uncounted resource is invisible: fn runs again, not verifyExisting")
-	assert.False(t, verified)
+	assert.True(t, fnRanAnew, "the uncounted resource is invisible: fn runs again, not validateExisting")
+	assert.False(t, validated)
 	require.NoError(t, leave())
 	assert.Empty(t, entryNames(t, m))
 }
@@ -277,6 +277,75 @@ func TestMultiFlock_Join_Concurrent(t *testing.T) {
 	leavesDone.Wait()
 	assert.Equal(t, int32(holders-1), notLasts.Load(), "every holder but the last out leaves an existing holder behind")
 	assert.Empty(t, entryNames(t, m), "every entry is dropped")
+}
+
+func TestMultiFlock_JoinOrHeal(t *testing.T) {
+	t.Run("FirstHolderCreates", func(t *testing.T) {
+		m := newMultiFlock(t)
+		existsRan := false
+		leave, created, err := m.JoinOrHeal(
+			func() (bool, error) { existsRan = true; return true, nil },
+			func() error { return nil },
+			nil,
+		)
+		require.NoError(t, err)
+		assert.True(t, created)
+		assert.False(t, existsRan, "the first holder creates without checking for an existing resource")
+		require.NoError(t, leave())
+	})
+
+	t.Run("ExistingHolderReuses", func(t *testing.T) {
+		m := newMultiFlock(t)
+		existingEntry(t, m)
+		createRan := false
+		leave, created, err := m.JoinOrHeal(
+			func() (bool, error) { return true, nil },
+			func() error { createRan = true; return nil },
+			nil,
+		)
+		require.NoError(t, err)
+		assert.False(t, created)
+		assert.False(t, createRan)
+		require.ErrorIs(t, leave(), ErrNotLast)
+	})
+
+	t.Run("MissingResourceHeals", func(t *testing.T) {
+		m := newMultiFlock(t)
+		existingEntry(t, m)
+		leave, created, err := m.JoinOrHeal(
+			func() (bool, error) { return false, nil },
+			func() error { return nil },
+			nil,
+		)
+		require.NoError(t, err)
+		assert.True(t, created)
+		require.ErrorIs(t, leave(), ErrNotLast)
+	})
+
+	t.Run("ExistsError", func(t *testing.T) {
+		m := newMultiFlock(t)
+		existingEntry(t, m)
+		wantErr := errors.New("boom")
+		_, created, err := m.JoinOrHeal(
+			func() (bool, error) { return false, wantErr },
+			func() error { return nil },
+			nil,
+		)
+		require.ErrorIs(t, err, wantErr)
+		assert.False(t, created)
+	})
+
+	t.Run("CreateError", func(t *testing.T) {
+		m := newMultiFlock(t)
+		wantErr := errors.New("boom")
+		_, created, err := m.JoinOrHeal(
+			func() (bool, error) { return false, nil },
+			func() error { return wantErr },
+			nil,
+		)
+		require.ErrorIs(t, err, wantErr)
+		assert.False(t, created)
+	})
 }
 
 func TestMultiFlock_Clean_Solo(t *testing.T) {

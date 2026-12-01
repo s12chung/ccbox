@@ -177,17 +177,12 @@ func withHeldDevbox(ctxD *dock.CtxD, o RunOptions, use func(*dock.CtxD) error) e
 
 // holdDevbox joins the devbox's holder session, ensuring the boot is up
 func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
-	created := false
-	create := func() error {
-		if err := createDevbox(ctxD, o); err != nil {
-			return err
-		}
-		created = true
-		return nil
-	}
-	leave, err := flock.MultiFlock{Dir: o.HoldersDir}.Join(
-		func() error { return verifyAndHeal(ctxD, o, create) },
-		create,
+	leave, created, err := flock.MultiFlock{Dir: o.HoldersDir}.JoinOrHeal(
+		func() (bool, error) {
+			own, err := claimDevbox(ctxD, o)
+			return own != nil, err
+		},
+		func() error { return createDevbox(ctxD, o) },
 		func() error { return stopDevbox(ctxD, o) },
 	)
 	if err != nil {
@@ -213,7 +208,7 @@ func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
 			return nil, err
 		}
 	}
-	if !created { // handles case when you run `ccbox run` twice
+	if !created { // handles case for `ccbox/ccbox exec` then get foreground via. ccbox proxy/run
 		if err = streamLogs(ctxD, o.Name, o.Foreground); err != nil {
 			return nil, err
 		}
@@ -261,17 +256,6 @@ func streamLogs(ctxD *dock.CtxD, name string, fg *Foreground) error {
 		log.WarnErr("close devbox logs", errors.Join(
 			errs.Swallow(copyErr, io.ErrClosedPipe, os.ErrClosed, net.ErrClosed), closeErr))
 	}()
-	return nil
-}
-
-func verifyAndHeal(ctxD *dock.CtxD, o RunOptions, heal func() error) error {
-	own, err := claimDevbox(ctxD, o)
-	if err != nil {
-		return err
-	}
-	if own == nil {
-		return heal()
-	}
 	return nil
 }
 

@@ -28,21 +28,21 @@ var ErrNotLast = errors.New("flock: other holders remain")
 // entry is swept once its lock is gone.
 type MultiFlock struct{ Dir string }
 
-// Join flocks the holder's entry in Dir and runs one callback under the dir lock: fn
-// creates the resource for its first holder, verifyExisting verifies it for
-// latecomers. It returns the holder's leave, which runs teardown for the last one out.
-func (m MultiFlock) Join(verifyExisting, fn, teardown func() error) (func() error, error) {
+// Join creates the shared resource for its first holder and validates it for
+// later holders. The last holder's leave runs teardown.
+func (m MultiFlock) Join(validateExisting, create, teardown func() error) (func() error, error) {
 	release, existing, err := m.Clean()
 	if err != nil {
 		return nil, err
 	}
 	defer log.Defer("release dir lock", release)
 
-	if existing > 0 { // an existing holder holds the resource: verify it, don't create it
-		fn = verifyExisting
+	f := create
+	if existing > 0 {
+		f = validateExisting
 	}
-	// the callback precedes the registration: a failed join leaves nothing behind
-	if err := fn(); err != nil {
+	// the callback precedes registration: a failed join leaves no holder behind
+	if err := f(); err != nil {
 		return nil, err
 	}
 	entry, err := newEntry(m.Dir)
@@ -50,6 +50,33 @@ func (m MultiFlock) Join(verifyExisting, fn, teardown func() error) (func() erro
 		return nil, err
 	}
 	return func() error { return m.leave(entry, teardown) }, nil
+}
+
+// JoinOrHeal recreates a missing shared resource when holder entries remain.
+// created reports whether create completed successfully.
+func (m MultiFlock) JoinOrHeal(
+	exists func() (bool, error), create, teardown func() error,
+) (func() error, bool, error) {
+	created := false
+	trackedCreate := func() error {
+		if err := create(); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	}
+	validateExisting := func() error {
+		existing, err := exists()
+		if err != nil {
+			return err
+		}
+		if existing {
+			return nil
+		}
+		return trackedCreate()
+	}
+	leave, err := m.Join(validateExisting, trackedCreate, teardown)
+	return leave, created, err
 }
 
 // Clean takes the dir lock and sweeps the dead entries, returning the lock's release
