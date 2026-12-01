@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/docker/docker/api/types/container"
@@ -295,10 +296,25 @@ func withRunConfig(o RunOptions, body string) RunOptions {
 	return o
 }
 
+func TestForegroundWait_Stop_Concurrent(t *testing.T) {
+	wait := newForegroundWait()
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(wait.Stop)
+	}
+	wg.Wait()
+
+	select {
+	case <-wait.done:
+	default:
+		t.Fatal("stop must close the foreground wait")
+	}
+}
+
 func TestRunOptions_StreamOptions(t *testing.T) {
 	var foreground bytes.Buffer
 	withForeground := func(o RunOptions) RunOptions {
-		o.Foreground = &Foreground{Writer: &foreground, Stop: make(chan struct{})}
+		o.Foreground = &Foreground{Writer: &foreground, wait: newForegroundWait()}
 		return o
 	}
 	tests := []struct {

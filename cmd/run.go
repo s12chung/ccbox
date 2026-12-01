@@ -55,6 +55,7 @@ func run(ctx context.Context, proxyOptions *docker.ProxyOptions) error {
 	defer log.Defer("clean run files", clean)
 	options.Foreground = &docker.Foreground{Writer: osutil.BlockedCloser(os.Stdout)}
 
+	//nolint:contextcheck // CtxD carries ctx; docker derives its signal-aware child
 	return docker.Run(dock.MustNewCtxD(ctx), options)
 }
 

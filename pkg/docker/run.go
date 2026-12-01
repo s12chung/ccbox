@@ -69,8 +69,19 @@ type RunHostOptions struct {
 // Foreground streams the devbox's logs
 type Foreground struct {
 	Writer io.Writer
-	Stop   chan struct{} // made by Run: closed when the devbox's log stream ends
+	wait   foregroundWait
 }
+
+// foregroundWait ends the foreground run once, whether boot streaming or log
+// following stops first.
+type foregroundWait struct {
+	done chan struct{}
+	once sync.Once
+}
+
+func newForegroundWait() foregroundWait { return foregroundWait{done: make(chan struct{})} }
+
+func (w *foregroundWait) Stop() { w.once.Do(func() { close(w.done) }) }
 
 func (o RunOptions) streamOptions() (stream.Options, error) {
 	devboxFile, err := osutil.OpenAppend(o.LogFile)
@@ -105,7 +116,7 @@ func (o RunOptions) streamOptions() (stream.Options, error) {
 	if o.Foreground != nil {
 		opts.Writers = append(opts.Writers, term.NewColorWriter(o.Foreground.Writer, tinyproxy.LevelColor))
 		clean.Push("close the run's foreground wait", func() error {
-			close(o.Foreground.Stop) // closing Stop wakes the run's foreground wait
+			o.Foreground.wait.Stop()
 			return nil
 		})
 	}
@@ -117,28 +128,51 @@ func Run(ctxD *dock.CtxD, o RunOptions) error {
 	if o.Foreground == nil {
 		return errors.New("RunOptions.Foreground is required: the run streams the devbox's logs to it")
 	}
-	o.Foreground.Stop = make(chan struct{}) // the wait ends when the devbox's log stream does
+	o.Foreground.wait = newForegroundWait()
+	return withHeldDevbox(ctxD, o, func(ctxD *dock.CtxD) error {
+		// mark is never held without its run's holder entry — otherwise, ps reads Execs as -1
+		release, err := takeForegroundMark(o)
+		if err != nil {
+			return err
+		}
+		defer log.Defer("release the foreground mark", release)
+
+		select {
+		case <-ctxD.Ctx.Done():
+		case <-o.Foreground.wait.done: // the stream ends with the container
+		}
+		return nil
+	})
+}
+
+// withHeldDevbox releases the session's holder on return; a caught signal also
+// ends an in-progress boot
+func withHeldDevbox(ctxD *dock.CtxD, o RunOptions, use func(*dock.CtxD) error) error {
+	parent := ctxD.Ctx
+	ctx, stopSignals := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	defer stopSignals()
+	ctxD = &dock.CtxD{Ctx: ctx, D: ctxD.D}
+
 	leave, err := holdDevbox(ctxD, o)
 	if err != nil {
+		if ctx.Err() != nil && parent.Err() == nil {
+			return nil // a caught signal is a successful shutdown
+		}
 		return err
 	}
 	defer log.Defer("devbox leave", leave)
 
-	// mark is never held without its run's holder entry — otherwise, ps reads Execs as -1
-	release, err := takeForegroundMark(o)
-	if err != nil {
-		return err
-	}
-	defer log.Defer("release the foreground mark", release)
+	watchDone := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			log.WarnErr("devbox leave", leave())
+		case <-watchDone:
+		}
+	}()
+	defer close(watchDone)
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	defer signal.Stop(sig)
-	select {
-	case <-sig:
-	case <-o.Foreground.Stop: // the stream ends with the container
-	}
-	return nil
+	return use(ctxD)
 }
 
 // holdDevbox joins the devbox's holder session, ensuring the boot is up
@@ -195,8 +229,7 @@ func takeForegroundMark(o RunOptions) (func() error, error) {
 // only holder- files, so the mark sits there uncounted
 func foregroundMarkPath(holdersDir string) string { return filepath.Join(holdersDir, "foreground") }
 
-// streamLogs tails the container's logs through fg in a goroutine, closing
-// its Stop with the stream. A nil fg streams nothing.
+// streamLogs tails the container's logs to fg; a nil fg is a no-op.
 func streamLogs(ctxD *dock.CtxD, name string, fg *Foreground) error {
 	if fg == nil {
 		return nil
@@ -208,9 +241,15 @@ func streamLogs(ctxD *dock.CtxD, name string, fg *Foreground) error {
 	w := term.NewColorWriter(fg.Writer, tinyproxy.LevelColor)
 	go func() {
 		_, copyErr := io.Copy(w, logs)
-		close(fg.Stop)
+		fg.wait.Stop()
+
+		closeErr := logs.Close()
+		if ctxD.Ctx.Err() != nil { // a caught signal is a successful shutdown
+			copyErr = nil
+			closeErr = nil
+		}
 		log.WarnErr("close devbox logs", errors.Join(
-			errs.Swallow(copyErr, io.ErrClosedPipe, os.ErrClosed, net.ErrClosed), logs.Close()))
+			errs.Swallow(copyErr, io.ErrClosedPipe, os.ErrClosed, net.ErrClosed), closeErr))
 	}()
 	return nil
 }

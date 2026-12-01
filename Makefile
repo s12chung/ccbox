@@ -40,6 +40,7 @@ test.docker:
 	bats tests/
 
 docker.test: build
+	bats tests/signal-cleanup.bats
 	bats tests/host-docker.bats
 	TERM=xterm-256color $(BIN) exec make test.all
 

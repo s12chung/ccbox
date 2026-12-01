@@ -100,6 +100,7 @@ func AwaitLogMarker(ctxD *CtxD, id, marker string) error {
 // StreamLogs tees the whole followed log stream to the options' views — a set marker waits on
 // those same teed bytes, failing closed with the last logs when the stream ends first
 func StreamLogs(ctxD *CtxD, id string, o stream.Options) error {
+	o.Ctx = ctxD.Ctx
 	return stream.Follow(func() (io.ReadCloser, error) { return FollowLogs(ctxD, id) }, o)
 }
 

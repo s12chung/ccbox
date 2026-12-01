@@ -2,6 +2,7 @@ package stream
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +55,20 @@ func TestFollow_Marker(t *testing.T) {
 	body, err := os.ReadFile(f.Name())
 	require.NoError(t, err)
 	assert.Contains(t, string(body), "late", "the file keeps the stream past the marker")
+}
+
+func TestFollow_CanceledContextEndsQuietly(t *testing.T) {
+	stderr := captureErrOut(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	onEnd, ended := newOnEnd()
+
+	require.NoError(t, Follow(func() (io.ReadCloser, error) {
+		return &followStream{readErr: errors.New("interrupt signal received")}, nil
+	}, Options{Ctx: ctx, OnEnd: onEnd}))
+
+	require.Eventually(t, ended, 2*time.Second, 2*time.Millisecond)
+	assert.Empty(t, stderr.String(), "context cancellation intentionally ends the stream")
 }
 
 func TestFollow_NoWait(t *testing.T) {
