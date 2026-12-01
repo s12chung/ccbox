@@ -3,11 +3,13 @@ package dmap
 import (
 	"cmp"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/dmap/share"
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/models/cli"
@@ -57,6 +59,7 @@ func (rm *RunMap) binds(isProxied bool) ([]docker.Mount, func() error, error) {
 		volumes(cacheVolumeNames(projectDir, rm.cacheVolumes), false),
 		fileMasks(projectDir, rm.cfg.TmpfsMasksFiles()),
 		volumeMasks(projectDir, rm.cfg.VolumeMasksPresent()),
+		configFileMask(projectDir),
 		readOnlyGlobBinds(projectDir, rm.cfg.ReadOnlyPathsPresent()),
 		readOnlyBinds(rm.cfg.ReadOnlyBindsPresent()),
 		dataBinds(CLIDataDir(userdir.Dir(), c.Name), c.Setup.DataBindMounts(false)),
@@ -106,6 +109,17 @@ func volumeMasks(projectDir string, relDirs []string) []docker.Mount {
 		volumes = append(volumes, docker.NewVolume(volumeName(projectDir, d), filepath.Join(workspaceMount(projectDir), d)))
 	}
 	return volumes
+}
+
+// configFileMask masks an absent project config
+func configFileMask(projectDir string) []docker.Mount {
+	configPath := cfg.ProjectConfigFile(projectDir)
+
+	var mounts []docker.Mount
+	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+		mounts = []docker.Mount{docker.NewBind("/dev/null", filepath.Join(workspaceMount(projectDir), filepath.Base(configPath)))}
+	}
+	return mounts
 }
 
 // readOnlyGlobBinds re-mounts each walk-matched project-relative path read-only.

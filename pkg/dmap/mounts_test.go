@@ -101,6 +101,20 @@ func TestFileMasks(t *testing.T) {
 	assert.Empty(t, fileMasks("/Users/me/proj", nil))
 }
 
+func TestConfigFileMask(t *testing.T) {
+	t.Run("masks an absent project config", func(t *testing.T) {
+		projectDir := t.TempDir()
+
+		assert.Equal(t, []docker.Mount{
+			docker.NewBind("/dev/null", filepath.Join(workspaceMount(projectDir), ".ccbox.yaml")),
+		}, configFileMask(projectDir))
+	})
+
+	t.Run("does not mask a present project config", func(t *testing.T) {
+		assert.Empty(t, configFileMask(writeConfigYaml(t, "")))
+	})
+}
+
 func TestReadOnlyGlobBinds(t *testing.T) {
 	assert.Equal(t, []docker.Mount{
 		docker.NewBind("/Users/me/proj/.env", "/home/ccbox/proj/.env").ReadOnly(),
