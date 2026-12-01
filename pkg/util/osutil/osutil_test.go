@@ -1,6 +1,7 @@
 package osutil
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,43 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestReadNoFollow(t *testing.T) {
+	testNoFollow(t, ReadNoFollow, func(t *testing.T, body []byte) {
+		assert.Equal(t, "inside", string(body))
+	})
+}
+
+func TestOpenNoFollow(t *testing.T) {
+	testNoFollow(t, OpenNoFollow, func(t *testing.T, file *os.File) {
+		body, err := io.ReadAll(file)
+		require.NoError(t, err)
+		assert.Equal(t, "inside", string(body))
+		require.NoError(t, file.Close(), "the caller owns the returned file")
+	})
+}
+
+func testNoFollow[T any](t *testing.T, read func(string) (T, error), assertOut func(*testing.T, T)) {
+	t.Helper()
+	parent := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside")
+	require.NoError(t, os.WriteFile(filepath.Join(parent, "regular"), []byte("inside"), File))
+	require.NoError(t, os.WriteFile(outside, []byte("outside"), File))
+	require.NoError(t, os.Symlink(outside, filepath.Join(parent, "symlink")))
+	require.NoError(t, os.Mkdir(filepath.Join(parent, "directory"), Dir))
+
+	out, err := read(filepath.Join(parent, "regular"))
+	require.NoError(t, err)
+	assertOut(t, out)
+
+	for _, name := range []string{"missing", "symlink", "directory"} {
+		t.Run(name, func(t *testing.T) {
+			value, err := read(filepath.Join(parent, name))
+			require.Error(t, err)
+			assert.Nil(t, value)
+		})
+	}
+}
 
 func TestMissing(t *testing.T) {
 	dir := t.TempDir()

@@ -5,7 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"text/template"
@@ -49,14 +49,15 @@ func AgentsMdScratchMount(cliName string) string {
 // agentsMdSource renders the final AGENTS.md: the CLI's template if present,
 // else the shared one
 func agentsMdSource(cliName string, isProxied bool) ([]byte, error) {
-	if osutil.Present(cliTmplMdPath(cliName)) {
-		return renderAgentsTmpl(cliTmplMdPath(cliName), agentsTmplCtx{isProxied: isProxied})
+	body, err := renderAgentsTmpl(cliTmplMdPath(cliName), agentsTmplCtx{isProxied: isProxied})
+	if !errors.Is(err, fs.ErrNotExist) {
+		return body, err
 	}
 	return renderAgentsTmpl(userAgentsTmplMdPath(), agentsTmplCtx{isProxied: isProxied, isShared: true})
 }
 
 func renderAgentsTmpl(path string, ctx agentsTmplCtx) ([]byte, error) {
-	src, err := os.ReadFile(path) // #nosec G304 -- the template's own path
+	src, err := osutil.ReadNoFollow(path)
 	if err != nil {
 		return nil, err
 	}

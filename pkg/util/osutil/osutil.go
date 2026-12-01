@@ -3,11 +3,14 @@ package osutil
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/errs"
@@ -21,6 +24,56 @@ const (
 	ExecFile   os.FileMode = 0o755 // executable files (e.g. shell scripts)
 	SecretFile os.FileMode = 0o600 // secret files, owner-only
 )
+
+// ReadNoFollow reads a regular file without following its final path component.
+func ReadNoFollow(path string) ([]byte, error) {
+	file, err := OpenNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	defer log.Defer("close file", file.Close)
+
+	body, err := io.ReadAll(file)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	return body, nil
+}
+
+// OpenNoFollow opens a regular file without following its final path component.
+// The caller owns the returned file.
+func OpenNoFollow(path string) (_ *os.File, retErr error) {
+	parentDir, name := filepath.Split(path)
+	if parentDir == "" {
+		parentDir = "."
+	}
+
+	parentFD, err := unix.Open(parentDir, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", parentDir, err)
+	}
+	defer func() { log.WarnErr("close parent directory", unix.Close(parentFD)) }()
+
+	fd, err := unix.Openat(parentFD, name, unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	file := os.NewFile(uintptr(fd), path)
+	defer func() {
+		if retErr != nil {
+			log.WarnErr("close file", file.Close())
+		}
+	}()
+
+	var stat unix.Stat_t
+	if err := unix.Fstat(fd, &stat); err != nil {
+		return nil, fmt.Errorf("stat %s: %w", path, err)
+	}
+	if stat.Mode&unix.S_IFMT != unix.S_IFREG {
+		return nil, fmt.Errorf("%s: not a regular file", path)
+	}
+	return file, nil
+}
 
 // Missing returns whether path does not exist
 func Missing(path string) bool {

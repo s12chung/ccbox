@@ -246,6 +246,41 @@ func TestAgentsMd_Begin(t *testing.T) {
 			err: true,
 		},
 		{
+			caseName: "ErrorsWhenCliTmplIsSymlink",
+			setup: func(t *testing.T, userDir string) {
+				outside := filepath.Join(t.TempDir(), "outside")
+				writeFile(t, outside, "outside")
+				require.NoError(t, os.MkdirAll(filepath.Dir(piTmplMd(userDir)), osutil.Dir))
+				require.NoError(t, os.Symlink(outside, piTmplMd(userDir)))
+			},
+			err: true,
+		},
+		{
+			caseName: "ErrorsWhenSharedTmplIsSymlink",
+			setup: func(t *testing.T, userDir string) {
+				outside := filepath.Join(t.TempDir(), "outside")
+				writeFile(t, outside, "outside")
+				require.NoError(t, os.Remove(userAgentsTmplMd(userDir)))
+				require.NoError(t, os.Symlink(outside, userAgentsTmplMd(userDir)))
+			},
+			err: true,
+		},
+		{
+			caseName: "ErrorsWhenCliTmplIsDirectory",
+			setup: func(t *testing.T, userDir string) {
+				require.NoError(t, os.MkdirAll(piTmplMd(userDir), osutil.Dir))
+			},
+			err: true,
+		},
+		{
+			caseName: "ErrorsWhenSharedTmplIsDirectory",
+			setup: func(t *testing.T, userDir string) {
+				require.NoError(t, os.Remove(userAgentsTmplMd(userDir)))
+				require.NoError(t, os.Mkdir(userAgentsTmplMd(userDir), osutil.Dir))
+			},
+			err: true,
+		},
+		{
 			caseName: "ErrorsWhenTmplInvalid",
 			setup: func(t *testing.T, userDir string) {
 				writeFile(t, userAgentsTmplMd(userDir), "<!--{{ nope }}-->")
