@@ -76,6 +76,8 @@ func doorOverlay() []*seccomp.Syscall {
 			Includes:     &seccomp.Filter{Arches: s390Arches},
 			LinuxSyscall: specs.LinuxSyscall{Names: []string{"clone"}},
 		}, 1),
+		// unshare remains available for proxy network setup and each session's PID,
+		// mount, and IPC namespaces; userns requests still get EPERM
 		withAllowUserNS(&seccomp.Syscall{
 			LinuxSyscall: specs.LinuxSyscall{Names: []string{"unshare"}},
 		}, 0),
