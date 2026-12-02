@@ -175,6 +175,8 @@ var ipTablesBase = [][]string{
 func ipTablesRows(portBindings, gatewayPorts []uint16) ([][]string, error) {
 	rows := make([][]string, 0, len(ipTablesBase)+2*(len(portBindings)+len(gatewayPorts)))
 	rows = append(rows, ipTablesBase...)
+	// Docker's localhost publish does not exclude bridge peers; other host containers
+	// are outside ccbox's isolation boundary.
 	for _, port := range portBindings {
 		p := strconv.FormatUint(uint64(port), 10)
 		rows = append(rows,

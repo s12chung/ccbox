@@ -50,6 +50,7 @@ func Serve(vncInfo *pkginfo.VNCInfo) ([]*supervise.Respawnable, error) {
 			return cmd.ExecCmd(ctx), nil
 		},
 		Ready: func(ctx context.Context, cmd *exec.Cmd) error {
+			// Experimental VNC does not isolate listener ownership between sessions.
 			return dial.AwaitListen(ctx, cmd.Process.Pid, pkginfo.VNCPort, listenTimeout)
 		},
 	}

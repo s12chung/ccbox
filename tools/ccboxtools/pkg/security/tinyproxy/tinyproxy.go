@@ -29,8 +29,8 @@ const (
 	listenTimeout = 10 * time.Second
 )
 
-// WatchAllowlist reloads the proxy (SIGUSR1) when the host rewrites the allow
-// file — the pid func resolves at event time, so respawns reload too.
+// WatchAllowlist reloads the proxy (SIGUSR1) when the host rewrites the allow file. A
+// reload with the file missing makes tinyproxy exit.
 func WatchAllowlist(ctx context.Context, pid func() int) error {
 	return inotify.WatchFile(ctx, pkginfo.ProxyMount, pkginfo.ProxyAllowFile, func() {
 		if p := pid(); p != 0 {

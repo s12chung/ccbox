@@ -23,6 +23,7 @@ const (
 var (
 	// s390Arches names the libseccomp arches whose clone ABI orders the flags at
 	// arg1; every other ABI, unshare included, carries them at arg0.
+	// Release builds support amd64 and arm64 only.
 	s390Arches = []string{"s390", "s390x"}
 
 	// the carried render of the library's DefaultProfile
