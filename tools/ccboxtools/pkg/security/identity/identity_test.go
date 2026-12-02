@@ -56,6 +56,7 @@ func TestBudgetCapNames_RefusesUnnamedBit(t *testing.T) {
 }
 
 func TestVerify_NoProxyArrival(t *testing.T) {
+	t.Setenv("PATH", privilegedPATH)
 	arrived := func(mutate func(*proc.Status)) *proc.Status {
 		st := &proc.Status{
 			UID:        [4]int{1000, 1000, 1000, 1000},
@@ -133,10 +134,19 @@ func TestVerify_NoProxyArrival(t *testing.T) {
 
 func TestVerify_RefusesNonRootWallStart(t *testing.T) {
 	// the test process is never root: an egress wall start must refuse it
+	t.Setenv("PATH", privilegedPATH)
 	err := Verify(t.Context(), true)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "requires root")
+}
+
+func TestVerify_RefusesUnsafePATHFirst(t *testing.T) {
+	t.Setenv("PATH", "/home/ccbox/.local/bin:"+privilegedPATH)
+	err := Verify(t.Context(), false)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "privileged PATH must start with")
 }
 
 func TestHardenProcfs(t *testing.T) {
@@ -173,6 +183,33 @@ func TestHardenProcfs(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.wantErr)
 			assert.Contains(t, err.Error(), "boom")
+		})
+	}
+}
+
+func TestVerifyPrivilegedPATH(t *testing.T) {
+	tests := []struct {
+		name    string
+		path    string
+		wantErr bool
+	}{
+		{"system path", privilegedPATH, false},
+		{"workload paths follow", privilegedPATH + ":/home/ccbox/.local/bin", false},
+		{"workload path leads", "/home/ccbox/.local/bin:" + privilegedPATH, true},
+		{"system path reordered", "/usr/bin:/usr/local/bin:/usr/sbin:/sbin:/bin", true},
+		{"empty", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PATH", tt.path)
+			err := verifyPrivilegedPATH()
+
+			if tt.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "privileged PATH must start with")
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }

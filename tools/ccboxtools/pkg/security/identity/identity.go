@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cbpf"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/kernel"
@@ -42,7 +43,8 @@ const (
 	msNoDev   uintptr = 4
 	msNoExec  uintptr = 8
 
-	setprivBin = "setpriv" // runs the drop
+	setprivBin     = "setpriv" // runs the drop
+	privilegedPATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 )
 
 // capNames names each budgeted cap bit, in the form docker's CapAdd takes.
@@ -92,6 +94,9 @@ func budgetCapNames(caps uint64) []string {
 // Verify proves the start: the egress wall boot's root budget or the no-proxy's
 // ccbox arrival.
 func Verify(ctx context.Context, isProxy bool) error {
+	if err := verifyPrivilegedPATH(); err != nil {
+		return err
+	}
 	if isProxy {
 		return verifyProxyRequirements(ctx)
 	}
@@ -127,6 +132,14 @@ func hardenProcfs() error {
 	)
 	if err := mountProc(target, flags, data); err != nil {
 		return fmt.Errorf("procfs hardening: remount %s %s: %w", target, data, err)
+	}
+	return nil
+}
+
+func verifyPrivilegedPATH() error {
+	path := os.Getenv("PATH")
+	if path != privilegedPATH && !strings.HasPrefix(path, privilegedPATH+":") {
+		return fmt.Errorf("privileged PATH must start with %s (got %s)", privilegedPATH, path)
 	}
 	return nil
 }
