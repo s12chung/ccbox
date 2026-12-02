@@ -12,6 +12,7 @@ import (
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/tinyproxy"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/iptables"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/supervise"
 )
 
@@ -64,14 +65,9 @@ var (
 		}
 		return nil
 	}
-	// readForwardPolicy returns the parent netns FORWARD policy.
-	readForwardPolicy = func(ctx context.Context) ([]byte, error) {
-		out, err := exec.CommandContext(ctx, "iptables", "-S", "FORWARD").CombinedOutput() //nolint:gosec // fixed command
-		if err != nil {
-			return nil, fmt.Errorf("iptables -S FORWARD: %w\n%s", err, out)
-		}
-		return out, nil
-	}
+	// readFilterTable reads the installed policy — a var so tests aim it at a fixture.
+	readFilterTable = iptables.ReadFilter
+
 	// runPin execs the parent-side pin script — a var so tests aim it at a recorder.
 	runPin = func(ctx context.Context, script string) error {
 		//nolint:gosec // the build's fixed pin scripts
@@ -134,7 +130,7 @@ func buildNetns(ctx context.Context, portBindings, gatewayPorts []uint16) error 
 	if err := requirePins(ctx); err != nil {
 		return err
 	}
-	return requireForwardPolicy(ctx)
+	return requireFilterPolicy(ctx)
 }
 
 // ipArgs is the egress wall's build table: one `ip` invocation per row, run
@@ -165,6 +161,8 @@ var ipArgs = [][]string{
 //nolint:goconst // the rows read as the shell commands they run; named tokens would obscure them
 var ipTablesBase = [][]string{
 	{"-P", "FORWARD", "DROP"}, // every accept below names its flow exactly
+	{"-A", "INPUT", "-i", parentVeth, "-d", pkginfo.ProxyAddr, "-p", "tcp", "--dport", strconv.Itoa(pkginfo.ProxyPort), "-j", "ACCEPT"},
+	{"-A", "INPUT", "-i", parentVeth, "-j", "DROP"},                                          // the child reaches no other parent listener
 	{"-A", "FORWARD", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT"}, // the DNAT'd flows' replies leave
 }
 
@@ -340,15 +338,18 @@ func childSysctl(ctx context.Context, path string) ([]byte, error) {
 	return out, nil
 }
 
-func requireForwardPolicy(ctx context.Context) error {
-	body, err := readForwardPolicy(ctx)
+func requireFilterPolicy(ctx context.Context) error {
+	table, err := readFilterTable(ctx)
 	if err != nil {
-		return fmt.Errorf("egress wall: verify forwarding policy: %w", err)
+		return fmt.Errorf("egress wall: verify filter policy: %w", err)
 	}
-	for line := range strings.SplitSeq(string(body), "\n") {
-		if line == "-P FORWARD DROP" {
-			return nil
-		}
+	if table.Chains["FORWARD"].Policy != "DROP" {
+		return errors.New("egress wall: filter policy mismatch: want -P FORWARD DROP")
 	}
-	return errors.New("egress wall: forwarding policy mismatch: want -P FORWARD DROP")
+	input := table.Chains["INPUT"]
+	allowAt := input.RuleIndex(ipTablesBase[1])
+	if allowAt < 0 || input.RuleIndex(ipTablesBase[2]) != allowAt+1 {
+		return errors.New("egress wall: filter policy mismatch: want ordered tinyproxy allow and proxy-parent INPUT drop")
+	}
+	return nil
 }

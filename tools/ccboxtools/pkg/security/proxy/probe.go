@@ -33,8 +33,8 @@ const (
 // forwarding DROP policy before this child runs, because a timeout alone proves
 // no rule.
 //
-// No listener sweep of ProxyAddr or the dynamic docker IP: the egress wall
-// doesn't guard against binds there anyway.
+// No listener sweep: requireFilterPolicy verifies that the child veth can
+// reach only tinyproxy on the parent.
 func probeProxy(ctx context.Context) error {
 	if err := verifyShareRO(); err != nil {
 		return err

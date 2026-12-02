@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/iptables"
 )
 
 func TestBuildNetns(t *testing.T) {
@@ -35,8 +37,10 @@ func TestBuildNetns(t *testing.T) {
 	assert.Equal(t, []string{"addr", "add", childIP + "/30", "dev", childVeth}, (*calls)[8][2:], "the child end is addressed before it's raised")
 	assert.Equal(t, []string{"route", "replace", "default", "via", pkginfo.ProxyAddr}, (*calls)[10][2:], "the exit sign comes once the road exists")
 	assert.Equal(t, []string{"netns", "exec", netnsName, "sh", "-c", pinChild}, (*calls)[11], "the child pin is the build's last `ip` row")
-	require.Len(t, *ipt, 2)
+	require.Len(t, *ipt, 4)
 	assert.Equal(t, []string{"-P", "FORWARD", "DROP"}, (*ipt)[0], "the drop policy stands first — a partial apply forwards nothing")
+	assert.Equal(t, []string{"-A", "INPUT", "-i", parentVeth, "-d", pkginfo.ProxyAddr, "-p", "tcp", "--dport", "8888", "-j", "ACCEPT"}, (*ipt)[1])
+	assert.Equal(t, []string{"-A", "INPUT", "-i", parentVeth, "-j", "DROP"}, (*ipt)[2], "the child reaches no other parent listener")
 	require.Len(t, *pins, 1)
 	assert.Equal(t, pinParent, (*pins)[0], "the parent pin runs last — its veth exists and forwarding starts whitelisted")
 }
@@ -49,14 +53,14 @@ func TestBuildNetns_OpensPortBindings(t *testing.T) {
 
 	require.NoError(t, buildNetns(t.Context(), []uint16{5900}, nil))
 
-	require.Len(t, *ipt, 4)
+	require.Len(t, *ipt, 6)
 	accept := []string{"-A", "FORWARD", "-i", "eth0", "-o", "proxy-parent", "-d", "169.254.100.2", "-p", "tcp", "--dport", "5900", "-j", "ACCEPT"}
 	dnat := []string{
 		"-t", "nat", "-A", "PREROUTING", "-i", "eth0", "-p", "tcp", "--dport", "5900",
 		"-j", "DNAT", "--to-destination", "169.254.100.2:5900",
 	}
-	assert.Equal(t, accept, (*ipt)[2])
-	assert.Equal(t, dnat, (*ipt)[3])
+	assert.Equal(t, accept, (*ipt)[4])
+	assert.Equal(t, dnat, (*ipt)[5])
 }
 
 func TestBuildNetns_OpensGatewayPorts(t *testing.T) {
@@ -68,11 +72,11 @@ func TestBuildNetns_OpensGatewayPorts(t *testing.T) {
 
 	require.NoError(t, buildNetns(t.Context(), nil, []uint16{5432}))
 
-	require.Len(t, *ipt, 4)
+	require.Len(t, *ipt, 6)
 	accept := []string{"-A", "FORWARD", "-i", "proxy-parent", "-o", "eth0", "-d", "192.0.2.1", "-p", "tcp", "--dport", "5432", "-j", "ACCEPT"}
 	masq := []string{"-t", "nat", "-A", "POSTROUTING", "-o", "eth0", "-d", "192.0.2.1", "-p", "tcp", "--dport", "5432", "-j", "MASQUERADE"}
-	assert.Equal(t, accept, (*ipt)[2])
-	assert.Equal(t, masq, (*ipt)[3])
+	assert.Equal(t, accept, (*ipt)[4])
+	assert.Equal(t, masq, (*ipt)[5])
 }
 
 func TestBuildNetns_FailsClosedOnHostGateway(t *testing.T) {
@@ -166,6 +170,8 @@ func TestEgressConsts(t *testing.T) {
 func TestIPTablesRows(t *testing.T) {
 	base := [][]string{
 		{"-P", "FORWARD", "DROP"},
+		{"-A", "INPUT", "-i", "proxy-parent", "-d", "169.254.100.1", "-p", "tcp", "--dport", "8888", "-j", "ACCEPT"},
+		{"-A", "INPUT", "-i", "proxy-parent", "-j", "DROP"},
 		{"-A", "FORWARD", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT"},
 	}
 	opening := func(port string) [][]string {
@@ -212,6 +218,54 @@ func TestIPTablesRows(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, rows)
+		})
+	}
+}
+
+func TestRequireFilterPolicy(t *testing.T) {
+	valid := "-P INPUT ACCEPT\n-P FORWARD DROP\n" +
+		"-A INPUT -p tcp -m tcp --dport 8888 -d 169.254.100.1/32 -i proxy-parent -j ACCEPT\n" +
+		"-A INPUT -i proxy-parent -j DROP\n" +
+		"-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n"
+	tests := []struct {
+		name    string
+		policy  string
+		readErr error
+		wantErr string
+	}{
+		{"installed", valid, nil, ""},
+		{"missing forward drop", strings.Replace(valid, "-P FORWARD DROP\n", "-P FORWARD ACCEPT\n", 1), nil, "want -P FORWARD DROP"},
+		{"malformed allow", strings.Replace(valid, "--dport 8888", "--dport 8889", 1), nil, "ordered tinyproxy allow"},
+		{"missing input drop", strings.Replace(valid, "-A INPUT -i proxy-parent -j DROP\n", "", 1), nil, "ordered tinyproxy allow"},
+		{
+			"reversed input rules",
+			strings.Replace(valid,
+				"-A INPUT -p tcp -m tcp --dport 8888 -d 169.254.100.1/32 -i proxy-parent -j ACCEPT\n-A INPUT -i proxy-parent -j DROP\n",
+				"-A INPUT -i proxy-parent -j DROP\n-A INPUT -p tcp -m tcp --dport 8888 -d 169.254.100.1/32 -i proxy-parent -j ACCEPT\n", 1),
+			nil, "ordered tinyproxy allow",
+		},
+		{
+			"separated input rules",
+			strings.Replace(valid, "-A INPUT -i proxy-parent -j DROP\n", "-A INPUT -i lo -j ACCEPT\n-A INPUT -i proxy-parent -j DROP\n", 1),
+			nil, "ordered tinyproxy allow",
+		},
+		{"read failure", "", errors.New("boom"), "verify filter policy"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			orig := readFilterTable
+			readFilterTable = func(context.Context) (iptables.FilterTable, error) {
+				return iptables.ParseFilter([]byte(tt.policy)), tt.readErr
+			}
+			t.Cleanup(func() { readFilterTable = orig })
+
+			err := requireFilterPolicy(t.Context())
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
 		})
 	}
 }
@@ -318,15 +372,17 @@ func recordIP(t *testing.T, fail func(args []string) error) *[][]string {
 func recordIPTables(t *testing.T, fail func(args []string) error) *[][]string {
 	t.Helper()
 	calls := &[][]string{}
-	origRun, origRead := runIPTables, readForwardPolicy
+	origRun, origRead := runIPTables, readFilterTable
 	runIPTables = func(_ context.Context, args ...string) error {
 		*calls = append(*calls, args)
 		return fail(args)
 	}
-	readForwardPolicy = func(context.Context) ([]byte, error) {
-		return []byte("-P FORWARD DROP\n"), nil
+	readFilterTable = func(context.Context) (iptables.FilterTable, error) {
+		return iptables.ParseFilter([]byte("-P FORWARD DROP\n" +
+			"-A INPUT -i proxy-parent -d 169.254.100.1/32 -p tcp -m tcp --dport 8888 -j ACCEPT\n" +
+			"-A INPUT -i proxy-parent -j DROP\n")), nil
 	}
-	t.Cleanup(func() { runIPTables, readForwardPolicy = origRun, origRead })
+	t.Cleanup(func() { runIPTables, readFilterTable = origRun, origRead })
 	return calls
 }
 
