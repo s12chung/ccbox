@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -30,8 +31,11 @@ func TestDropFilterNames_ResolveOnThisArch(t *testing.T) {
 	prog, err := cbpf.RenderDenyList(dropFilterNames)
 
 	require.NoError(t, err)
-	// 4 program instructions plus one deny pair per name
-	assert.Len(t, prog, 8*(4+2*len(dropFilterNames)))
+	baseInstructions := 5
+	if runtime.GOARCH == "amd64" {
+		baseInstructions += 2
+	}
+	assert.Len(t, prog, 8*(baseInstructions+2*len(dropFilterNames)))
 	assert.Equal(t, uint32(unix.SECCOMP_RET_ALLOW), binary.NativeEndian.Uint32(prog[len(prog)-4:]))
 }
 

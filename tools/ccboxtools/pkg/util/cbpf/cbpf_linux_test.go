@@ -16,8 +16,11 @@ func TestRenderDenyList_OnThisArch(t *testing.T) {
 	prog, err := RenderDenyList([]string{"setns", "bpf"})
 
 	require.NoError(t, err)
-	// 4 program instructions plus one deny pair per name
-	assert.Len(t, prog, 8*(4+2*2))
+	baseInstructions := 5
+	if runtime.GOARCH == "amd64" {
+		baseInstructions += 2
+	}
+	assert.Len(t, prog, 8*(baseInstructions+2*2))
 	assert.Equal(t, uint32(retAllow), binary.NativeEndian.Uint32(prog[len(prog)-4:]))
 }
 
