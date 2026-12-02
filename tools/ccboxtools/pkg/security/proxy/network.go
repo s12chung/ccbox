@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,7 @@ const (
 	ipForwardPath      = "/proc/sys/net/ipv4/ip_forward"
 	parentRPFilterPath = "/proc/sys/net/ipv4/conf/" + parentVeth + "/rp_filter"
 	childRPFilterPath  = "/proc/sys/net/ipv4/conf/" + childVeth + "/rp_filter"
+	rpFilterAllPath    = "/proc/sys/net/ipv4/conf/all/rp_filter"
 
 	// The pins — the netns sysctls are born wrong and /proc/sys is read-only,
 	// so each writes through a rw proc mount, root-owned so the workload can't pre-plant it.
@@ -225,13 +227,14 @@ type pin struct {
 	side    string // whose netns answers the read
 	kind    string // completes the error subject — the side's netns or its veth
 	path    string // this mount; the child's side reads the same tree from inside its netns
-	want    string
+	want    []string
 	because string
 }
 
 const (
-	parentSide = "parent"
-	childSide  = "child"
+	parentSide         = "parent"
+	childSide          = "child"
+	spoofedSourceCause = "spoofed-source packets must be dropped"
 )
 
 // pins is the assert table, in order: forwarding first, then the cable ends.
@@ -242,7 +245,7 @@ var pins = []pin{
 		side:    parentSide,
 		kind:    "netns",
 		path:    ipForwardPath,
-		want:    "1",
+		want:    []string{"1"},
 		because: "the published ports and the host gateway ports forward through the parent",
 	},
 	// the child can reach the parent's own IPs directly — that's local
@@ -253,7 +256,7 @@ var pins = []pin{
 		side:    childSide,
 		kind:    "netns",
 		path:    ipForwardPath,
-		want:    "0",
+		want:    []string{"0"},
 		because: "the child must not forward traffic",
 	},
 	{
@@ -261,16 +264,32 @@ var pins = []pin{
 		side:    parentSide,
 		kind:    "veth",
 		path:    parentRPFilterPath,
-		want:    "1",
-		because: "spoofed-source packets must be dropped",
+		want:    []string{"1"},
+		because: spoofedSourceCause,
 	},
 	{
 		sysctl:  "net.ipv4.conf.rp_filter",
 		side:    childSide,
 		kind:    "veth",
 		path:    childRPFilterPath,
-		want:    "1",
-		because: "spoofed-source packets must be dropped",
+		want:    []string{"1"},
+		because: spoofedSourceCause,
+	},
+	{
+		sysctl:  "net.ipv4.conf.rp_filter: interface=1, all",
+		side:    parentSide,
+		kind:    "veth",
+		path:    rpFilterAllPath,
+		want:    []string{"0", "1"}, // effective is max(conf.all, conf.iface); iface is pinned to 1
+		because: spoofedSourceCause,
+	},
+	{
+		sysctl:  "net.ipv4.conf.rp_filter: interface=1, all",
+		side:    childSide,
+		kind:    "veth",
+		path:    rpFilterAllPath,
+		want:    []string{"0", "1"}, // effective is max(conf.all, conf.iface); iface is pinned to 1
+		because: spoofedSourceCause,
 	},
 }
 
@@ -282,8 +301,11 @@ func requirePins(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("egress wall: %w", err)
 		}
-		if answer := strings.TrimSpace(string(body)); answer != pin.want {
-			return fmt.Errorf("egress wall: %s %s: %s=%s, want %s — %s", pin.side, pin.kind, pin.sysctl, answer, pin.want, pin.because)
+		if answer := strings.TrimSpace(string(body)); !slices.Contains(pin.want, answer) {
+			return fmt.Errorf(
+				"egress wall: %s %s: %s=%s, want %s — %s",
+				pin.side, pin.kind, pin.sysctl, answer, strings.Join(pin.want, ","), pin.because,
+			)
 		}
 	}
 	return nil

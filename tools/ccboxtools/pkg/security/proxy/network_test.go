@@ -135,7 +135,7 @@ func TestBuildNetns_FailsClosedOnForwarding(t *testing.T) {
 	recordIP(t, func([]string) error { return nil })
 	recordIPTables(t, func([]string) error { return nil })
 	recordPins(t, func(string) error { return nil })
-	stubSysctl(t, "parent", ipForwardPath, "0\n")
+	stubSysctl(t, "parent", ipForwardPath, "0")
 
 	err := buildNetns(t.Context(), nil, nil)
 
@@ -147,7 +147,7 @@ func TestBuildNetns_FailsClosedOnRPFilter(t *testing.T) {
 	recordIP(t, func([]string) error { return nil })
 	recordIPTables(t, func([]string) error { return nil })
 	recordPins(t, func(string) error { return nil })
-	stubSysctl(t, "parent", parentRPFilterPath, "0\n")
+	stubSysctl(t, "parent", parentRPFilterPath, "0")
 
 	err := buildNetns(t.Context(), nil, nil)
 
@@ -259,11 +259,18 @@ func TestRequirePins(t *testing.T) {
 		wantErr string
 	}{
 		{"pinned", "", "", "", ""},
-		{"parent forwards off", "parent", ipForwardPath, "0\n", "parent netns: net.ipv4.ip_forward=0, want 1"},
-		{"child forwards", "child", ipForwardPath, "1\n", "child netns: net.ipv4.ip_forward=1, want 0"},
-		{"parent loose", "parent", parentRPFilterPath, "0\n", "parent veth: net.ipv4.conf.rp_filter=0, want 1"},
-		{"child loose", "child", childRPFilterPath, "0\n", "child veth: net.ipv4.conf.rp_filter=0, want 1"},
-		{"parent garbage", "parent", parentRPFilterPath, "no\n", "net.ipv4.conf.rp_filter=no, want 1"},
+		{"parent forwards off", parentSide, ipForwardPath, "0", "parent netns: net.ipv4.ip_forward=0, want 1"},
+		{"child forwards", childSide, ipForwardPath, "1", "child netns: net.ipv4.ip_forward=1, want 0"},
+		{"parent interface loose", parentSide, parentRPFilterPath, "0", "parent veth: net.ipv4.conf.rp_filter=0, want 1"},
+		{"child interface loose", childSide, childRPFilterPath, "0", "child veth: net.ipv4.conf.rp_filter=0, want 1"},
+		{"parent interface malformed", parentSide, parentRPFilterPath, "no", "net.ipv4.conf.rp_filter=no, want 1"},
+		{"parent global off", parentSide, rpFilterAllPath, "0", ""},
+		{"child global off", childSide, rpFilterAllPath, "0", ""},
+		{"parent global strict", parentSide, rpFilterAllPath, "1", ""},
+		{"child global strict", childSide, rpFilterAllPath, "1", ""},
+		{"parent global loose", parentSide, rpFilterAllPath, "2", "parent veth: net.ipv4.conf.rp_filter: interface=1, all=2"},
+		{"child global loose", childSide, rpFilterAllPath, "2", "child veth: net.ipv4.conf.rp_filter: interface=1, all=2"},
+		{"parent global malformed", parentSide, rpFilterAllPath, "no", "interface=1, all=no"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -346,18 +353,18 @@ func stubSysctl(t *testing.T, side, path, answer string) {
 				continue
 			}
 			if askedSide == side && askedPath == path {
-				return []byte(answer), nil
+				return []byte(answer + "\n"), nil
 			}
-			return []byte(pin.want + "\n"), nil
+			return []byte(pin.want[0] + "\n"), nil
 		}
 		return nil, fmt.Errorf("no such pin: side %s, path %s", askedSide, askedPath)
 	}
 	origParent, origChild := readParentSysctl, readChildSysctl
 	readParentSysctl = func(_ context.Context, askedPath string) ([]byte, error) {
-		return reply("parent", askedPath)
+		return reply(parentSide, askedPath)
 	}
 	readChildSysctl = func(_ context.Context, askedPath string) ([]byte, error) {
-		return reply("child", askedPath)
+		return reply(childSide, askedPath)
 	}
 	t.Cleanup(func() { readParentSysctl, readChildSysctl = origParent, origChild })
 }
