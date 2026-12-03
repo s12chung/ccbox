@@ -32,7 +32,7 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 	if err != nil {
 		return err
 	}
-	var svcs []*supervise.Respawnable
+	var svcs []*supervise.Service
 	if isProxy {
 		if err := identity.Harden(); err != nil {
 			return err

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +17,85 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/iptables"
 )
+
+func TestCreateNetworkAndForkChild_WatchesBeforeTinyproxyStart(t *testing.T) {
+	tests := []struct {
+		name     string
+		watchErr error
+	}{
+		{"installed before start", nil},
+		{"failure starts no process", errors.New("boom")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stubNetworkBuild(t)
+			var isWatching, built bool
+			origServer := server
+			server = &serverStub{
+				watchAllowlist: func(context.Context, func() int) (<-chan error, error) {
+					isWatching = true
+					return make(chan error), tt.watchErr
+				},
+				cmd: func(ctx context.Context) (*exec.Cmd, error) {
+					built = true
+					require.True(t, isWatching, "the watch must exist before tinyproxy's command can be started")
+					return exec.CommandContext(ctx, "true"), nil
+				},
+			}
+			t.Cleanup(func() { server = origServer })
+
+			svc, err := CreateNetworkAndForkChild(t.Context(), nil, nil)
+			if tt.watchErr != nil {
+				require.ErrorIs(t, err, tt.watchErr)
+				assert.Nil(t, svc)
+				assert.False(t, built, "tinyproxy's command was not built, so no process could start")
+				return
+			}
+			require.NoError(t, err)
+			cmd, err := svc.CmdToStart(t.Context())
+			require.NoError(t, err)
+			require.NoError(t, cmd.Run())
+		})
+	}
+}
+
+func TestCreateNetworkAndForkChild_ReloadsAllowlistReplacedDuringStartup(t *testing.T) {
+	stubNetworkBuild(t)
+	var watchedPID func() int
+	var calls []string
+	origServer, origFork := server, forkChild
+	server = &serverStub{
+		watchAllowlist: func(_ context.Context, pid func() int) (<-chan error, error) {
+			watchedPID = pid
+			return make(chan error), nil
+		},
+		awaitListen: func(context.Context, *exec.Cmd) error {
+			calls = append(calls, "ready")
+			return nil
+		},
+		reload: func(pid int) error {
+			calls = append(calls, fmt.Sprintf("reload %d", pid))
+			return nil
+		},
+	}
+	forkChild = func(context.Context) error {
+		calls = append(calls, "fork child")
+		return nil
+	}
+	t.Cleanup(func() { server, forkChild = origServer, origFork })
+
+	svc, err := CreateNetworkAndForkChild(t.Context(), nil, nil)
+	require.NoError(t, err)
+	require.NotNil(t, watchedPID)
+	assert.Zero(t, watchedPID(), "an allowlist replacement during startup has no ready process to signal")
+
+	cmd := &exec.Cmd{Process: &os.Process{Pid: 4242}}
+	require.NoError(t, svc.Ready(t.Context(), cmd))
+
+	assert.Equal(t, 4242, watchedPID())
+	assert.Equal(t, []string{"ready", "reload 4242", "fork child"}, calls,
+		"readiness unconditionally reloads the allowlist before the child enters the network")
+}
 
 func TestBuildNetns(t *testing.T) {
 	calls := recordIP(t, func([]string) error { return nil })
@@ -340,6 +420,30 @@ func TestRequirePins(t *testing.T) {
 		})
 	}
 }
+
+func stubNetworkBuild(t *testing.T) {
+	t.Helper()
+	recordIP(t, func([]string) error { return nil })
+	recordIPTables(t, func([]string) error { return nil })
+	recordPins(t, func(string) error { return nil })
+	stubSysctl(t, "", "", "")
+}
+
+type serverStub struct {
+	watchAllowlist func(context.Context, func() int) (<-chan error, error)
+	cmd            func(context.Context) (*exec.Cmd, error)
+	awaitListen    func(context.Context, *exec.Cmd) error
+	reload         func(int) error
+}
+
+func (s *serverStub) WatchAllowlist(ctx context.Context, pid func() int) (<-chan error, error) {
+	return s.watchAllowlist(ctx, pid)
+}
+func (s *serverStub) Cmd(ctx context.Context) (*exec.Cmd, error) { return s.cmd(ctx) }
+func (s *serverStub) AwaitListen(ctx context.Context, cmd *exec.Cmd) error {
+	return s.awaitListen(ctx, cmd)
+}
+func (s *serverStub) Reload(pid int) error { return s.reload(pid) }
 
 // stubHostGatewayIP aims the host rows' /etc/hosts read at the given address —
 // empty fails it, as a missing entry would.

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/tinyproxy"
@@ -82,28 +83,48 @@ var (
 	// its netns — vars so tests aim them at stubs.
 	readParentSysctl = parentSysctl
 	readChildSysctl  = childSysctl
+
+	// the tinyproxy lifecycle — vars so tests control startup's readiness boundary.
+	server    Server = tinyproxy.Server{}
+	forkChild        = forkProxyChild
 )
+
+// Server is the tinyproxy lifecycle used to bring the egress wall up.
+type Server interface {
+	WatchAllowlist(ctx context.Context, pid func() int) (<-chan error, error)
+	Cmd(ctx context.Context) (*exec.Cmd, error)
+	AwaitListen(ctx context.Context, cmd *exec.Cmd) error
+	Reload(pid int) error
+}
 
 // CreateNetworkAndForkChild brings the egress wall up, failing closed —
 // portBindings open into the child, gatewayPorts open onto the host — and returns
-// the tinyproxy supervisee for the caller's run loop.
-func CreateNetworkAndForkChild(ctx context.Context, portBindings, gatewayPorts []uint16) (*supervise.Respawnable, error) {
+// the required tinyproxy service for the caller's run loop.
+func CreateNetworkAndForkChild(ctx context.Context, portBindings, gatewayPorts []uint16) (*supervise.Service, error) {
 	if err := buildNetns(ctx, portBindings, gatewayPorts); err != nil {
 		return nil, err
 	}
-	tproxy := &supervise.Respawnable{
-		Name: "tinyproxy", CmdToStart: tinyproxy.Cmd,
-		Ready: func(ctx context.Context, cmd *exec.Cmd) error {
-			if err := tinyproxy.AwaitListen(ctx, cmd); err != nil {
-				return err
-			}
-			if err := tinyproxy.WatchAllowlist(ctx, func() int { return cmd.Process.Pid }); err != nil {
-				return err
-			}
-			return forkProxyChild(ctx)
-		},
+
+	var readyPID atomic.Int64
+	failure, err := server.WatchAllowlist(ctx, func() int { return int(readyPID.Load()) })
+	if err != nil {
+		return nil, err
 	}
-	return tproxy, nil
+	return &supervise.Service{
+		Name:       "tinyproxy",
+		Failure:    failure,
+		CmdToStart: server.Cmd,
+		Ready: func(ctx context.Context, cmd *exec.Cmd) error {
+			if err := server.AwaitListen(ctx, cmd); err != nil {
+				return err
+			}
+			readyPID.Store(int64(cmd.Process.Pid))
+			if err := server.Reload(cmd.Process.Pid); err != nil {
+				return err
+			}
+			return forkChild(ctx)
+		},
+	}, nil
 }
 
 // buildNetns builds the egress wall's network: the iproute2 cable, the iptables

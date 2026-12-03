@@ -15,7 +15,6 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cmdgen"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/dial"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/inotify"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/logmux"
 )
 
@@ -29,20 +28,40 @@ const (
 	listenTimeout = 10 * time.Second
 )
 
-// WatchAllowlist reloads the proxy (SIGUSR1) when the host rewrites the allow file. A
-// reload with the file missing makes tinyproxy exit.
-func WatchAllowlist(ctx context.Context, pid func() int) error {
-	return inotify.WatchFile(ctx, pkginfo.ProxyMount, pkginfo.ProxyAllowFile, func() {
+// Server manages the tinyproxy process lifecycle.
+type Server struct{}
+
+// WatchAllowlist reloads the proxy when the host rewrites the allow file and
+// reports reload failures. Events before pid is available are ignored.
+func (s Server) WatchAllowlist(ctx context.Context, pid func() int) (<-chan error, error) {
+	failure := make(chan error, 1)
+	if err := inotify.WatchFile(ctx, pkginfo.ProxyMount, pkginfo.ProxyAllowFile, func() {
 		if p := pid(); p != 0 {
-			log.WarnErr("reload tinyproxy", syscall.Kill(p, syscall.SIGUSR1))
+			if err := s.Reload(p); err != nil {
+				select {
+				case failure <- err:
+				default:
+				}
+			}
 		}
-	})
+	}); err != nil {
+		return nil, err
+	}
+	return failure, nil
+}
+
+// Reload makes the running proxy reopen its allow file.
+func (Server) Reload(pid int) error {
+	if err := syscall.Kill(pid, syscall.SIGUSR1); err != nil {
+		return fmt.Errorf("reload tinyproxy: %w", err)
+	}
+	return nil
 }
 
 // Cmd builds the proxy's foreground run through the full drop to its dedicated
 // uid — an unstarted command for supervise to fork, refusing without the
 // host-rendered allow file.
-func Cmd(ctx context.Context) (*exec.Cmd, error) {
+func (Server) Cmd(ctx context.Context) (*exec.Cmd, error) {
 	if _, err := os.Stat(pkginfo.ProxyAllowPath); err != nil {
 		return nil, fmt.Errorf("allow file not bound at %s: %w", pkginfo.ProxyAllowPath, err)
 	}
@@ -54,9 +73,8 @@ func Cmd(ctx context.Context) (*exec.Cmd, error) {
 
 // AwaitListen waits the forked proxy's listen out — the kill is its cleanup,
 // and the respawn retries.
-func AwaitListen(ctx context.Context, cmd *exec.Cmd) error {
+func (Server) AwaitListen(ctx context.Context, cmd *exec.Cmd) error {
 	if err := dial.AwaitListen(ctx, cmd.Process.Pid, pkginfo.ProxyPort, listenTimeout); err != nil {
-		log.WarnErr("kill unlistening "+bin, cmd.Process.Kill())
 		return err
 	}
 	return nil

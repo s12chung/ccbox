@@ -2,11 +2,11 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/handshake"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
 // readyTimeout is the proxy child's deadline to go ready.
@@ -30,9 +30,7 @@ func forkProxyChild(ctx context.Context) error {
 	}
 	ready.Spawned() // the parent never writes the proxy child's end
 	if err := ready.AwaitReady(ctx, readyTimeout); err != nil {
-		log.WarnErr("kill failed proxy child", cmd.Process.Kill())
-		log.WarnErr("reap failed proxy child", cmd.Wait())
-		return err
+		return errors.Join(err, cmd.Process.Kill(), cmd.Wait())
 	}
 	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("proxy child: %w", err)

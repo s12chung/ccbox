@@ -4,6 +4,7 @@ package supervise
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,7 +27,7 @@ const (
 // Run starts svcs in order, calls afterStart when set — a failed one fails the
 // run — then supervises them until the ctx's cancel. SIGCHLD wakes it as
 // children die.
-func Run(ctx context.Context, afterStart func() error, svcs ...*Respawnable) error {
+func Run(ctx context.Context, afterStart func() error, svcs ...*Service) error {
 	for _, svc := range svcs {
 		if err := svc.Start(ctx); err != nil {
 			return err
@@ -39,39 +40,90 @@ func Run(ctx context.Context, afterStart func() error, svcs ...*Respawnable) err
 	}
 
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGCHLD)
+	sig <- syscall.SIGCHLD              // force the initial reap
+	signal.Notify(sig, syscall.SIGCHLD) // child state changed
 	defer signal.Stop(sig)
-	reapAll(ctx, svcs) // a child may have died before the watch began
+
+	failure := failureChan(ctx, svcs)
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case err := <-failure:
+			return err
 		case <-sig:
-			reapAll(ctx, svcs)
+			if err := reapAll(ctx, svcs); err != nil {
+				return err
+			}
 		}
 	}
+}
+
+func failureChan(ctx context.Context, svcs []*Service) <-chan error {
+	failure := make(chan error, len(svcs))
+	for _, svc := range svcs {
+		if svc.Failure == nil {
+			continue
+		}
+		go func() {
+			select {
+			case err := <-svc.Failure:
+				failure <- err
+			case <-ctx.Done():
+			}
+		}()
+	}
+	return failure
 }
 
 // reapAll drains every exited child without blocking, adopting each into its
 // service — docker exec's re-parented zombies included.
-func reapAll(ctx context.Context, svcs []*Respawnable) {
+func reapAll(ctx context.Context, svcs []*Service) error {
 	for {
-		_, pid := proc.ReapOne()
+		status, pid := proc.ReapOne()
 		if pid <= 0 {
-			return
+			return nil
 		}
-		for _, svc := range svcs {
-			svc.reap(ctx, pid)
+		svc := adoptService(svcs, pid)
+		if svc == nil { // parent may have children that are not services
+			continue
 		}
+		if !svc.Restart {
+			select {
+			case <-ctx.Done(): // depending on cmd ctx to be the same that actually kills the cmd
+				return nil
+			default:
+			}
+			if status.Exited() {
+				return fmt.Errorf("%s exited with status %d", svc.Name, status.ExitStatus())
+			}
+			return fmt.Errorf("%s exited from signal %s", svc.Name, status.Signal())
+		}
+		svc.reap(ctx)
 	}
 }
 
-// Respawnable is a supervised child brought up and kept up: forked at boot,
+func adoptService(svcs []*Service, pid int) *Service {
+	for _, svc := range svcs {
+		svc.mu.Lock()
+		if svc.cmd != nil && svc.cmd.Process.Pid == pid {
+			svc.cmd = nil
+			svc.mu.Unlock()
+			return svc
+		}
+		svc.mu.Unlock()
+	}
+	return nil
+}
+
+// Service is a supervised child brought up and kept up: forked at boot,
 // respawned with a backoff on death.
-type Respawnable struct {
+type Service struct {
 	Name       string
+	Restart    bool
+	Failure    <-chan error
 	CmdToStart func(ctx context.Context) (*exec.Cmd, error)
-	// Ready awaits the forked child's readiness — owning its cleanup on failure.
+	// Ready awaits the forked child's readiness.
 	Ready func(ctx context.Context, cmd *exec.Cmd) error
 
 	mu        sync.Mutex
@@ -81,7 +133,7 @@ type Respawnable struct {
 }
 
 // Start forks the service's child and awaits it, recording it only once ready.
-func (r *Respawnable) Start(ctx context.Context) error {
+func (r *Service) Start(ctx context.Context) error {
 	cmd, err := r.CmdToStart(ctx)
 	if err != nil {
 		return err
@@ -91,7 +143,7 @@ func (r *Respawnable) Start(ctx context.Context) error {
 	}
 	if r.Ready != nil {
 		if err := r.Ready(ctx, cmd); err != nil {
-			return err
+			return errors.Join(err, cmd.Process.Kill(), cmd.Wait())
 		}
 	}
 	r.mu.Lock()
@@ -100,15 +152,9 @@ func (r *Respawnable) Start(ctx context.Context) error {
 	return nil
 }
 
-// reap adopts a reaped child pid when it is this service's, respawning after
-// a backoff.
-func (r *Respawnable) reap(ctx context.Context, pid int) {
+// reap respawns this service after a backoff.
+func (r *Service) reap(ctx context.Context) {
 	r.mu.Lock()
-	if r.cmd == nil || r.cmd.Process.Pid != pid {
-		r.mu.Unlock()
-		return
-	}
-	r.cmd = nil
 	if time.Since(r.startedAt) >= respawnResets {
 		r.fails = 0
 	}
@@ -120,7 +166,7 @@ func (r *Respawnable) reap(ctx context.Context, pid int) {
 
 // respawn keeps the service up: wait out each backoff, fork, retry until it
 // sticks — a failing respawn degrades the caller without killing it.
-func (r *Respawnable) respawn(ctx context.Context, delay time.Duration) {
+func (r *Service) respawn(ctx context.Context, delay time.Duration) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -136,13 +182,13 @@ func (r *Respawnable) respawn(ctx context.Context, delay time.Duration) {
 	}
 }
 
-func (r *Respawnable) backoff() time.Duration {
+func (r *Service) backoff() time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.backoffLocked()
 }
 
-func (r *Respawnable) backoffLocked() time.Duration {
+func (r *Service) backoffLocked() time.Duration {
 	r.fails++
 	return min(respawnMax, respawnBase<<min(r.fails-1, 16))
 }

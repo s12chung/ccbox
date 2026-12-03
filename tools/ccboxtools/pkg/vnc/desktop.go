@@ -34,14 +34,15 @@ const (
 	landingTimeout = 30 * time.Minute
 )
 
-// Serve serves a VNC run's desktop, returning the unstarted supervisees keeping
+// Serve serves a VNC run's desktop, returning the unstarted services keeping
 // it up: the bare server first, its listen gating the session landing on it.
-func Serve(vncInfo *pkginfo.VNCInfo) ([]*supervise.Respawnable, error) {
+func Serve(vncInfo *pkginfo.VNCInfo) ([]*supervise.Service, error) {
 	if err := vncdeps.CheckPlaywright(os.Getenv, filepath.Glob); err != nil {
 		return nil, err
 	}
-	server := &supervise.Respawnable{
-		Name: "desktop server",
+	server := &supervise.Service{
+		Name:    "desktop server",
+		Restart: true,
 		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) {
 			cmd, err := SetupDesktop(ctx, vncInfo)
 			if err != nil {
@@ -58,15 +59,16 @@ func Serve(vncInfo *pkginfo.VNCInfo) ([]*supervise.Respawnable, error) {
 		server.CmdToStart = func(ctx context.Context) (*exec.Cmd, error) { return proxy.IsolatedCmd(ctx, desktopBin) }
 	}
 
-	session := &supervise.Respawnable{
+	session := &supervise.Service{
 		Name:       "desktop session",
+		Restart:    true,
 		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) { return cmdgen.Stdio(ctx, desktopBin, sessionMode), nil },
 	}
 	if proxy.Proxied() {
 		room := &desktopSession{}
 		session.CmdToStart, session.Ready = room.CmdToStart, room.Ready
 	}
-	return []*supervise.Respawnable{server, session}, nil
+	return []*supervise.Service{server, session}, nil
 }
 
 // desktopSession is the room's desktop session: the fork carries the ready

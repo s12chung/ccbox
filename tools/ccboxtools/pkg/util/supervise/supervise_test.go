@@ -17,8 +17,9 @@ func TestRun_AfterStart_AfterSvcsStart(t *testing.T) {
 	t.Cleanup(cancel)
 
 	gate := make(chan struct{})
-	svc := &Respawnable{
+	svc := &Service{
 		Name:       "test",
+		Restart:    true,
 		CmdToStart: startTrue,
 		Ready: func(context.Context, *exec.Cmd) error {
 			<-gate
@@ -41,12 +42,48 @@ func TestRun_AfterStart_AfterSvcsStart(t *testing.T) {
 }
 
 func TestRun_AfterStart_ErrorFailsRun(t *testing.T) {
-	svc := &Respawnable{Name: "test", CmdToStart: startSleep}
+	svc := &Service{Name: "test", CmdToStart: startSleep}
 	wantErr := errors.New("boom")
 
 	err := Run(t.Context(), func() error { return wantErr }, svc)
 
 	require.ErrorIs(t, err, wantErr)
+}
+
+func TestRun_ServiceFailureFailsRun(t *testing.T) {
+	failure := make(chan error, 1)
+	wantErr := errors.New("boom")
+	var cmd *exec.Cmd
+	svc := &Service{
+		Name: "test", Failure: failure,
+		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) {
+			cmd, _ = startSleep(ctx)
+			return cmd, nil
+		},
+	}
+
+	err := Run(t.Context(), func() error { failure <- wantErr; return nil }, svc)
+
+	require.ErrorIs(t, err, wantErr)
+	require.NoError(t, cmd.Process.Kill())
+	require.Error(t, cmd.Wait())
+}
+
+func TestRun_NonRestartingServiceExitFailsRun(t *testing.T) {
+	var spawns atomic.Int32
+	svc := &Service{
+		Name:    "required",
+		Restart: false,
+		CmdToStart: func(context.Context) (*exec.Cmd, error) {
+			spawns.Add(1)
+			return exec.Command("false"), nil //nolint:gosec,noctx // exercise a failing child
+		},
+	}
+
+	err := Run(t.Context(), nil, svc)
+
+	require.ErrorContains(t, err, "required exited with status 1")
+	assert.EqualValues(t, 1, spawns.Load(), "the service was not restarted")
 }
 
 func TestRun_RespawnsDeadChild(t *testing.T) {
@@ -55,8 +92,8 @@ func TestRun_RespawnsDeadChild(t *testing.T) {
 
 	// each child dies at once, so only Run's SIGCHLD loop can raise the count
 	var spawns atomic.Int32
-	svc := &Respawnable{
-		Name: "test",
+	svc := &Service{
+		Name: "test", Restart: true,
 		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) {
 			spawns.Add(1)
 			return startTrue(ctx)
@@ -79,8 +116,8 @@ func TestRun_RespawnsDeadChild(t *testing.T) {
 	}
 }
 
-func TestRespawnable_Backoff(t *testing.T) {
-	r := &Respawnable{Name: "test"}
+func TestService_Backoff(t *testing.T) {
+	r := &Service{Name: "test"}
 
 	assert.Equal(t, respawnBase, r.backoff(), "the first death retries after the base delay")
 	assert.Equal(t, 2*respawnBase, r.backoff(), "the next doubles")
@@ -90,8 +127,8 @@ func TestRespawnable_Backoff(t *testing.T) {
 	assert.Equal(t, respawnMax, r.backoff(), "capped")
 }
 
-func TestRespawnable_Start_FailedReady(t *testing.T) {
-	r := &Respawnable{
+func TestService_Start_FailedReady(t *testing.T) {
+	r := &Service{
 		Name:       "test",
 		CmdToStart: startTrue,
 		Ready:      func(context.Context, *exec.Cmd) error { return errors.New("boom") },
@@ -103,40 +140,42 @@ func TestRespawnable_Start_FailedReady(t *testing.T) {
 	assert.Zero(t, pidOf(r))
 }
 
-func TestRespawnable_Reap_Respawns(t *testing.T) {
-	r := &Respawnable{Name: "test", CmdToStart: startTrue}
+func TestService_Reap_Respawns(t *testing.T) {
+	r := &Service{Name: "test", Restart: true, CmdToStart: startTrue}
 	require.NoError(t, r.Start(t.Context()))
 	pid := pidOf(r)
 	require.NotZero(t, pid)
 
-	r.reap(t.Context(), pid+1) // another child's pid is not ours
+	assert.Nil(t, adoptService([]*Service{r}, pid+1)) // another child's pid is not ours
 	assert.Equal(t, pid, pidOf(r))
 
-	r.reap(t.Context(), pid)
+	assert.Same(t, r, adoptService([]*Service{r}, pid))
+	r.reap(t.Context())
 	assert.Zero(t, pidOf(r))
 	assert.Eventually(t, func() bool {
 		return pidOf(r) != 0 && pidOf(r) != pid
 	}, 5*time.Second, 10*time.Millisecond, "respawned after the backoff")
 }
 
-func TestRespawnable_Reap_ResetsBackoff(t *testing.T) {
-	r := &Respawnable{Name: "test", CmdToStart: startTrue}
+func TestService_Reap_ResetsBackoff(t *testing.T) {
+	r := &Service{Name: "test", Restart: true, CmdToStart: startTrue}
 	require.NoError(t, r.Start(t.Context()))
 	r.mu.Lock()
 	r.fails = 3                                  // a child that's been flapping
 	r.startedAt = time.Now().Add(-respawnResets) // ...but ran durable this time
 	r.mu.Unlock()
 
-	r.reap(t.Context(), pidOf(r))
+	assert.Same(t, r, adoptService([]*Service{r}, pidOf(r)))
+	r.reap(t.Context())
 	r.mu.Lock()
 	assert.Equal(t, 1, r.fails, "the durable run reset the flap count; reap's own death counts once")
 	r.mu.Unlock()
 }
 
-func TestRespawnable_Reap_RetriesFailedRespawns(t *testing.T) {
+func TestService_Reap_RetriesFailedRespawns(t *testing.T) {
 	// the respawn's first spawn fails: the retry must keep the service down, not the boot
 	var fails atomic.Int32
-	r := &Respawnable{Name: "test", CmdToStart: startTrue}
+	r := &Service{Name: "test", Restart: true, CmdToStart: startTrue}
 	require.NoError(t, r.Start(t.Context()))
 	r.CmdToStart = func(ctx context.Context) (*exec.Cmd, error) {
 		if fails.Add(1) == 1 {
@@ -145,16 +184,17 @@ func TestRespawnable_Reap_RetriesFailedRespawns(t *testing.T) {
 		return startTrue(ctx)
 	}
 
-	r.reap(t.Context(), pidOf(r))
+	assert.Same(t, r, adoptService([]*Service{r}, pidOf(r)))
+	r.reap(t.Context())
 
 	assert.Eventually(t, func() bool { return fails.Load() >= 2 && pidOf(r) != 0 },
 		10*time.Second, 10*time.Millisecond, "the failed respawn was retried until it stuck")
 }
 
-func TestRespawnable_Reap_RetriesFailedReady(t *testing.T) {
+func TestService_Reap_RetriesFailedReady(t *testing.T) {
 	// the respawn's first Ready fails: the retry must keep the service down, not the boot
 	var fails atomic.Int32
-	r := &Respawnable{Name: "test", CmdToStart: startTrue}
+	r := &Service{Name: "test", Restart: true, CmdToStart: startTrue}
 	require.NoError(t, r.Start(t.Context()))
 	r.Ready = func(context.Context, *exec.Cmd) error {
 		if fails.Add(1) == 1 {
@@ -163,7 +203,8 @@ func TestRespawnable_Reap_RetriesFailedReady(t *testing.T) {
 		return nil
 	}
 
-	r.reap(t.Context(), pidOf(r))
+	assert.Same(t, r, adoptService([]*Service{r}, pidOf(r)))
+	r.reap(t.Context())
 
 	assert.Eventually(t, func() bool { return fails.Load() >= 2 && pidOf(r) != 0 },
 		10*time.Second, 10*time.Millisecond, "the failed respawn was retried until it stuck")
@@ -181,7 +222,7 @@ func startSleep(_ context.Context) (*exec.Cmd, error) {
 
 // pidOf is the service's child's pid, 0 when it isn't running — the tests'
 // window onto the unexported cmd.
-func pidOf(r *Respawnable) int {
+func pidOf(r *Service) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.cmd == nil {
