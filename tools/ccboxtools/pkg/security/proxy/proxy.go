@@ -5,6 +5,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cmdgen"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/mountns"
 )
 
 // The egress wall's pinned child netns: the fixed name every entry aims at —
@@ -21,13 +23,14 @@ const (
 
 	netnsName  = "egress-wall"
 	netnsPath  = "/run/netns/" + netnsName
+	ccboxBin   = "/usr/local/bin/ccboxtools"
 	nsenterBin = "nsenter"
 	unshareBin = "unshare"
 )
 
 // DropChain wraps argv so it runs inside the egress wall.
 func DropChain(argv ...string) []string {
-	// entering the netns and creating the pidns need root, so both come before the drop
+	// entering the netns, creating the namespaces, and setting their mounts via. ccbox drop
 	cross := []string{nsenterBin, "--net=" + netnsPath, "--"}
 	isolate := []string{
 		unshareBin,
@@ -37,8 +40,22 @@ func DropChain(argv ...string) []string {
 		"--propagation=private", // the session's mounts don't propagate to or from the host
 		"--kill-child",          // killing the exec kills the session with it
 		"--",
+		ccboxBin, "drop", "--",
 	}
-	return slices.Concat(cross, isolate, identity.Drop(dropUser, argv...))
+	return slices.Concat(cross, isolate, argv)
+}
+
+// DropSession protects the mount namespace, then permanently drops to the
+// workload identity and execs argv.
+func DropSession(argv []string) error {
+	if len(argv) == 0 {
+		return errors.New("no command to drop")
+	}
+	if err := mountns.Protect(); err != nil {
+		return err
+	}
+	chain := identity.Drop(dropUser, argv...)
+	return (cmdgen.SyscallCmd{Bin: chain[0], Args: chain[1:]}).Run()
 }
 
 // Proxied reports the proxy env's presence — the env vars exist only when the

@@ -6,32 +6,24 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
 )
 
 func TestDropChain(t *testing.T) {
-	// the crossings — netns, pidns, ipcns — then the one-way drop, then the target: each
-	// row a fixed argv the arrival proof depends on
 	assert.Equal(t,
 		[]string{
 			"nsenter", "--net=" + netnsPath, "--",
 			"unshare",
 			"--pid", "--fork", "--mount-proc", "--ipc", "--propagation=private", "--kill-child",
 			"--",
-			"setpriv",
-			"--reuid=ccbox", "--regid=ccbox", "--clear-groups",
-			"--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all",
-			"--seccomp-filter=" + identity.DropFilterPath,
-			"--no-new-privs", "--",
+			ccboxBin, "drop", "--",
 			"/usr/local/bin/ccboxtools", "proxy", "child",
 		},
 		DropChain("/usr/local/bin/ccboxtools", "proxy", "child"),
 	)
 
-	// a second call must not bleed argv into the shared drop args
+	// a second call must not bleed argv into the shared chain
 	first := DropChain("one")
-	assert.Equal(t, []string{"two"}, DropChain("two")[len(first)-1:], "argv aliases the drop")
+	assert.Equal(t, []string{"two"}, DropChain("two")[len(first)-1:], "argv aliases the chain")
 }
 
 func TestIsolatedCmd(t *testing.T) {

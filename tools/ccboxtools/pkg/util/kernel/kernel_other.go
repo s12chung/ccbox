@@ -8,7 +8,7 @@ import (
 )
 
 // mount refuses off linux: mount(2) is a linux syscall.
-func mount(string, uintptr, string) error {
+func mount(string, string, string, uintptr, string) error {
 	return errors.New("mount requires linux")
 }
 

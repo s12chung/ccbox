@@ -14,8 +14,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func mount(target string, flags uintptr, data string) error {
-	return syscall.Mount("", target, "", flags, data)
+func mount(source, target, fsType string, flags uintptr, data string) error {
+	return syscall.Mount(source, target, fsType, flags, data)
 }
 
 func unshareUserNS(ctx context.Context) (bool, error) {

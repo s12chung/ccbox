@@ -4,9 +4,14 @@ package kernel
 
 import "context"
 
-// Mount issues mount(2) with the caller's flags and data.
+// Mount issues a remount-style mount(2) with the caller's flags and data.
 func Mount(target string, flags uintptr, data string) error {
-	return mount(target, flags, data)
+	return mount("", target, "", flags, data)
+}
+
+// MountFS issues mount(2) with every argument supplied by the caller.
+func MountFS(source, target, fsType string, flags uintptr, data string) error {
+	return mount(source, target, fsType, flags, data)
 }
 
 // UnshareUserNS probes through unshare(1): single-threaded, so the kernel answers

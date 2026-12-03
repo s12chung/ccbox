@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/kernel"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/proc"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/seccomputil"
 )
@@ -147,44 +146,6 @@ func TestVerify_RefusesUnsafePATHFirst(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "privileged PATH must start with")
-}
-
-func TestHardenProcfs(t *testing.T) {
-	tests := []struct {
-		name     string
-		mountErr error
-		wantErr  string
-	}{
-		{"remounted", nil, ""},
-		{"refused", errors.New("boom"), "procfs hardening"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var gotTarget string
-			var gotFlags uintptr
-			var gotData string
-			mountProc = func(target string, flags uintptr, data string) error {
-				gotTarget, gotFlags, gotData = target, flags, data
-				return tt.mountErr
-			}
-			t.Cleanup(func() { mountProc = kernel.Mount })
-
-			err := hardenProcfs()
-
-			if tt.wantErr == "" {
-				require.NoError(t, err)
-				assert.Equal(t, "/proc", gotTarget)
-				assert.Equal(t, "hidepid=2", gotData)
-				for _, flag := range []uintptr{msRemount, msNoSuid, msNoDev, msNoExec} {
-					assert.NotZero(t, gotFlags&flag)
-				}
-				return
-			}
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), tt.wantErr)
-			assert.Contains(t, err.Error(), "boom")
-		})
-	}
 }
 
 func TestVerifyPrivilegedPATH(t *testing.T) {

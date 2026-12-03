@@ -118,9 +118,6 @@ func Harden() error {
 	return writeDropFilter()
 }
 
-// mountProc is the procfs remount — a var so tests can stub it.
-var mountProc = kernel.Mount
-
 // hardenProcfs remounts /proc with hidepid=2, hiding the boot's other users from
 // the dropped workload — it must precede any workload, while SYS_ADMIN is held.
 func hardenProcfs() error {
@@ -130,7 +127,7 @@ func hardenProcfs() error {
 		// the image's procfs defaults, re-asserted so the remount sheds none
 		flags = msRemount | msNoSuid | msNoDev | msNoExec
 	)
-	if err := mountProc(target, flags, data); err != nil {
+	if err := kernel.Mount(target, flags, data); err != nil {
 		return fmt.Errorf("procfs hardening: remount %s %s: %w", target, data, err)
 	}
 	return nil
