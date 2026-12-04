@@ -244,6 +244,8 @@ func TestEgressConsts(t *testing.T) {
 	assert.Equal(t, "169.254.100.1", pkginfo.ProxyAddr)
 	assert.Equal(t, "169.254.100.2", childIP)
 	assert.Equal(t, "eth0", parentIface)
+	assert.Contains(t, pinParent, "echo 0 > /run/netns/.proc-pin/sys/net/ipv4/conf/all/rp_filter")
+	assert.Contains(t, pinChild, "echo 0 > /run/netns/.proc-pin/sys/net/ipv4/conf/all/rp_filter")
 }
 
 func TestIPTablesRows(t *testing.T) {

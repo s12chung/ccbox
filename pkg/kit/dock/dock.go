@@ -47,6 +47,18 @@ func (ctxD *CtxD) BackgroundedCtx() *CtxD {
 	return &CtxD{Ctx: context.Background(), D: ctxD.D}
 }
 
+// HasSecurityOption reports whether the Engine advertises name in its security options.
+func HasSecurityOption(ctxD *CtxD, name string) (bool, error) {
+	info, err := ctxD.D.Info(ctxD.Ctx)
+	if err != nil {
+		return false, fmt.Errorf("inspect Docker security options: %w", err)
+	}
+	prefix := "name=" + name
+	return slices.ContainsFunc(info.SecurityOptions, func(option string) bool {
+		return option == prefix || strings.HasPrefix(option, prefix+",")
+	}), nil
+}
+
 // EnsureImageExists pulls ref only when it isn't present locally — the SDK never auto-pulls
 // on create. Inspect, not a list filter: it resolves digest-pinned refs too, so a cached
 // image isn't re-pulled each run.

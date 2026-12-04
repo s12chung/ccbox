@@ -1,0 +1,56 @@
+base: template:docker-rootful
+
+mounts:
+  - location: "~/path/to/repo" # changed by make vm.create
+    mountPoint: "{{.Home}}/repo"
+    writable: true
+
+provision:
+  # system-level: runs as root
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      apt-get update
+      apt-get install -y make build-essential
+
+      repo={{.Home}}/repo
+      for directory in dist .idea; do
+        target="$repo/$directory"
+        mkdir -p "$target"
+        mountpoint -q "$target" || mount -t tmpfs tmpfs "$target"
+        chown "{{.User}}:" "$target"
+      done
+
+  # user-level: runs as the VM user
+  - mode: user
+    script: |
+      #!/bin/bash
+      set -eux
+      if [ ! -x ~/.local/bin/mise ]; then
+        curl https://mise.run | sh
+      fi
+      grep -q 'mise activate' ~/.bashrc || \
+        echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc
+      export PATH="$HOME/.local/bin:$PATH"
+      mkdir -p ~/.ccbox ~/.config/mise
+      if [ ! -e ~/.ccbox/ccbox.yaml ]; then
+      cat > ~/.ccbox/ccbox.yaml << 'EOF'
+      cli: pi@latest
+
+      images:
+        base: debian:trixie-20261123-slim
+        mise: ghcr.io/jdx/mise:2026.11.14
+
+      proxy:
+        enabled: true
+        allowlist:
+          - ccbox-defaults
+          - ccbox-all-runtimes
+          - ccbox-set-harness
+      EOF
+      fi
+      cp {{.Home}}/repo/e2e/mise.toml ~/.ccbox/mise.toml
+      ln -sf ~/.ccbox/mise.toml ~/.config/mise/config.toml
+      mise trust ~/.ccbox/mise.toml
+      mise install

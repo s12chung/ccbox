@@ -38,11 +38,13 @@ const (
 	// so each writes through a rw proc mount, root-owned so the workload can't pre-plant it.
 	pinChild = "mkdir -p /run/netns/.proc-pin && mount -t proc proc /run/netns/.proc-pin" + //nolint:dupword // fstype and source, two "proc"s
 		" && echo 0 > /run/netns/.proc-pin/sys/net/ipv4/ip_forward" +
-		" && echo 1 > /run/netns/.proc-pin/sys/net/ipv4/conf/" + childVeth + "/rp_filter" + // per-iface: effective is max(conf.all, conf.iface)
+		" && echo 0 > /run/netns/.proc-pin/sys/net/ipv4/conf/all/rp_filter" +
+		" && echo 1 > /run/netns/.proc-pin/sys/net/ipv4/conf/" + childVeth + "/rp_filter" + // effective is max(conf.all, conf.iface)
 		" && umount /run/netns/.proc-pin && rmdir /run/netns/.proc-pin"
 	pinParent = "mkdir -p /run/netns/.proc-pin && mount -t proc proc /run/netns/.proc-pin" + //nolint:dupword // fstype and source, two "proc"s
 		" && echo 1 > /run/netns/.proc-pin/sys/net/ipv4/ip_forward" + // the whitelist forwards only the child-open ports into the room
-		" && echo 1 > /run/netns/.proc-pin/sys/net/ipv4/conf/" + parentVeth + "/rp_filter" + // per-iface: conf/all would sweep eth0 too
+		" && echo 0 > /run/netns/.proc-pin/sys/net/ipv4/conf/all/rp_filter" +
+		" && echo 1 > /run/netns/.proc-pin/sys/net/ipv4/conf/" + parentVeth + "/rp_filter" + // strict only on the cable; eth0 keeps its own policy
 		" && umount /run/netns/.proc-pin && rmdir /run/netns/.proc-pin"
 )
 

@@ -83,7 +83,7 @@ vnc_banner() {
     # the server stops after 2 requests or 2 seconds — the exec returns with
     # it, and the leave stops the devbox; the boot's chatter shows only when
     # the exec itself fails
-    "${BIN:-dist/ccbox}" exec --vnc --port-bindings-tcp "$port" -- python3 tests/port-bindings-server.py "$port" \
+    "${BIN:-dist/ccbox}" exec --vnc --port-bindings-tcp "$port" -- python3 e2e/port-bindings-server.py "$port" \
         >"$BATS_TEST_TMPDIR/exec.out" 2>&1 || { cat "$BATS_TEST_TMPDIR/exec.out"; return 1; }
 
     curl_status=0
@@ -101,7 +101,7 @@ vnc_banner() {
 
 # start_host_server answers one request on the port, then exits
 start_host_server() {
-    python3 tests/host-gateway-server.py "$1" >/dev/null 2>&1 &
+    python3 e2e/host-gateway-server.py "$1" >/dev/null 2>&1 &
     server_pid=$!
     sleep 1 # the server's bind must precede the boot's one fetch
 }

@@ -511,7 +511,7 @@ func TestRunHostConfig(t *testing.T) {
 		},
 	}
 
-	hostConfig, err := runHostConfig(nil, opts)
+	hostConfig, err := runHostConfig(nil, opts, false)
 
 	require.NoError(t, err)
 	assert.Empty(t, hostConfig.NetworkMode, "the devbox uses the engine's default bridge")
@@ -526,6 +526,16 @@ func TestRunHostConfig(t *testing.T) {
 	assert.Empty(t, hostConfig.Sysctls)
 }
 
+func TestRunHostConfig_AppArmor(t *testing.T) {
+	hostConfig, err := runHostConfig(nil, RunOptions{}, true)
+
+	require.NoError(t, err)
+	require.Len(t, hostConfig.SecurityOpt, 3)
+	assert.Equal(t, "no-new-privileges", hostConfig.SecurityOpt[0])
+	assert.Equal(t, "apparmor=unconfined", hostConfig.SecurityOpt[1])
+	assert.True(t, strings.HasPrefix(hostConfig.SecurityOpt[2], "seccomp="))
+}
+
 func TestRunHostConfig_VNC(t *testing.T) {
 	// hermetic to this machine's port state: the run assumes the VNC port free
 	refuseHeldPorts = func(*dock.CtxD, nat.PortMap) error { return nil }
@@ -533,7 +543,7 @@ func TestRunHostConfig_VNC(t *testing.T) {
 
 	opts := RunOptions{ServeVNC: true}
 
-	hostConfig, err := runHostConfig(nil, opts)
+	hostConfig, err := runHostConfig(nil, opts, false)
 
 	require.NoError(t, err)
 	assert.Equal(t, nat.PortMap{
@@ -546,7 +556,7 @@ func TestRunHostConfig_EgressWall(t *testing.T) {
 		Proxy: &ProxyOptions{},
 	}
 
-	hostConfig, err := runHostConfig(nil, opts)
+	hostConfig, err := runHostConfig(nil, opts, false)
 
 	require.NoError(t, err)
 	// the proxied devbox's run budget, exact-matched by the entrypoint's verify
@@ -567,7 +577,7 @@ func TestRunHostConfig_EgressWall_VNC(t *testing.T) {
 		ServeVNC: true,
 	}
 
-	hostConfig, err := runHostConfig(nil, opts)
+	hostConfig, err := runHostConfig(nil, opts, false)
 
 	require.NoError(t, err)
 	assert.Equal(t, identity.ProxiedRunCapNames(), []string(hostConfig.CapAdd), "the egress wall's budget stands beside the desktop's port")
@@ -609,7 +619,7 @@ func TestRunHostConfig_PortBindings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hostConfig, err := runHostConfig(nil, tt.o)
+			hostConfig, err := runHostConfig(nil, tt.o, false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, hostConfig.PortBindings)
 		})
@@ -629,7 +639,7 @@ func TestRunHostConfig_HostGateway(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hostConfig, err := runHostConfig(nil, tt.o)
+			hostConfig, err := runHostConfig(nil, tt.o, false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, hostConfig.ExtraHosts)
 		})

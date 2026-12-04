@@ -485,7 +485,11 @@ func startDevbox(ctxD *dock.CtxD, o RunOptions) error {
 		}
 	}
 
-	hostConfig, err := runHostConfig(ctxD, o)
+	hasAppArmor, err := dock.HasSecurityOption(ctxD, "apparmor")
+	if err != nil {
+		return err
+	}
+	hostConfig, err := runHostConfig(ctxD, o, hasAppArmor)
 	if err != nil {
 		return err
 	}
@@ -507,7 +511,7 @@ const (
 // refuseHeldPorts is a var so tests can stub it.
 var refuseHeldPorts = dock.RefuseHeldPorts
 
-func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions) (*container.HostConfig, error) {
+func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions, hasAppArmor bool) (*container.HostConfig, error) {
 	if err := ensureMounts(ctxD, hostOptions.Tag, hostOptions.ProjectDir, hostOptions.Mounts); err != nil {
 		return nil, err
 	}
@@ -515,11 +519,15 @@ func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions) (*container.HostConf
 	if err != nil {
 		return nil, err
 	}
+	securityOpts := []string{"no-new-privileges"}
+	if hasAppArmor {
+		securityOpts = append(securityOpts, "apparmor=unconfined") // docker-default blocks the mount setup
+	}
 
 	hostConfig := &container.HostConfig{
 		CapAdd:      identity.RunCapNames(),
 		CapDrop:     []string{"ALL"},
-		SecurityOpt: append([]string{"no-new-privileges"}, seccompOpt),
+		SecurityOpt: append(securityOpts, seccompOpt),
 		Binds:       mountSpecs(hostOptions.Mounts),
 		Tmpfs:       tmpfsMap(hostOptions.TmpfsPaths),
 	}

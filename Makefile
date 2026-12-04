@@ -16,7 +16,7 @@ generate.check: generate
 
 lint: generate lint.terms
 	hadolint pkg/dockerfile/testdata/TestRender.Dockerfile
-	shellcheck docker/desktop.sh docker/web-browser pkg/models/cli/clitmpl/clis/claude/config/statusline.sh tests/test_helper.bash tests/*.bats
+	shellcheck docker/desktop.sh docker/web-browser pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats
 	find pkg/models/cli/clitmpl/clis -name '*.json' -exec jq empty {} +
 	find pkg/cfg/testdata docs -name '*.yaml' -exec yq '.' {} + > /dev/null
 
@@ -37,12 +37,24 @@ test: lint
 
 # Manual: needs the built image + network egress, so it stays out of CI.
 test.docker:
-	bats tests/
+	bats e2e/
 
 docker.test: build
-	bats tests/signal-cleanup.bats
-	bats tests/host-docker.bats
+	bats e2e/signal-cleanup.bats
+	bats e2e/host-docker.bats
 	TERM=xterm-256color $(BIN) exec make test.all
+
+VM_NAME ?= ccbox-e2e
+vm.create:
+	@limactl create --name "$(VM_NAME)" --set '.mounts[0].location = "$(CURDIR)"' e2e/docker-vm.yaml
+
+vm.test:
+	@set -eu; \
+	trap 'limactl stop "$(VM_NAME)"' EXIT; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	limactl start "$(VM_NAME)"; \
+	limactl shell "$(VM_NAME)" -- bash -lc 'export DOCKER_HOST="unix:///var/run/docker.sock"; cd "$$HOME/repo" && make docker.test'
 
 release:
 	@set -eu; \
