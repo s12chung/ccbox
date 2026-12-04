@@ -10,7 +10,7 @@ import (
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/guiapp"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/proxy"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/sandbox"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cmdgen"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/dial"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/handshake"
@@ -42,7 +42,7 @@ func Serve(_ *pkginfo.VNCInfo) ([]*supervise.Service, error) {
 	server := &supervise.Service{
 		Name:       "desktop server",
 		Restart:    true,
-		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) { return proxy.IsolatedCmd(ctx, desktopBin) },
+		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) { return sandbox.IsolatedCmd(ctx, desktopBin) },
 		Ready: func(ctx context.Context, cmd *exec.Cmd) error {
 			// Experimental VNC does not isolate listener ownership between sessions.
 			return dial.AwaitListen(ctx, cmd.Process.Pid, pkginfo.VNCPort, listenTimeout)
@@ -70,7 +70,7 @@ func (s *desktopSession) CmdToStart(ctx context.Context) (*exec.Cmd, error) {
 		ready.Close()
 		return nil, err
 	}
-	cmd, err := proxy.IsolatedCmd(ctx, argv...)
+	cmd, err := sandbox.IsolatedCmd(ctx, argv...)
 	if err != nil {
 		ready.Close()
 		return nil, err

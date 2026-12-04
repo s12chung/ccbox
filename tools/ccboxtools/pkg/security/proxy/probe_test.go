@@ -48,6 +48,20 @@ func TestVerifyShareRO(t *testing.T) {
 	}
 }
 
+func TestValidate_ProxyUnavailable(t *testing.T) {
+	probeShareRO = func() error { return syscall.EROFS }
+	openAllow = func() error { return syscall.EROFS }
+	t.Cleanup(func() { probeShareRO = mkdirInShare })
+	t.Cleanup(func() { openAllow = openAllowFile })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := Validate(ctx)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "allowed host unreachable")
+}
+
 func TestWallProxyAddr_PinsTheWallProxy(t *testing.T) {
 	assert.Equal(t, wallProxyAddr, fmt.Sprintf("%s:%d", pkginfo.ProxyAddr, pkginfo.ProxyPort))
 }

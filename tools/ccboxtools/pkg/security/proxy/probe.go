@@ -23,19 +23,18 @@ const (
 	defaultBlockedAddr = "example.com:443"
 	defaultDirectAddr  = "1.1.1.1:443"
 
-	proxyEnv       = "http_proxy" // marks the proxy: the env exists when the egress wall is on
 	probeMax       = 5 * time.Second
 	directProbeMax = time.Second
 )
 
-// probeProxy verifies the egress wall: allowed proxy traffic passes, blocked
+// Validate proves the egress wall: allowed proxy traffic passes, blocked
 // CONNECTs are denied, and direct TCP cannot connect. The parent verifies the
 // forwarding DROP policy before this child runs, because a timeout alone proves
 // no rule.
 //
 // No listener sweep: requireFilterPolicy verifies that the child veth can
 // reach only tinyproxy on the parent.
-func probeProxy(ctx context.Context) error {
+func Validate(ctx context.Context) error {
 	if err := verifyShareRO(); err != nil {
 		return err
 	}

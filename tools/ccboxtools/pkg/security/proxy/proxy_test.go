@@ -8,38 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIsolatedArgv(t *testing.T) {
-	t.Setenv(proxyEnv, "http://proxy")
-	assert.Equal(t,
-		[]string{
-			"nsenter", "--net=" + netnsPath, "--",
-			"unshare",
-			"--pid", "--fork", "--mount-proc", "--ipc", "--propagation=private", "--kill-child",
-			"--",
-			ccboxBin, "drop", "--",
-			"/usr/local/bin/ccboxtools", "sandbox", "child",
-		},
-		IsolatedArgv("/usr/local/bin/ccboxtools", "sandbox", "child"),
-	)
-
-	// a second call must not bleed argv into the shared chain
-	first := IsolatedArgv("one")
-	second := IsolatedArgv("two")
-	assert.Equal(t, []string{"two"}, second[len(first)-1:], "argv aliases the chain")
-}
-
-func TestIsolatedCmd(t *testing.T) {
-	t.Setenv(proxyEnv, "http://proxy")
-	cmd, err := IsolatedCmd(t.Context(), "/usr/local/bin/desktop")
-	require.NoError(t, err)
-
-	assert.Equal(t, append(NetworkChain(), SessionChain("/usr/local/bin/desktop")...), cmd.Args)
-	assert.Contains(t, cmd.Env, "HOME="+dropHome,
-		"the boot's HOME=/root is unwritable for the dropped process: re-aim it at the drop target's home")
-	assert.Same(t, os.Stdout, cmd.Stdout)
-	assert.Same(t, os.Stderr, cmd.Stderr)
-}
-
 func TestSameNetNS(t *testing.T) {
 	// the verdict is keyed to the environment — an egress-walled devbox sits in the
 	// pinned netns, anything else doesn't — so compare against the files directly

@@ -49,7 +49,7 @@ The host can access container ports via `port_bindings`. The container can acces
 
 See the [`adminSection`][agents_admin] of `AGENTS.tmpl.md` for notes on persistence.
 
-We lock down as much as possible, but trust anything you bind-mount into the container and your egress wall allowlist.
+We lock down as much as possible, but trust anything you bind-mount into the container and your egress wall allowlist. Raw `docker exec` will bypass session isolation and will run as root.
 
 ## Egress Wall (Proxy)
 

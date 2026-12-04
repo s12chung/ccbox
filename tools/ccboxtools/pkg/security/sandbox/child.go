@@ -1,4 +1,4 @@
-package proxy
+package sandbox
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/proxy"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cmdgen"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/handshake"
 )
@@ -41,10 +42,13 @@ func ForkChild(ctx context.Context) error {
 	return nil
 }
 
+// validateProxy is a variable so tests can isolate child readiness from live egress-wall probes.
+var validateProxy = proxy.Validate
+
 // ValidateChild proves the egress wall when enabled, then signals the parent.
 func ValidateChild(ctx context.Context) error {
-	if Proxied() {
-		if err := probeProxy(ctx); err != nil {
+	if proxy.Proxied() {
+		if err := validateProxy(ctx); err != nil {
 			return err
 		}
 	}

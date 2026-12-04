@@ -13,6 +13,7 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/proxy"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/sandbox"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cmdgen"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/supervise"
@@ -31,7 +32,7 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 		return err
 	}
 
-	forkChild := func() error { return proxy.ForkChild(ctx) }
+	forkChild := func() error { return sandbox.ForkChild(ctx) }
 	var svcs []*supervise.Service
 	if isProxied {
 		config, err := pkginfo.RunConfigFromEnv()
@@ -87,7 +88,7 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 
 // RunChild proves the optional egress wall, then runs the boot's install.
 func RunChild(ctx context.Context) error {
-	if err := proxy.ValidateChild(ctx); err != nil {
+	if err := sandbox.ValidateChild(ctx); err != nil {
 		return err
 	}
 	pkgDir, err := install.FromEnv()
@@ -105,7 +106,7 @@ func Exec(_ context.Context, argv []string) error {
 		return err
 	}
 	chain = append(chain, argv...)
-	chain = proxy.IsolatedArgv(chain...)
+	chain = sandbox.IsolatedArgv(chain...)
 	return (cmdgen.SyscallCmd{Bin: chain[0], Args: chain[1:]}).Run()
 }
 
