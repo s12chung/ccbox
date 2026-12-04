@@ -17,9 +17,9 @@ func TestIsolatedArgv(t *testing.T) {
 			"--pid", "--fork", "--mount-proc", "--ipc", "--propagation=private", "--kill-child",
 			"--",
 			ccboxBin, "drop", "--",
-			"/usr/local/bin/ccboxtools", "proxy", "child",
+			"/usr/local/bin/ccboxtools", "sandbox", "child",
 		},
-		IsolatedArgv("/usr/local/bin/ccboxtools", "proxy", "child"),
+		IsolatedArgv("/usr/local/bin/ccboxtools", "sandbox", "child"),
 	)
 
 	// a second call must not bleed argv into the shared chain

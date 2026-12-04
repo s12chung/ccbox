@@ -22,7 +22,7 @@ import (
 // Run hardens the privileged boot, starts boot work as the workload user, and
 // supervises the variant's services.
 func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
-	isProxy := proxy.Proxied()
+	isProxied := proxy.Proxied()
 	if err := identity.Harden(); err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 
 	forkChild := func() error { return proxy.ForkChild(ctx) }
 	var svcs []*supervise.Service
-	if isProxy {
+	if isProxied {
 		config, err := pkginfo.RunConfigFromEnv()
 		if err != nil {
 			return err
@@ -60,7 +60,7 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 	releaseHold := func() error { return nil }
 	defer func() { log.Defer("release held version", releaseHold) }()
 	return supervise.Run(ctx, func() error {
-		release, err := pkgDir.Hold() // guiapp.Hold() is called from `ccboxtools proxy desktop`
+		release, err := pkgDir.Hold() // guiapp.Hold() is called from `ccboxtools sandbox desktop`
 		if err != nil {
 			return err
 		}
@@ -87,7 +87,7 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 
 // RunChild proves the optional egress wall, then runs the boot's install.
 func RunChild(ctx context.Context) error {
-	if err := proxy.Validate(ctx); err != nil {
+	if err := proxy.ValidateChild(ctx); err != nil {
 		return err
 	}
 	pkgDir, err := install.FromEnv()
@@ -100,7 +100,7 @@ func RunChild(ctx context.Context) error {
 // Exec launches argv as an isolated, dropped session, inside the egress wall
 // when enabled.
 func Exec(_ context.Context, argv []string) error {
-	chain, err := cmdgen.SelfArgv("proxy", "exec", "--")
+	chain, err := cmdgen.SelfArgv("sandbox", "exec", "--")
 	if err != nil {
 		return err
 	}
@@ -109,9 +109,9 @@ func Exec(_ context.Context, argv []string) error {
 	return (cmdgen.SyscallCmd{Bin: chain[0], Args: chain[1:]}).Run()
 }
 
-// ProxyExec replaces the landing with argv, preserving its pid, TTY, and CLI
-// version hold. Called from `ccboxtools exec` -> Exec above
-func ProxyExec(_ context.Context, argv []string) error {
+// SandboxExec replaces the landing with argv, preserving its pid, TTY, and CLI
+// version hold. Called from `ccboxtools entrypoint exec` -> Exec above.
+func SandboxExec(_ context.Context, argv []string) error {
 	if len(argv) == 0 {
 		return errors.New("no command to exec")
 	}

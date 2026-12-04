@@ -19,7 +19,7 @@ func ForkChild(ctx context.Context) error {
 		return err
 	}
 	defer ready.Close()
-	argv, err := cmdgen.SelfArgv("proxy", "child")
+	argv, err := cmdgen.SelfArgv("sandbox", "child")
 	if err != nil {
 		return err
 	}
@@ -41,8 +41,8 @@ func ForkChild(ctx context.Context) error {
 	return nil
 }
 
-// Validate proves the egress wall when enabled, then signals the parent.
-func Validate(ctx context.Context) error {
+// ValidateChild proves the egress wall when enabled, then signals the parent.
+func ValidateChild(ctx context.Context) error {
 	if Proxied() {
 		if err := probeProxy(ctx); err != nil {
 			return err

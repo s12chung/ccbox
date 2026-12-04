@@ -51,7 +51,7 @@ vnc_banner() {
     require_docker
     boot_with_nnp false
 
-    run docker exec "$nnp_name" ccboxtools exec -- true
+    run docker exec "$nnp_name" ccboxtools sandbox exec -- true
     [ "$status" -ne 0 ]
     [[ "$output" == *"no_new_privs is not set"* ]]
 }
@@ -60,7 +60,7 @@ vnc_banner() {
     require_docker
     boot_with_nnp true
 
-    run docker exec "$nnp_name" ccboxtools exec -- true
+    run docker exec "$nnp_name" ccboxtools sandbox exec -- true
     [ "$status" -eq 0 ]
 }
 

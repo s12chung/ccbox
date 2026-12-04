@@ -16,10 +16,13 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/seccomputil"
 )
 
-func TestRunCapNames_RendersVariantBudget(t *testing.T) {
-	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "SYS_ADMIN"}, BaseRunCapNames())
-	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "NET_ADMIN", "SYS_ADMIN"}, RunCapNames())
-	assert.False(t, proc.CapSet{Lo: proxyRunCaps}.Has(1<<capNetBindService))
+func TestRunCapNames(t *testing.T) {
+	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "SYS_ADMIN"}, RunCapNames())
+}
+
+func TestProxiedRunCapNames(t *testing.T) {
+	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "NET_ADMIN", "SYS_ADMIN"}, ProxiedRunCapNames())
+	assert.False(t, proc.CapSet{Lo: proxiedRunCaps}.Has(1<<capNetBindService))
 }
 
 func TestDrop(t *testing.T) {
@@ -46,8 +49,8 @@ func TestBudgetCapNames_RefusesUnnamedBit(t *testing.T) {
 
 func TestVerify_RefusesNonRootBoot(t *testing.T) {
 	t.Setenv("PATH", privilegedPATH)
-	for _, isProxy := range []bool{false, true} {
-		err := Verify(t.Context(), isProxy)
+	for _, isProxied := range []bool{false, true} {
+		err := Verify(t.Context(), isProxied)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "requires root")
 	}
@@ -198,7 +201,7 @@ func TestDropFilterNames_IsSubsetOfBootProfile(t *testing.T) {
 	profile, err := seccomputil.BootProfile()
 	require.NoError(t, err)
 	budget := map[string]bool{}
-	for _, name := range RunCapNames() {
+	for _, name := range ProxiedRunCapNames() {
 		budget["CAP_"+name] = true
 	}
 	inBudget := func(capName string) bool { return budget[capName] }

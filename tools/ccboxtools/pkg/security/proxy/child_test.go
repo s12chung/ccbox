@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidate_ProbeFails(t *testing.T) {
+func TestValidateChild_ProbeFails(t *testing.T) {
 	// the share pin is the other probe's subject: aim it at a stub so this test
 	// stays on the policy
 	probeShareRO = func() error { return syscall.EROFS }
@@ -20,7 +20,7 @@ func TestValidate_ProbeFails(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := Validate(ctx)
+	err := ValidateChild(ctx)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "allowed host unreachable")
 }

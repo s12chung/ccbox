@@ -8,7 +8,7 @@ import (
 
 var dropCmd = cmdWithExec(cmdWithExecParams{
 	Use:   "drop [--] [command...]",
-	Short: "Set a proxied session's mounts, drop privileges, and exec its command",
+	Short: "Protect a session's mounts, drop privileges, and exec its command",
 	Run: func(_ context.Context, args []string) error {
 		return proxy.DropSession(args)
 	},

@@ -516,7 +516,7 @@ func TestRunHostConfig(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, hostConfig.NetworkMode, "the devbox uses the engine's default bridge")
 	assert.Equal(t, []string{"ALL"}, []string(hostConfig.CapDrop))
-	assert.Equal(t, identity.BaseRunCapNames(), []string(hostConfig.CapAdd))
+	assert.Equal(t, identity.RunCapNames(), []string(hostConfig.CapAdd))
 	assert.Equal(t, []string{"/host/proj:/home/ccbox/proj", "/dev/null:/home/ccbox/proj/notes.txt"}, hostConfig.Binds)
 	assert.Equal(t, map[string]string{"/home/ccbox/.cache": tmpfsOpts}, hostConfig.Tmpfs)
 	assert.Empty(t, hostConfig.PortBindings, "the headless run serves no desktop: it claims no host port")
@@ -550,7 +550,7 @@ func TestRunHostConfig_EgressWall(t *testing.T) {
 
 	require.NoError(t, err)
 	// the proxied devbox's run budget, exact-matched by the entrypoint's verify
-	assert.Equal(t, identity.RunCapNames(), []string(hostConfig.CapAdd))
+	assert.Equal(t, identity.ProxiedRunCapNames(), []string(hostConfig.CapAdd))
 	assert.Equal(t, []string{"ALL"}, []string(hostConfig.CapDrop))
 	assert.Equal(t, map[string]string{ipForwardSysctl: "0"}, hostConfig.Sysctls)
 	assert.Empty(t, hostConfig.PortBindings, "the proxied headless run serves no desktop: it claims no host port")
@@ -570,7 +570,7 @@ func TestRunHostConfig_EgressWall_VNC(t *testing.T) {
 	hostConfig, err := runHostConfig(nil, opts)
 
 	require.NoError(t, err)
-	assert.Equal(t, identity.RunCapNames(), []string(hostConfig.CapAdd), "the egress wall's budget stands beside the desktop's port")
+	assert.Equal(t, identity.ProxiedRunCapNames(), []string(hostConfig.CapAdd), "the egress wall's budget stands beside the desktop's port")
 	assert.Equal(t, map[string]string{ipForwardSysctl: "0"}, hostConfig.Sysctls)
 	assert.Equal(t, nat.PortMap{
 		desktopVNCPort + "/tcp": {{HostIP: "127.0.0.1", HostPort: desktopVNCPort}},

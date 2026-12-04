@@ -32,9 +32,9 @@ const (
 
 	capNetBindService = 10 // never in the budget: the egress wall's ports need no privilege
 
-	// baseRunCaps is the minimum privileged boot budget shared by every variant.
-	baseRunCaps  uint64 = 1<<capKill | 1<<capSetGID | 1<<capSetUID | 1<<capSetPCAP | 1<<capSysAdmin
-	proxyRunCaps        = baseRunCaps | 1<<capNetAdmin
+	// runCaps is the minimum privileged boot budget shared by every variant.
+	runCaps        uint64 = 1<<capKill | 1<<capSetGID | 1<<capSetUID | 1<<capSetPCAP | 1<<capSysAdmin
+	proxiedRunCaps        = runCaps | 1<<capNetAdmin
 
 	// the procfs remount's Linux wire numbers, as consts so the host binary builds on
 	// every platform — the MS_* flags are not in syscall outside linux
@@ -53,12 +53,11 @@ var capNames = map[int]string{
 	capSetPCAP: "SETPCAP", capNetAdmin: "NET_ADMIN", capSysAdmin: "SYS_ADMIN",
 }
 
-// RunCapNames returns Docker's cap names for the egress wall boot budget.
-func RunCapNames() []string { return budgetCapNames(proxyRunCaps) }
+// RunCapNames returns Docker's cap names for the boot budget every variant shares.
+func RunCapNames() []string { return budgetCapNames(runCaps) }
 
-// BaseRunCapNames returns Docker's cap names for the boot budget every variant
-// shares.
-func BaseRunCapNames() []string { return budgetCapNames(baseRunCaps) }
+// ProxiedRunCapNames returns Docker's cap names for the egress wall boot budget.
+func ProxiedRunCapNames() []string { return budgetCapNames(proxiedRunCaps) }
 
 // Drop wraps argv in the setpriv drop to user — the one-way credential drop
 // plus the seccomp backstop writeDropFilter places.
@@ -95,11 +94,11 @@ func budgetCapNames(caps uint64) []string {
 }
 
 // Verify proves the privileged boot's root budget and seccomp posture.
-func Verify(ctx context.Context, isProxy bool) error {
+func Verify(ctx context.Context, isProxied bool) error {
 	if err := verifyPrivilegedPATH(); err != nil {
 		return err
 	}
-	return verifyBootRequirements(ctx, isProxy)
+	return verifyBootRequirements(ctx, isProxied)
 }
 
 // Harden lays down the root-only hardening while the budget holds — the
@@ -135,13 +134,13 @@ func verifyPrivilegedPATH() error {
 }
 
 // verifyBootRequirements verifies root with exactly the variant's budget.
-func verifyBootRequirements(ctx context.Context, isProxy bool) error {
+func verifyBootRequirements(ctx context.Context, isProxied bool) error {
 	if os.Getuid() != 0 || os.Geteuid() != 0 {
 		return fmt.Errorf("boot requires root (got uid %d euid %d)", os.Getuid(), os.Geteuid())
 	}
-	caps := baseRunCaps
-	if isProxy {
-		caps = proxyRunCaps
+	caps := runCaps
+	if isProxied {
+		caps = proxiedRunCaps
 	}
 	st, err := proc.ReadStatus()
 	if err != nil {

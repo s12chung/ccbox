@@ -65,7 +65,7 @@ func (s *desktopSession) CmdToStart(ctx context.Context) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	argv, err := cmdgen.SelfArgv("proxy", "desktop")
+	argv, err := cmdgen.SelfArgv("sandbox", "desktop")
 	if err != nil {
 		ready.Close()
 		return nil, err

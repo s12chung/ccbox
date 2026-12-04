@@ -15,10 +15,10 @@ func TestSelfArgv(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 
-	argv, err := SelfArgv("proxy", "child")
+	argv, err := SelfArgv("sandbox", "child")
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{self, "proxy", "child"}, argv)
+	assert.Equal(t, []string{self, "sandbox", "child"}, argv)
 }
 
 func TestStdio(t *testing.T) {

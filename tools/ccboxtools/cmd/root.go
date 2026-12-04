@@ -57,4 +57,4 @@ func cmdWithExec(params cmdWithExecParams) *cobra.Command {
 	}
 }
 
-func init() { rootCmd.AddCommand(entrypointCmd, proxyCmd, guiappCmd, allowlistCmd) }
+func init() { rootCmd.AddCommand(entrypointCmd, sandboxCmd, guiappCmd, allowlistCmd) }

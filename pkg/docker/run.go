@@ -517,14 +517,14 @@ func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions) (*container.HostConf
 	}
 
 	hostConfig := &container.HostConfig{
-		CapAdd:      identity.BaseRunCapNames(),
+		CapAdd:      identity.RunCapNames(),
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: append([]string{"no-new-privileges"}, seccompOpt),
 		Binds:       mountSpecs(hostOptions.Mounts),
 		Tmpfs:       tmpfsMap(hostOptions.TmpfsPaths),
 	}
 	if hostOptions.Proxy != nil {
-		hostConfig.CapAdd = identity.RunCapNames()
+		hostConfig.CapAdd = identity.ProxiedRunCapNames()
 		hostConfig.Sysctls = map[string]string{ipForwardSysctl: "0"}
 	}
 

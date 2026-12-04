@@ -15,7 +15,7 @@ func TestMain(m *testing.M) {
 	os.Exit(testutil.MainHome(m, nil))
 }
 
-func TestProxyExec(t *testing.T) {
+func TestSandboxExec(t *testing.T) {
 	t.Setenv(pkginfo.EnvVar, "") // nothing to hold — a devbox's own env would otherwise
 	tests := []struct {
 		name    string
@@ -27,7 +27,7 @@ func TestProxyExec(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ProxyExec(t.Context(), tt.argv)
+			err := SandboxExec(t.Context(), tt.argv)
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.wantErr)
