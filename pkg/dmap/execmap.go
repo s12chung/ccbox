@@ -5,7 +5,6 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/models/cli"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/proxy"
 )
 
 // ExecMode is the exec session's mode: a shell's argv, or the CLI's own launch
@@ -22,13 +21,12 @@ type ExecMap struct {
 // NewExecMap returns a new ExecMap
 func NewExecMap(c cli.CLI) *ExecMap { return &ExecMap{cli: c} }
 
-// Options renders the exec session's docker.ExecOptions; a plain run skips the
-// wrapper chain
-func (em *ExecMap) Options(runOptions docker.RunOptions, mode ExecMode, isProxied bool) docker.ExecOptions {
-	return docker.ExecOptions{RunOptions: runOptions, Cmd: em.cmd(mode, isProxied)}
+// Options returns the Docker exec options for mode.
+func (em *ExecMap) Options(runOptions docker.RunOptions, mode ExecMode) docker.ExecOptions {
+	return docker.ExecOptions{RunOptions: runOptions, Cmd: em.cmd(mode)}
 }
 
-func (em *ExecMap) cmd(mode ExecMode, isProxied bool) []string {
+func (em *ExecMap) cmd(mode ExecMode) []string {
 	var argv []string
 	if mode.Shell {
 		argv = mode.Args
@@ -38,9 +36,5 @@ func (em *ExecMap) cmd(mode ExecMode, isProxied bool) []string {
 	} else {
 		argv = strings.Fields(em.cli.Cmd)
 	}
-	if !isProxied {
-		return append([]string{"ccboxtools", "exec", "--"}, argv...)
-	}
-	// the container user is root, so the wrapper chain does the session's drop
-	return append(proxy.DropChain("ccboxtools", "proxy", "exec", "--"), argv...)
+	return append([]string{"ccboxtools", "entrypoint", "exec", "--"}, argv...)
 }

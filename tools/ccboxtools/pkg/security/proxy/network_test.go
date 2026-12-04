@@ -18,7 +18,7 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/iptables"
 )
 
-func TestCreateNetworkAndForkChild_WatchesBeforeTinyproxyStart(t *testing.T) {
+func TestCreateNetwork_WatchesBeforeTinyproxyStart(t *testing.T) {
 	tests := []struct {
 		name     string
 		watchErr error
@@ -44,7 +44,7 @@ func TestCreateNetworkAndForkChild_WatchesBeforeTinyproxyStart(t *testing.T) {
 			}
 			t.Cleanup(func() { server = origServer })
 
-			svc, err := CreateNetworkAndForkChild(t.Context(), nil, nil)
+			svc, err := CreateNetwork(t.Context(), nil, nil, func() error { return nil })
 			if tt.watchErr != nil {
 				require.ErrorIs(t, err, tt.watchErr)
 				assert.Nil(t, svc)
@@ -59,11 +59,11 @@ func TestCreateNetworkAndForkChild_WatchesBeforeTinyproxyStart(t *testing.T) {
 	}
 }
 
-func TestCreateNetworkAndForkChild_ReloadsAllowlistReplacedDuringStartup(t *testing.T) {
+func TestCreateNetwork_ReloadsAllowlistReplacedDuringStartup(t *testing.T) {
 	stubNetworkBuild(t)
 	var watchedPID func() int
 	var calls []string
-	origServer, origFork := server, forkChild
+	origServer := server
 	server = &serverStub{
 		watchAllowlist: func(_ context.Context, pid func() int) (<-chan error, error) {
 			watchedPID = pid
@@ -78,13 +78,12 @@ func TestCreateNetworkAndForkChild_ReloadsAllowlistReplacedDuringStartup(t *test
 			return nil
 		},
 	}
-	forkChild = func(context.Context) error {
+	t.Cleanup(func() { server = origServer })
+
+	svc, err := CreateNetwork(t.Context(), nil, nil, func() error {
 		calls = append(calls, "fork child")
 		return nil
-	}
-	t.Cleanup(func() { server, forkChild = origServer, origFork })
-
-	svc, err := CreateNetworkAndForkChild(t.Context(), nil, nil)
+	})
 	require.NoError(t, err)
 	require.NotNil(t, watchedPID)
 	assert.Zero(t, watchedPID(), "an allowlist replacement during startup has no ready process to signal")

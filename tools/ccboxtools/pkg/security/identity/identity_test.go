@@ -16,20 +16,10 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/seccomputil"
 )
 
-func TestRunCaps_FundsTheWholeChain(t *testing.T) {
-	// the build, the setns crossing, setpriv's drops, and the supervise signals — one budget
-	for _, c := range []int{capKill, capSetGID, capSetUID, capSetPCAP, capNetAdmin, capSysAdmin} {
-		assert.True(t, proc.CapSet{Lo: runCaps}.Has(1<<c), "runCaps lacks cap %d", c)
-	}
-	assert.False(t, proc.CapSet{Lo: runCaps}.Has(1<<capNetBindService),
-		"the budget never carries capNetBindService: the egress wall's ports need no privilege")
-}
-
-func TestRunCapNames_RendersTheBudget(t *testing.T) {
-	// the names docker's CapAdd takes, in bit order
-	assert.Equal(t,
-		[]string{"KILL", "SETGID", "SETUID", "SETPCAP", "NET_ADMIN", "SYS_ADMIN"},
-		RunCapNames())
+func TestRunCapNames_RendersVariantBudget(t *testing.T) {
+	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "SYS_ADMIN"}, BaseRunCapNames())
+	assert.Equal(t, []string{"KILL", "SETGID", "SETUID", "SETPCAP", "NET_ADMIN", "SYS_ADMIN"}, RunCapNames())
+	assert.False(t, proc.CapSet{Lo: proxyRunCaps}.Has(1<<capNetBindService))
 }
 
 func TestDrop(t *testing.T) {
@@ -54,90 +44,13 @@ func TestBudgetCapNames_RefusesUnnamedBit(t *testing.T) {
 		"a budgeted bit without a name would silently shrink the host's CapAdd")
 }
 
-func TestVerify_NoProxyArrival(t *testing.T) {
+func TestVerify_RefusesNonRootBoot(t *testing.T) {
 	t.Setenv("PATH", privilegedPATH)
-	arrived := func(mutate func(*proc.Status)) *proc.Status {
-		st := &proc.Status{
-			UID:        [4]int{1000, 1000, 1000, 1000},
-			GID:        [4]int{1000, 1000, 1000, 1000},
-			NoNewPrivs: true,
-		}
-		if mutate != nil {
-			mutate(st)
-		}
-		return st
+	for _, isProxy := range []bool{false, true} {
+		err := Verify(t.Context(), isProxy)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "requires root")
 	}
-
-	tests := []struct {
-		name            string
-		st              *proc.Status
-		usernsPermitted bool
-		wantErr         string
-	}{
-		{"arrived", arrived(nil), false, ""},
-		{
-			"no-new-privs missing",
-			arrived(func(st *proc.Status) { st.NoNewPrivs = false }),
-			false,
-			"no_new_privs is not set",
-		},
-		{
-			"caps survive",
-			arrived(func(st *proc.Status) { st.CapBnd = proc.CapSet{Lo: 1 << 8} }),
-			false,
-			"CapBnd must be empty",
-		},
-		{
-			"uid mismatch",
-			arrived(func(st *proc.Status) { st.UID = [4]int{0, 1000, 1000, 1000} }),
-			false,
-			"want uid 1000 for real, effective, saved, and fs",
-		},
-		{
-			"gid mismatch",
-			arrived(func(st *proc.Status) { st.GID = [4]int{1000, 1000, 1000, 0} }),
-			false,
-			"want gid 1000 for real, effective, saved, and fs",
-		},
-		{
-			"supplementary group survives",
-			arrived(func(st *proc.Status) { st.Groups = []int{27} }),
-			false,
-			"supplementary group beyond gid 1000",
-		},
-		{
-			"userns permitted",
-			arrived(nil),
-			true,
-			"seccomp profile must deny",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			readStatus = func() (*proc.Status, error) { return tt.st, nil }
-			t.Cleanup(func() { readStatus = proc.ReadStatus })
-			stubProbes(t, tt.usernsPermitted)
-
-			err := Verify(t.Context(), false)
-
-			if tt.wantErr == "" {
-				require.NoError(t, err)
-				return
-			}
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), "no-proxy session must arrive")
-			assert.Contains(t, err.Error(), tt.wantErr)
-		})
-	}
-}
-
-func TestVerify_RefusesNonRootWallStart(t *testing.T) {
-	// the test process is never root: an egress wall start must refuse it
-	t.Setenv("PATH", privilegedPATH)
-	err := Verify(t.Context(), true)
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "requires root")
 }
 
 func TestVerify_RefusesUnsafePATHFirst(t *testing.T) {

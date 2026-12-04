@@ -454,6 +454,7 @@ func TestRunConfig(t *testing.T) {
 			},
 			want: &container.Config{
 				Image:      "ccbox:latest",
+				User:       "root",
 				Labels:     map[string]string{"ccbox.project": "/host/proj"},
 				WorkingDir: "/home/ccbox/proj",
 				Env: []string{
@@ -515,7 +516,7 @@ func TestRunHostConfig(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, hostConfig.NetworkMode, "the devbox uses the engine's default bridge")
 	assert.Equal(t, []string{"ALL"}, []string(hostConfig.CapDrop))
-	assert.Empty(t, hostConfig.CapAdd, "the plain run arrives as the image's user, capless")
+	assert.Equal(t, identity.BaseRunCapNames(), []string(hostConfig.CapAdd))
 	assert.Equal(t, []string{"/host/proj:/home/ccbox/proj", "/dev/null:/home/ccbox/proj/notes.txt"}, hostConfig.Binds)
 	assert.Equal(t, map[string]string{"/home/ccbox/.cache": tmpfsOpts}, hostConfig.Tmpfs)
 	assert.Empty(t, hostConfig.PortBindings, "the headless run serves no desktop: it claims no host port")

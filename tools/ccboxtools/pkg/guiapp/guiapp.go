@@ -100,16 +100,6 @@ func Autostart(ctx context.Context, guiApp pkginfo.GUIPkgInfo) error {
 	return launch(ctx, guiApp, true, nil)
 }
 
-// Hold holds the GUI app's linked version — so other devboxes' prunes can't
-// delete it under a running session — for the holder's life; returns the release.
-func Hold(guiApp pkginfo.GUIPkgInfo) (func() error, error) {
-	pkgDir, err := appPkgDir(guiApp)
-	if err != nil {
-		return nil, err
-	}
-	return pkgDir.Hold()
-}
-
 // HoldExec holds the GUI app's linked version across syscall.Exec: the exec'd
 // session inherits the hold, keeping the version from its install to the app's launch.
 func HoldExec(guiApp pkginfo.GUIPkgInfo) error {

@@ -53,7 +53,7 @@ func execSession(ctx context.Context, mode dmap.ExecMode) error {
 		}
 	}
 	//nolint:contextcheck // ctxD carries ctx; docker derives its signal-aware child
-	return docker.Exec(ctxD, dmap.NewExecMap(config.CLI()).Options(runOptions, mode, proxyOptions != nil))
+	return docker.Exec(ctxD, dmap.NewExecMap(config.CLI()).Options(runOptions, mode))
 }
 
 func init() {

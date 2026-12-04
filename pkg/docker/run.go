@@ -517,6 +517,7 @@ func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions) (*container.HostConf
 	}
 
 	hostConfig := &container.HostConfig{
+		CapAdd:      identity.BaseRunCapNames(),
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: append([]string{"no-new-privileges"}, seccompOpt),
 		Binds:       mountSpecs(hostOptions.Mounts),
@@ -548,16 +549,12 @@ func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions) (*container.HostConf
 func runConfig(o RunOptions) *container.Config {
 	cfg := &container.Config{
 		Image:      o.Tag,
+		User:       "root", // `docker run` needs root to set up boot before dropping privileges
 		Labels:     map[string]string{ccboxProjectLabelKey: o.ProjectDir},
 		WorkingDir: o.WorkspaceMount,
 		Env:        envString(o.Env, o.Proxy != nil, len(o.HostGatewayTCP) > 0),
 	}
 	if o.Proxy != nil {
-		// the egress wall's devbox stays root to build, prove, and supervise tinyproxy —
-		// workloads still arrive dropped, via the drop chain.
-		//
-		// Raw engine exec lands on this root too; the devbox can't refuse it.
-		cfg.User = "root"
 		cfg.Labels[ccboxHasProxyLabelKey] = trueVolValue
 	}
 	return cfg

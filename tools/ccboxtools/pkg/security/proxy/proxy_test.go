@@ -8,7 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDropChain(t *testing.T) {
+func TestIsolatedArgv(t *testing.T) {
+	t.Setenv(proxyEnv, "http://proxy")
 	assert.Equal(t,
 		[]string{
 			"nsenter", "--net=" + netnsPath, "--",
@@ -18,35 +19,23 @@ func TestDropChain(t *testing.T) {
 			ccboxBin, "drop", "--",
 			"/usr/local/bin/ccboxtools", "proxy", "child",
 		},
-		DropChain("/usr/local/bin/ccboxtools", "proxy", "child"),
+		IsolatedArgv("/usr/local/bin/ccboxtools", "proxy", "child"),
 	)
 
 	// a second call must not bleed argv into the shared chain
-	first := DropChain("one")
-	assert.Equal(t, []string{"two"}, DropChain("two")[len(first)-1:], "argv aliases the chain")
+	first := IsolatedArgv("one")
+	second := IsolatedArgv("two")
+	assert.Equal(t, []string{"two"}, second[len(first)-1:], "argv aliases the chain")
 }
 
 func TestIsolatedCmd(t *testing.T) {
+	t.Setenv(proxyEnv, "http://proxy")
 	cmd, err := IsolatedCmd(t.Context(), "/usr/local/bin/desktop")
 	require.NoError(t, err)
 
-	assert.Equal(t, DropChain("/usr/local/bin/desktop"), cmd.Args,
-		"the session's chain without NSIsolatedCmd's self-re-exec — the resident has no Go landing")
+	assert.Equal(t, append(NetworkChain(), SessionChain("/usr/local/bin/desktop")...), cmd.Args)
 	assert.Contains(t, cmd.Env, "HOME="+dropHome,
 		"the boot's HOME=/root is unwritable for the dropped process: re-aim it at the drop target's home")
-	assert.Same(t, os.Stdout, cmd.Stdout)
-	assert.Same(t, os.Stderr, cmd.Stderr)
-}
-
-func TestNSIsolatedCmd(t *testing.T) {
-	cmd, err := NSIsolatedCmd(t.Context(), "exec", "--", "bash")
-	require.NoError(t, err)
-
-	assert.Contains(t, cmd.Path, nsenterBin) // LookPath resolves at construction
-	self, err := os.Executable()
-	require.NoError(t, err)
-	assert.Equal(t, DropChain(self, "exec", "--", "bash"), cmd.Args)
-	assert.Same(t, os.Stdin, cmd.Stdin)
 	assert.Same(t, os.Stdout, cmd.Stdout)
 	assert.Same(t, os.Stderr, cmd.Stderr)
 }

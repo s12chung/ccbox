@@ -1,6 +1,5 @@
-// Package proxy is the egress wall's in-container mechanism: a pinned child
-// netns whose only route out leads through tinyproxy — built at boot, proven by
-// the proxy child, entered by every session through the drop chain.
+// Package proxy builds the optional egress wall and isolates boot work and
+// sessions before the workload drop.
 package proxy
 
 import (
@@ -28,10 +27,11 @@ const (
 	unshareBin = "unshare"
 )
 
-// DropChain wraps argv so it runs inside the egress wall.
-func DropChain(argv ...string) []string {
-	// entering the netns, creating the namespaces, and setting their mounts via. ccbox drop
-	cross := []string{nsenterBin, "--net=" + netnsPath, "--"}
+// NetworkChain returns the command prefix that enters the egress wall.
+func NetworkChain() []string { return []string{nsenterBin, "--net=" + netnsPath, "--"} }
+
+// SessionChain wraps argv in the shared session isolation and privilege drop.
+func SessionChain(argv ...string) []string {
 	isolate := []string{
 		unshareBin,
 		"--pid", "--fork", // argv runs as the new namespace's first process — its /proc shows it alone
@@ -42,7 +42,7 @@ func DropChain(argv ...string) []string {
 		"--",
 		ccboxBin, "drop", "--",
 	}
-	return slices.Concat(cross, isolate, argv)
+	return slices.Concat(isolate, argv)
 }
 
 // DropSession protects the mount namespace, then permanently drops to the
@@ -62,26 +62,25 @@ func DropSession(argv []string) error {
 // egress wall does (`ccbox --no-proxy` runs without them).
 func Proxied() bool { return os.Getenv(proxyEnv) != "" }
 
-// NSIsolatedCmd builds the DropChain command that re-runs this binary inside
-// the pinned netns, wired to the caller's stdio.
-func NSIsolatedCmd(ctx context.Context, argv ...string) (*exec.Cmd, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	chain := DropChain(append([]string{self}, argv...)...)
-	return cmdgen.Stdio(ctx, chain[0], chain[1:]...), nil
-}
-
 // dropHome is the drop target's home — the boot's env says HOME=/root, a dir
 // the dropped process can't even enter.
 const dropHome = "/home/" + dropUser
 
-// IsolatedCmd builds the DropChain command running argv inside the pinned
-// netns — the room's residents with no Go landing, like the bare server.
+// IsolatedArgv wraps argv as an isolated, dropped session. It enters the
+// egress wall when enabled.
+func IsolatedArgv(argv ...string) []string {
+	argv = SessionChain(argv...)
+	if Proxied() {
+		argv = append(NetworkChain(), argv...)
+	}
+	return argv
+}
+
+// IsolatedCmd returns an isolated session command wired to this process's
+// stdio.
 func IsolatedCmd(ctx context.Context, argv ...string) (*exec.Cmd, error) {
-	chain := DropChain(argv...)
-	cmd := cmdgen.Stdio(ctx, chain[0], chain[1:]...)
+	argv = IsolatedArgv(argv...)
+	cmd := cmdgen.Stdio(ctx, argv[0], argv[1:]...)
 	// the drop changes credentials only — the env still says HOME=/root
 	cmd.Env = append(slices.Clone(os.Environ()), "HOME="+dropHome)
 	return cmd, nil

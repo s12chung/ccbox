@@ -1,5 +1,4 @@
-// Package vnc serves the image's desktop a run's env asks for
-// (pkginfo.VNCConfigEnvVar) — plain, or supervised in the egress wall.
+// Package vnc supervises the image's VNC server and dropped desktop session.
 package vnc
 
 import (
@@ -36,37 +35,23 @@ const (
 
 // Serve serves a VNC run's desktop, returning the unstarted services keeping
 // it up: the bare server first, its listen gating the session landing on it.
-func Serve(vncInfo *pkginfo.VNCInfo) ([]*supervise.Service, error) {
+func Serve(_ *pkginfo.VNCInfo) ([]*supervise.Service, error) {
 	if err := vncdeps.CheckPlaywright(os.Getenv, filepath.Glob); err != nil {
 		return nil, err
 	}
 	server := &supervise.Service{
-		Name:    "desktop server",
-		Restart: true,
-		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) {
-			cmd, err := SetupDesktop(ctx, vncInfo)
-			if err != nil {
-				return nil, err
-			}
-			return cmd.ExecCmd(ctx), nil
-		},
+		Name:       "desktop server",
+		Restart:    true,
+		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) { return proxy.IsolatedCmd(ctx, desktopBin) },
 		Ready: func(ctx context.Context, cmd *exec.Cmd) error {
 			// Experimental VNC does not isolate listener ownership between sessions.
 			return dial.AwaitListen(ctx, cmd.Process.Pid, pkginfo.VNCPort, listenTimeout)
 		},
 	}
-	if proxy.Proxied() {
-		server.CmdToStart = func(ctx context.Context) (*exec.Cmd, error) { return proxy.IsolatedCmd(ctx, desktopBin) }
-	}
 
+	desktop := &desktopSession{}
 	session := &supervise.Service{
-		Name:       "desktop session",
-		Restart:    true,
-		CmdToStart: func(ctx context.Context) (*exec.Cmd, error) { return cmdgen.Stdio(ctx, desktopBin, sessionMode), nil },
-	}
-	if proxy.Proxied() {
-		room := &desktopSession{}
-		session.CmdToStart, session.Ready = room.CmdToStart, room.Ready
+		Name: "desktop session", Restart: true, CmdToStart: desktop.CmdToStart, Ready: desktop.Ready,
 	}
 	return []*supervise.Service{server, session}, nil
 }
@@ -80,7 +65,12 @@ func (s *desktopSession) CmdToStart(ctx context.Context) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd, err := proxy.NSIsolatedCmd(ctx, "proxy", "desktop")
+	argv, err := cmdgen.SelfArgv("proxy", "desktop")
+	if err != nil {
+		ready.Close()
+		return nil, err
+	}
+	cmd, err := proxy.IsolatedCmd(ctx, argv...)
 	if err != nil {
 		ready.Close()
 		return nil, err
@@ -107,12 +97,8 @@ func SendReady() error {
 	return nil
 }
 
-// DesktopCmd is a VNC run's desktop command: ExecCmd serves the bare server,
-// SyscallCmd execs the session — the landing's install already ran.
+// DesktopCmd is the desktop session command returned after setup.
 type DesktopCmd struct{}
-
-// ExecCmd returns the bare server's long-lived command on this process's stdio.
-func (DesktopCmd) ExecCmd(ctx context.Context) *exec.Cmd { return cmdgen.Stdio(ctx, desktopBin) }
 
 // SyscallCmd is the landing's exec: the image's session, on the bare server's display.
 func (DesktopCmd) SyscallCmd() cmdgen.SyscallCmd {

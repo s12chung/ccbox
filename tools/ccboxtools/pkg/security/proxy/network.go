@@ -84,9 +84,8 @@ var (
 	readParentSysctl = parentSysctl
 	readChildSysctl  = childSysctl
 
-	// the tinyproxy lifecycle — vars so tests control startup's readiness boundary.
-	server    Server = tinyproxy.Server{}
-	forkChild        = forkProxyChild
+	// the tinyproxy lifecycle — a var so tests control startup's readiness boundary.
+	server Server = tinyproxy.Server{}
 )
 
 // Server is the tinyproxy lifecycle used to bring the egress wall up.
@@ -97,10 +96,9 @@ type Server interface {
 	Reload(pid int) error
 }
 
-// CreateNetworkAndForkChild brings the egress wall up, failing closed —
-// portBindings open into the child, gatewayPorts open onto the host — and returns
-// the required tinyproxy service for the caller's run loop.
-func CreateNetworkAndForkChild(ctx context.Context, portBindings, gatewayPorts []uint16) (*supervise.Service, error) {
+// CreateNetwork builds the egress wall and returns its required tinyproxy
+// service; afterReady runs only after tinyproxy is ready.
+func CreateNetwork(ctx context.Context, portBindings, gatewayPorts []uint16, afterReady func() error) (*supervise.Service, error) {
 	if err := buildNetns(ctx, portBindings, gatewayPorts); err != nil {
 		return nil, err
 	}
@@ -122,7 +120,7 @@ func CreateNetworkAndForkChild(ctx context.Context, portBindings, gatewayPorts [
 			if err := server.Reload(cmd.Process.Pid); err != nil {
 				return err
 			}
-			return forkChild(ctx)
+			return afterReady()
 		},
 	}, nil
 }

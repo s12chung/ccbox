@@ -158,15 +158,6 @@ func TestExec_NotInstalled(t *testing.T) {
 	assert.Contains(t, err.Error(), "not installed at /opt/ccbox/bin/app")
 }
 
-func TestHold_NotInstalled(t *testing.T) {
-	setVersionAsk(t, "latest")
-
-	_, err := Hold(debInfo)
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "read app's bin link")
-}
-
 func TestHoldExec_NotInstalled(t *testing.T) {
 	setVersionAsk(t, "latest")
 

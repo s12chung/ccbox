@@ -32,9 +32,9 @@ const (
 
 	capNetBindService = 10 // never in the budget: the egress wall's ports need no privilege
 
-	// runCaps is the boot's budget: the netns build and setns, setpriv's drop, and
-	// KILL — the root parent signals its dropped children, tinyproxy's reload included
-	runCaps uint64 = 1<<capKill | 1<<capSetGID | 1<<capSetUID | 1<<capSetPCAP | 1<<capNetAdmin | 1<<capSysAdmin
+	// baseRunCaps is the minimum privileged boot budget shared by every variant.
+	baseRunCaps  uint64 = 1<<capKill | 1<<capSetGID | 1<<capSetUID | 1<<capSetPCAP | 1<<capSysAdmin
+	proxyRunCaps        = baseRunCaps | 1<<capNetAdmin
 
 	// the procfs remount's Linux wire numbers, as consts so the host binary builds on
 	// every platform — the MS_* flags are not in syscall outside linux
@@ -53,9 +53,12 @@ var capNames = map[int]string{
 	capSetPCAP: "SETPCAP", capNetAdmin: "NET_ADMIN", capSysAdmin: "SYS_ADMIN",
 }
 
-// RunCapNames renders the budget as the cap names docker's CapAdd takes —
-// the shared source the host's run spec aims at, so CapAdd cannot drift.
-func RunCapNames() []string { return budgetCapNames(runCaps) }
+// RunCapNames returns Docker's cap names for the egress wall boot budget.
+func RunCapNames() []string { return budgetCapNames(proxyRunCaps) }
+
+// BaseRunCapNames returns Docker's cap names for the boot budget every variant
+// shares.
+func BaseRunCapNames() []string { return budgetCapNames(baseRunCaps) }
 
 // Drop wraps argv in the setpriv drop to user — the one-way credential drop
 // plus the seccomp backstop writeDropFilter places.
@@ -91,22 +94,12 @@ func budgetCapNames(caps uint64) []string {
 	return names
 }
 
-// Verify proves the start: the egress wall boot's root budget or the no-proxy's
-// ccbox arrival.
+// Verify proves the privileged boot's root budget and seccomp posture.
 func Verify(ctx context.Context, isProxy bool) error {
 	if err := verifyPrivilegedPATH(); err != nil {
 		return err
 	}
-	if isProxy {
-		return verifyProxyRequirements(ctx)
-	}
-	if err := VerifyAndResetDrop(); err != nil {
-		return fmt.Errorf("no-proxy session must arrive as ccbox with no caps and no_new_privs: %w", err)
-	}
-	if err := verifyUserNSDenied(ctx); err != nil {
-		return fmt.Errorf("no-proxy session must arrive under the boot's seccomp profile: %w", err)
-	}
-	return nil
+	return verifyBootRequirements(ctx, isProxy)
 }
 
 // Harden lays down the root-only hardening while the budget holds — the
@@ -141,18 +134,21 @@ func verifyPrivilegedPATH() error {
 	return nil
 }
 
-// verifyProxyRequirements verifies a privileged egress wall start: root with
-// exactly the budget, and userNS denied.
-func verifyProxyRequirements(ctx context.Context) error {
+// verifyBootRequirements verifies root with exactly the variant's budget.
+func verifyBootRequirements(ctx context.Context, isProxy bool) error {
 	if os.Getuid() != 0 || os.Geteuid() != 0 {
-		return fmt.Errorf("egress wall start requires root (got uid %d euid %d)", os.Getuid(), os.Geteuid())
+		return fmt.Errorf("boot requires root (got uid %d euid %d)", os.Getuid(), os.Geteuid())
+	}
+	caps := baseRunCaps
+	if isProxy {
+		caps = proxyRunCaps
 	}
 	st, err := proc.ReadStatus()
 	if err != nil {
 		return err
 	}
-	if !st.CapPrm.Equal(runCaps) || !st.CapEff.Equal(runCaps) || !st.CapBnd.Equal(runCaps) {
-		return fmt.Errorf("caps mismatch: CapPrm %s CapEff %s CapBnd %s, want exactly %#x", st.CapPrm, st.CapEff, st.CapBnd, runCaps)
+	if !st.CapPrm.Equal(caps) || !st.CapEff.Equal(caps) || !st.CapBnd.Equal(caps) {
+		return fmt.Errorf("caps mismatch: CapPrm %s CapEff %s CapBnd %s, want exactly %#x", st.CapPrm, st.CapEff, st.CapBnd, caps)
 	}
 	return verifyUserNSDenied(ctx)
 }

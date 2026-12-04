@@ -10,6 +10,15 @@ import (
 	"syscall"
 )
 
+// SelfArgv returns this executable followed by args.
+func SelfArgv(args ...string) ([]string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return append([]string{self}, args...), nil
+}
+
 // Stdio returns bin's long-lived command, wired to this process's stdio — the
 // child speaks through the container's tty and logs.
 func Stdio(ctx context.Context, bin string, args ...string) *exec.Cmd {

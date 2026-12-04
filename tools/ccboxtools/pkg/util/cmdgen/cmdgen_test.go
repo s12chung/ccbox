@@ -11,6 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestSelfArgv(t *testing.T) {
+	self, err := os.Executable()
+	require.NoError(t, err)
+
+	argv, err := SelfArgv("proxy", "child")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{self, "proxy", "child"}, argv)
+}
+
 func TestStdio(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)

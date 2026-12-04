@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"context"
-
 	"github.com/spf13/cobra"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/entrypoint"
@@ -23,29 +21,28 @@ var proxyCmd = &cobra.Command{
 		if err := identity.VerifyAndResetDrop(); err != nil {
 			return err
 		}
-		return proxy.RequireNetNS()
+		if proxy.Proxied() {
+			return proxy.RequireNetNS()
+		}
+		return nil
 	},
 }
 
 var proxyChildCmd = &cobra.Command{
 	Use:   "child",
 	Short: "Prove the drop and the egress wall inside the child netns, then run the boot's main work — the boot's one-shot proxy child",
-	RunE: func(cmd *cobra.Command, _ []string) error {
-		return entrypoint.RunChild(cmd.Context())
-	},
+	RunE:  func(cmd *cobra.Command, _ []string) error { return entrypoint.RunChild(cmd.Context()) },
 }
 
 var proxyExecCmd = cmdWithExec(cmdWithExecParams{
 	Use:   "exec [--] [command...]",
-	Short: "Drop to ccbox inside the child netns and exec the command — the egress wall session's nsenter lands here",
-	Run: func(_ context.Context, args []string) error {
-		return entrypoint.ExecArgv(args)
-	},
+	Short: "Exec a dropped session command",
+	Run:   entrypoint.ProxyExec,
 })
 
 var proxyDesktopCmd = &cobra.Command{
 	Use:   "desktop",
-	Short: "Exec the XFCE session on the bare server's display — the desktop session's landing inside the egress wall",
+	Short: "Exec the dropped desktop session",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return entrypoint.ExecDesktop(cmd.Context(), vncInfo)
 	},
