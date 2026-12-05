@@ -24,7 +24,6 @@ func TestProxyMap_Options(t *testing.T) {
 
 	var reported []string
 	options := NewProxyMap(config).Options(func(changed string) { reported = append(reported, changed) })
-	assert.Equal(t, proxyLiveDir(), options.HostDir)
 	assert.Equal(t, proxyLogPath(config.ProjectDir(), false), options.LogFile)
 	require.True(t, osutil.Missing(proxyLiveDir()), "rendering alone writes nothing")
 	assert.Empty(t, reported, "rendering alone reports nothing")

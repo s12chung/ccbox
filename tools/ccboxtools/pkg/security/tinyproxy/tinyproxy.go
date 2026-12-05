@@ -21,8 +21,8 @@ import (
 // The proxy's fixed run: the image-baked binary, conf, and uid, listening on
 // pkginfo's shared addr:port.
 const (
-	bin        = "tinyproxy"
-	confPath   = "/etc/ccbox/tinyproxy.conf"
+	bin        = "/usr/bin/tinyproxy"
+	confPath   = "/etc/tinyproxy/tinyproxy.conf"
 	daemonUser = "tinyproxy"
 
 	listenTimeout = 10 * time.Second

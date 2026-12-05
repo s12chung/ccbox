@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/pkg/stdcopy"
 
 	"github.com/s12chung/ccbox/pkg/util/stream"
 	"github.com/s12chung/ccbox/pkg/util/term"
@@ -42,9 +43,10 @@ func RunOnce(ctxD *CtxD, id string, w io.Writer) error {
 // ExecInteractive wires the local terminal to a running container's exec, its exit code
 // returned through errs.Exit. A kill/hangup ends the attach, never the container.
 func ExecInteractive(ctxD *CtxD, id string, cmd []string) error {
+	isTty := term.IsTerminal(os.Stdin)
 	resp, err := ctxD.D.ContainerExecCreate(ctxD.Ctx, id, container.ExecOptions{
 		Cmd:          cmd,
-		Tty:          true,
+		Tty:          isTty,
 		AttachStdin:  true,
 		AttachStdout: true,
 		AttachStderr: true,
@@ -52,30 +54,36 @@ func ExecInteractive(ctxD *CtxD, id string, cmd []string) error {
 	if err != nil {
 		return err
 	}
-	att, err := ctxD.D.ContainerExecAttach(ctxD.Ctx, resp.ID, container.ExecStartOptions{Tty: true})
+	att, err := ctxD.D.ContainerExecAttach(ctxD.Ctx, resp.ID, container.ExecStartOptions{Tty: isTty})
 	if err != nil {
 		return err
 	}
 	defer att.Close()
 
-	if restore, ok := term.Raw(); ok {
-		defer log.Defer("restore terminal", restore)
-	}
+	if isTty {
+		if restore, ok := term.Raw(); ok {
+			defer log.Defer("restore terminal", restore)
+		}
 
-	// Forward window resizes to the exec's tty; the first sizes the pty to the terminal,
-	// not the daemon's default.
-	stopResizes := term.ForwardResizes(func(h, w uint) {
-		_ = ctxD.D.ContainerExecResize(ctxD.Ctx, resp.ID, container.ResizeOptions{Height: h, Width: w})
-	})
-	defer stopResizes()
+		// Forward window resizes to the exec's tty; the first sizes the pty to the terminal,
+		// not the daemon's default.
+		stopResizes := term.ForwardResizes(func(h, w uint) {
+			_ = ctxD.D.ContainerExecResize(ctxD.Ctx, resp.ID, container.ResizeOptions{Height: h, Width: w})
+		})
+		defer stopResizes()
+	}
 
 	// Stdin → exec (leaks on the os.Stdin read at process exit — fine for a CLI).
 	go func() {
 		_, _ = io.Copy(att.Conn, os.Stdin)
 		_ = att.CloseWrite()
 	}()
-	// Exec → stdout (tty merges stdout+stderr); blocks until the exec exits
-	_, _ = io.Copy(os.Stdout, att.Reader)
+	// A tty merges stdout+stderr; the non-tty stream carries Docker's framing.
+	if isTty {
+		_, _ = io.Copy(os.Stdout, att.Reader)
+	} else {
+		_, _ = stdcopy.StdCopy(os.Stdout, os.Stderr, att.Reader)
+	}
 
 	info, err := ctxD.D.ContainerExecInspect(ctxD.Ctx, resp.ID)
 	if err != nil {

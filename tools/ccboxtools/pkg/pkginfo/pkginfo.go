@@ -23,8 +23,8 @@ const (
 	// ContainerHome is the container user's home: the mount targets' root within the container.
 	ContainerHome = "/home/ccbox"
 
-	// ProxyMount is the host's live proxy dir, bound read-only into the devbox
-	ProxyMount = "/etc/ccbox/proxy"
+	// ProxyMount is where the host's live proxy dir is bound read-only in the devbox.
+	ProxyMount = "/usr/share/tinyproxy"
 	// ProxyAllowFile is the allow file's name — the one tinyproxy's baked conf points at
 	ProxyAllowFile = "allow.txt"
 	// ProxyAllowPath is the allow file's path in the devbox — the allowlist command's input.

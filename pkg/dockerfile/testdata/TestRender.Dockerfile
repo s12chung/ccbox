@@ -13,11 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # tinyproxy runs as this dedicated uid, configs root-owned
-# COPY --chmod=644 below makes /etc/ccbox inaccessible without DAC_OVERRIDE, so mkdir /etc/ccbox
 RUN getent passwd tinyproxy >/dev/null || \
-    useradd --system --user-group --no-create-home tinyproxy && \
-    mkdir /etc/ccbox
-COPY --chmod=644 docker/tinyproxy.conf /etc/ccbox/tinyproxy.conf
+    useradd --system --user-group --no-create-home tinyproxy
+COPY --chmod=644 docker/tinyproxy.conf /etc/tinyproxy/tinyproxy.conf
 
 COPY --from=mise /usr/local/bin/mise /usr/local/bin/mise
 COPY docker/mise/ /etc/mise/
@@ -60,7 +58,7 @@ RUN echo 'export PATH="'"$PATH"'"' > /etc/profile.d/ccbox-path.sh; \
 # Build-time cleanup + volume-mount groundwork: the mountpoints, and a
 # read-only one for the allow bind.
 RUN rm -rf /root/.cache /root/.npm /tmp; mkdir -m 1777 /tmp; \
-    mkdir -p /opt/ccbox /etc/ccbox/proxy && chown ccbox:ccbox /opt/ccbox
+    mkdir -p /opt/ccbox && chown ccbox:ccbox /opt/ccbox
 
 # the name resolves in-image: ccbox's uid is pinned to 1000 at creation
 # hadolint ignore=DL3066

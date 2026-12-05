@@ -7,14 +7,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"syscall"
 	"time"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/dial"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/mountinfo"
 )
 
 const (
@@ -47,48 +46,19 @@ func Validate(ctx context.Context) error {
 	return verifyNoDirectConnection(ctx, &net.Dialer{Timeout: directProbeMax}, defaultDirectAddr)
 }
 
-// The share pin's probes — vars so tests aim them at stubs.
-var (
-	probeShareRO = mkdirInShare
-	openAllow    = openAllowFile
-)
+// The allow-file mount probe — a var so tests aim it at a stub.
+var probeAllowReadOnly = mountinfo.IsReadOnly
 
-// verifyShareRO proves the share's read-only pin
+// verifyShareRO proves the allow file's read-only bind from mount metadata.
 func verifyShareRO() error {
-	if err := roVerdict(pkginfo.ProxyMount, probeShareRO()); err != nil {
-		return err
+	readOnly, err := probeAllowReadOnly(pkginfo.ProxyAllowPath)
+	if err != nil {
+		return fmt.Errorf("verify allow file mount: %w", err)
 	}
-	return roVerdict(pkginfo.ProxyAllowPath, openAllow())
-}
-
-// roVerdict passes only EROFS: success is the pin gone, any other errno is
-// unexplained.
-func roVerdict(path string, err error) error {
-	switch {
-	case err == nil:
-		return fmt.Errorf("%s is writable — its read-only mount is gone", path)
-	case !errors.Is(err, syscall.EROFS):
-		return fmt.Errorf("verify share ro: %w", err)
+	if !readOnly {
+		return fmt.Errorf("%s is writable — its read-only mount is gone", pkginfo.ProxyAllowPath)
 	}
 	return nil
-}
-
-func mkdirInShare() error {
-	// the 0777 dir makes DAC vacuous, so only the mount can refuse.
-	dir, err := os.MkdirTemp(pkginfo.ProxyMount, "ro-probe-")
-	if err == nil {
-		log.WarnErr("remove share probe", os.Remove(dir))
-	}
-	return err
-}
-
-func openAllowFile() error {
-	// with root, returns EACCES whether the mount is ro or rw
-	f, err := os.OpenFile(pkginfo.ProxyAllowPath, os.O_WRONLY, 0)
-	if err == nil {
-		log.WarnErr("close allow file", f.Close())
-	}
-	return err
 }
 
 func verifyProxyAllow(ctx context.Context, dialer dial.ContextDialer, proxyAddr, targetAddr string) error {

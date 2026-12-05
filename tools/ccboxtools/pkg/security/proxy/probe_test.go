@@ -15,26 +15,24 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/mountinfo"
 )
 
 func TestVerifyShareRO(t *testing.T) {
 	tests := []struct {
 		name     string
-		shareErr error
-		allowErr error
+		readOnly bool
+		probeErr error
 		wantErr  string
 	}{
-		{"pinned", syscall.EROFS, syscall.EROFS, ""},
-		{"share writable", nil, syscall.EROFS, pkginfo.ProxyMount + " is writable"},
-		{"allow writable", syscall.EROFS, nil, pkginfo.ProxyAllowPath + " is writable"},
-		{"denied another way", syscall.EACCES, syscall.EROFS, "verify share ro"},
+		{"pinned", true, nil, ""},
+		{"writable", false, nil, pkginfo.ProxyAllowPath + " is writable"},
+		{"inspection failed", false, syscall.EACCES, "verify allow file mount"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			probeShareRO = func() error { return tt.shareErr }
-			openAllow = func() error { return tt.allowErr }
-			t.Cleanup(func() { probeShareRO = mkdirInShare })
-			t.Cleanup(func() { openAllow = openAllowFile })
+			probeAllowReadOnly = func(string) (bool, error) { return tt.readOnly, tt.probeErr }
+			t.Cleanup(func() { probeAllowReadOnly = mountinfo.IsReadOnly })
 
 			err := verifyShareRO()
 
@@ -49,10 +47,8 @@ func TestVerifyShareRO(t *testing.T) {
 }
 
 func TestValidate_ProxyUnavailable(t *testing.T) {
-	probeShareRO = func() error { return syscall.EROFS }
-	openAllow = func() error { return syscall.EROFS }
-	t.Cleanup(func() { probeShareRO = mkdirInShare })
-	t.Cleanup(func() { openAllow = openAllowFile })
+	probeAllowReadOnly = func(string) (bool, error) { return true, nil }
+	t.Cleanup(func() { probeAllowReadOnly = mountinfo.IsReadOnly })
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 

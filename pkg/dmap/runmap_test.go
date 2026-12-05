@@ -61,7 +61,7 @@ func TestRunMap_RunOptions(t *testing.T) {
 	options.Proxy.BeforeStart = nil
 	options.Proxy.OnRefresh = nil
 	options.Proxy.OnStop = nil
-	assert.Equal(t, docker.ProxyOptions{HostDir: proxyLiveDir(), LogFile: proxyLogPath(config.ProjectDir(), false)}, *options.Proxy)
+	assert.Equal(t, docker.ProxyOptions{LogFile: proxyLogPath(config.ProjectDir(), false)}, *options.Proxy)
 }
 
 func TestRunMap_RunOptions_VNC(t *testing.T) {

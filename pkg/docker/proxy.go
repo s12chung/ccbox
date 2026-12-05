@@ -2,8 +2,6 @@ package docker
 
 // ProxyOptions configures the egress wall on a run
 type ProxyOptions struct {
-	HostDir string // the live host dir, bound read-only at pkginfo.ProxyMount
-
 	BeforeStart func() error
 	OnRefresh   func() error
 	OnStop      func() error // runs once the proxy is torn down
