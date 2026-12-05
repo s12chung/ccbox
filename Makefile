@@ -16,7 +16,7 @@ generate.check: generate
 
 lint: generate lint.terms
 	hadolint pkg/dockerfile/testdata/TestRender.Dockerfile
-	shellcheck docker/desktop.sh docker/web-browser pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats
+	shellcheck docker/desktop.sh docker/web-browser pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats e2e/manual/*.bats
 	find pkg/models/cli/clitmpl/clis -name '*.json' -exec jq empty {} +
 	find pkg/cfg/testdata docs -name '*.yaml' -exec yq '.' {} + > /dev/null
 
@@ -39,22 +39,34 @@ test: lint
 test.docker:
 	bats e2e/
 
+# Manual tests that require big mise installs
+test.manual:
+	$(BIN) exec bats e2e/manual/
+
 docker.test: build
-	bats e2e/signal-cleanup.bats
-	bats e2e/host-docker.bats
-	TERM=xterm-256color $(BIN) exec make test.all
+	$(MAKE) test
+	bats e2e/*.bats
+	@if [ "$$(uname -s)" = Darwin ]; then $(MAKE) test.manual; fi # Just run on my local
 
 VM_NAME ?= ccbox-e2e
 vm.create:
-	@limactl create --name "$(VM_NAME)" --set '.mounts[0].location = "$(CURDIR)"' e2e/docker-vm.yaml
+	@limactl create --name "$(VM_NAME)" --set '.mounts[0].location = "$(CURDIR)"' e2e/envs/vm.yaml
 
-vm.test:
+vm.test.run:
+	docker ps -aq | xargs -r docker rm -f
+	docker volume prune -af
+	docker network prune -f
+	$(MAKE) docker.test
+
+vm.test: VM_COMMAND = make vm.test.run
+vm.shell: VM_COMMAND = exec bash -i
+vm.test vm.shell:
 	@set -eu; \
 	trap 'limactl stop "$(VM_NAME)"' EXIT; \
 	trap 'exit 130' INT; \
 	trap 'exit 143' TERM; \
 	limactl start "$(VM_NAME)"; \
-	limactl shell "$(VM_NAME)" -- bash -lc 'export DOCKER_HOST="unix:///var/run/docker.sock"; cd "$$HOME/repo" && make docker.test'
+	limactl shell "$(VM_NAME)" -- bash -lc 'export DOCKER_HOST="unix:///var/run/docker.sock"; cd "$$HOME/repo" && $(VM_COMMAND)'
 
 release:
 	@set -eu; \

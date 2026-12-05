@@ -8,14 +8,7 @@ lock_name=""
 devbox_name=""
 exec_pid=""
 
-setup_file() {
-    require_docker
-    local out="$BATS_FILE_TMPDIR/build.out"
-    if ! "${BIN:-dist/ccbox}" build >"$out" 2>&1; then
-        cat "$out"
-        return 1
-    fi
-}
+setup_file() { setup_docker_file; }
 
 teardown() {
     if [ -n "$exec_pid" ]; then
@@ -31,7 +24,6 @@ teardown() {
 }
 
 @test "SIGTERM during boot removes the devbox" {
-    require_docker
     local bin="${BIN:-dist/ccbox}" project_dir cli out status
     project_dir="$(pwd -P)"
     cli="$("$bin" config | awk '$1 == "cli:" { split($2, ref, "@"); print ref[1]; exit }')"

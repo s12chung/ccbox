@@ -50,7 +50,8 @@ provision:
           - ccbox-set-harness
       EOF
       fi
-      cp {{.Home}}/repo/e2e/mise.toml ~/.ccbox/mise.toml
-      ln -sf ~/.ccbox/mise.toml ~/.config/mise/config.toml
+      cp {{.Home}}/repo/e2e/envs/docker-mise.toml ~/.ccbox/mise.toml
+      cp {{.Home}}/repo/e2e/envs/vm-mise.toml ~/.config/mise/config.toml
       mise trust ~/.ccbox/mise.toml
+      mise trust ~/.config/mise/config.toml
       mise install

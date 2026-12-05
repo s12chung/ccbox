@@ -1,0 +1,12 @@
+[tools]
+# ccbox:tools-begin
+node = "26.13"
+python = "3.15"
+# --vnc flag uses this chromium as a browser
+"npm:playwright" = { version = "1.65", postinstall = "playwright install-deps chromium && playwright install chromium" }
+# ccbox:tools-end
+
+[bootstrap.packages]
+# ccbox:packages-begin
+"apt:libatomic1" = "latest"
+# ccbox:packages-end

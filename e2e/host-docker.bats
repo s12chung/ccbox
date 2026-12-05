@@ -10,15 +10,7 @@ image="s12chung/ccbox:latest"
 nnp_name=""
 server_pid=""
 
-# both variants' images build warm up front, so no test's boot waits on one
-setup_file() {
-    require_docker
-    local out="$BATS_FILE_TMPDIR/build.out"
-    if ! { "${BIN:-dist/ccbox}" build && "${BIN:-dist/ccbox}" build --vnc; } >"$out" 2>&1; then
-        cat "$out"
-        return 1
-    fi
-}
+setup_file() { setup_docker_file; }
 
 teardown() {
     if [ -n "$server_pid" ]; then
@@ -48,7 +40,6 @@ vnc_banner() {
 }
 
 @test "no-new-privileges: first exec refuses on a boot without it" {
-    require_docker
     boot_with_nnp false
 
     run docker exec "$nnp_name" ccboxtools sandbox exec -- true
@@ -57,7 +48,6 @@ vnc_banner() {
 }
 
 @test "no-new-privileges: first exec passes on a boot with it" {
-    require_docker
     boot_with_nnp true
 
     run docker exec "$nnp_name" ccboxtools sandbox exec -- true
@@ -65,7 +55,6 @@ vnc_banner() {
 }
 
 @test "port bindings: the host's loopback reaches the workload" {
-    require_docker
     port=3987
 
     (
@@ -116,7 +105,6 @@ fetch_host_gateway() {
 }
 
 @test "host gateway: the workload reaches the host's service through the egress wall" {
-    require_docker
     port=3988
 
     start_host_server "$port"
@@ -127,7 +115,6 @@ fetch_host_gateway() {
 }
 
 @test "host gateway: the plain run reaches the host's service direct" {
-    require_docker
     port=3989
 
     start_host_server "$port"

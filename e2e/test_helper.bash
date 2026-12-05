@@ -21,3 +21,16 @@ require_docker() {
     command -v docker >/dev/null || skip "no docker CLI — run on the host"
     docker info >/dev/null 2>&1 || skip "no docker daemon"
 }
+
+setup_docker_file() {
+    require_docker
+    local out="$BATS_FILE_TMPDIR/build.out" bin="${BIN:-dist/ccbox}"
+    # Warm both variant images before any test boots.
+    if ! "$bin" build >"$out" 2>&1 ||
+        ! "$bin" build --vnc >>"$out" 2>&1 ||
+        # Seed the CLI volume
+        ! "$bin" exec --vnc -- true >>"$out" 2>&1; then
+        cat "$out"
+        return 1
+    fi
+}

@@ -2,7 +2,7 @@
 # Every ecosystem must let ccbox install into user space, on PATH, without root.
 # Uses tiny throwaway packages; teardown removes them so reruns stay clean.
 
-load test_helper
+load ../test_helper
 
 teardown() {
     npm uninstall -g cowsay >/dev/null 2>&1 || true
