@@ -1,6 +1,7 @@
 package pkginfo
 
 import (
+	"io/fs"
 	"reflect"
 	"regexp"
 	"runtime"
@@ -89,8 +90,26 @@ func init() {
 	}))
 	firm.MustRegisterType(firm.NewDefinition[Extract]().Validates(firm.RuleMap{
 		"Type":   {rule.OneOf[string]{Values: []string{"deb", "targz"}}},
-		"RelBin": {rule.Present{}},
+		"RelBin": {relBinPath{}},
 	}))
+}
+
+const relBinPathName = "RelBinPath"
+
+type relBinPath struct{}
+
+func (relBinPath) TypeCheck(typ reflect.Type) *firm.RuleTypeError {
+	if typ.Kind() != reflect.String {
+		return firm.NewRuleTypeError(relBinPathName, typ, "is not a String")
+	}
+	return nil
+}
+
+func (relBinPath) ValidateValue(value reflect.Value) firm.ErrorMap {
+	if relBin := value.String(); relBin != "." && fs.ValidPath(relBin) {
+		return nil
+	}
+	return firm.ErrorMap{relBinPathName: firm.TemplateError{Template: "must be a relative path without traversal"}}
 }
 
 const jqExprName = "JQExpr"

@@ -49,8 +49,8 @@ const (
 // LatestVersion is the version ask tracking each release.
 const LatestVersion = "latest"
 
-// versionRe is an exact version — 1.2.3, 2.0.0-beta.1
-var versionRe = regexp.MustCompile(`^\d+(\.\d+)*([-+].+)?$`)
+// versionRe is an exact version — 1.2.3, 2.0.0-beta.1, 2.0.0+build.1.
+var versionRe = regexp.MustCompile(`^\d+(\.\d+)*(-[0-9A-Za-z][0-9A-Za-z.-]*)?(\+[0-9A-Za-z][0-9A-Za-z.-]*)?$`)
 
 // IsPinned reports whether the version ask is an exact version.
 func IsPinned(version string) bool { return versionRe.MatchString(version) }

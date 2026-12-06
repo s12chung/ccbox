@@ -122,13 +122,31 @@ func TestHTTP_Validate(t *testing.T) {
 			[]string{"Type.OneOf"},
 		},
 		{
-			"extract-without-rel_bin",
+			"extract without rel_bin",
 			HTTP{
 				URL:              "https://zcode.z.ai/manifest",
 				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
 				Extract:          &Extract{Type: "deb"},
 			},
-			[]string{"RelBin.Present"},
+			[]string{"RelBin.RelBinPath"},
+		},
+		{
+			"rel_bin traversal",
+			HTTP{
+				URL:              "https://zcode.z.ai/manifest",
+				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
+				Extract:          &Extract{Type: "deb", RelBin: "../../outside"},
+			},
+			[]string{"RelBin.RelBinPath"},
+		},
+		{
+			"absolute rel_bin",
+			HTTP{
+				URL:              "https://zcode.z.ai/manifest",
+				DownloadTemplate: &DownloadTemplate{X64URL: "https://x", Arm64URL: "https://x"},
+				Extract:          &Extract{Type: "deb", RelBin: "/outside"},
+			},
+			[]string{"RelBin.RelBinPath"},
 		},
 		{
 			"bad jq format",

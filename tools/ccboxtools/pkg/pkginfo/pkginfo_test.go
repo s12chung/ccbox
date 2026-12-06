@@ -101,10 +101,14 @@ func TestIsPinned(t *testing.T) {
 	}{
 		{"exact", "0.9.2", true},
 		{"prerelease", "2.0.0-beta.1", true},
+		{"build metadata", "2.0.0+build.1", true},
+		{"prerelease with build metadata", "2.0.0-beta.1+build.1", true},
 		{"latest", "latest", false},
 		{"unset", "", false},
 		{"range", "^1.0", false},
 		{"dist-tag", "next", false},
+		{"path traversal", "1.2.3-../../escape", false},
+		{"path separator", "1.2.3-beta/escape", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
