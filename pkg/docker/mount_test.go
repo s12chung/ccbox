@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/s12chung/ccbox/pkg/kit/dock"
 )
 
 func TestMountSpecs(t *testing.T) {
@@ -23,7 +25,11 @@ func TestBind(t *testing.T) {
 }
 
 func TestVolume(t *testing.T) {
-	assert.Equal(t, "ccbox-vol:/home/ccbox/dir", NewVolume("ccbox-vol", "/home/ccbox/dir").spec())
+	volume := NewVolume("ccbox-vol", "/home/ccbox/dir")
+
+	assert.Equal(t, "ccbox-vol:/home/ccbox/dir", volume.spec())
+	assert.Equal(t, dock.Ownership{UID: containerUID, GID: containerGID}, volume.defaultedOwnership())
+	assert.Equal(t, dock.Ownership{UID: "0", GID: "42"}, volume.OwnedBy("0", "42").defaultedOwnership())
 }
 
 func TestVolume_Labels(t *testing.T) {

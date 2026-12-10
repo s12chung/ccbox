@@ -274,7 +274,7 @@ read_only_binds:
 		docker.NewBind(filepath.Join(home, ".ccbox", "tmp", "persist", s), "/home/ccbox/.ccbox/persist"),
 		docker.NewBind(filepath.Join(home, ".ccbox", "skills"), "/home/ccbox/.pi/agent/skills"),
 		docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly(),
-		docker.NewVolume("ccbox-clis", install.DefaultRoot).Global(),
+		docker.NewVolume("ccbox-clis", install.DefaultRoot).Global().OwnedBy("0", "0"),
 		docker.NewVolume("ccbox"+s+"-cache-cache-default", "/home/ccbox/.cache"),
 		docker.NewVolume("ccbox"+s+"-cargo-cache-default", "/home/ccbox/.cargo"),
 		docker.NewVolume("ccbox"+s+"-go-cache-default", "/home/ccbox/go"),
@@ -339,7 +339,7 @@ func TestRunMap_HostOptions_VNC(t *testing.T) {
 	require.NotNil(t, clean)
 	defer func() { require.NoError(t, clean()) }()
 
-	assert.Contains(t, hostOptions.Mounts, docker.NewVolume("ccbox-apps", install.AppsRoot).Global(),
+	assert.Contains(t, hostOptions.Mounts, docker.NewVolume("ccbox-apps", install.AppsRoot).Global().OwnedBy("0", "0"),
 		"the GUI app's install volume is mounted only on a VNC run")
 }
 

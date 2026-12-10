@@ -38,7 +38,19 @@ func TestIsolatedArgv(t *testing.T) {
 func TestIsolatedArgv_NoProxy(t *testing.T) {
 	t.Setenv("http_proxy", "")
 
-	assert.Equal(t, slices.Concat(isolationPrefix, []string{"command"}), IsolatedArgv("command"))
+	assert.Equal(t, slices.Concat(namespacePrefix, []string{ccboxBin, "drop", "--", "command"}), IsolatedArgv("command"))
+}
+
+func TestRestrictedRootArgv(t *testing.T) {
+	t.Setenv("http_proxy", "http://proxy")
+
+	assert.Equal(t, slices.Concat(proxy.NetworkChain(), namespacePrefix, []string{
+		"setpriv",
+		"--reuid=0", "--regid=0", "--clear-groups",
+		"--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all",
+		"--seccomp-filter=/run/ccbox/drop-filter.bpf", "--no-new-privs", "--",
+		ccboxBin, "child", "install",
+	}), RestrictedRootArgv(ccboxBin, "child", "install"))
 }
 
 func TestIsolatedCmd(t *testing.T) {
@@ -46,7 +58,8 @@ func TestIsolatedCmd(t *testing.T) {
 	cmd, err := IsolatedCmd(t.Context(), "/usr/local/bin/desktop")
 	require.NoError(t, err)
 
-	assert.Equal(t, slices.Concat(proxy.NetworkChain(), isolationPrefix, []string{"/usr/local/bin/desktop"}), cmd.Args)
+	assert.Equal(t, slices.Concat(proxy.NetworkChain(), namespacePrefix,
+		[]string{ccboxBin, "drop", "--", "/usr/local/bin/desktop"}), cmd.Args)
 	assert.Contains(t, cmd.Env, "HOME="+dropHome,
 		"the boot's HOME=/root is unwritable for the dropped process: re-aim it at the drop target's home")
 	assert.Same(t, os.Stdout, cmd.Stdout)

@@ -52,7 +52,7 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 		return err
 	}
 	if vncInfo != nil {
-		desktopSvcs, err := vnc.Serve(vncInfo)
+		desktopSvcs, err := vnc.Serve()
 		if err != nil {
 			return err
 		}
@@ -86,16 +86,30 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 	return portBindings, gatewayPorts, nil
 }
 
-// RunChild proves the optional egress wall, then runs the boot's install.
-func RunChild(ctx context.Context) error {
+// RunChild proves the optional egress wall, then installs every shared package.
+func RunChild(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 	if err := sandbox.ValidateChild(ctx); err != nil {
 		return err
 	}
+
 	pkgDir, err := install.FromEnv()
 	if err != nil {
 		return err
 	}
-	return pkgDir.Settle(ctx)
+	if err := pkgDir.Settle(ctx); err != nil {
+		return err
+	}
+
+	if vncInfo != nil && vncInfo.GUIApp != nil {
+		pkgDir, err := guiapp.PkgDir(*vncInfo.GUIApp)
+		if err != nil {
+			return err
+		}
+		if err := pkgDir.Settle(ctx); err != nil {
+			return fmt.Errorf("guiapp: %w", err)
+		}
+	}
+	return nil
 }
 
 // Exec launches argv as an isolated, dropped session, inside the egress wall
@@ -137,10 +151,10 @@ func holdForExec() error {
 	return pkgDir.HoldExec()
 }
 
-// ExecDesktop installs the GUI app, signals readiness, and replaces the landing
+// ExecDesktop sets up the GUI app, signals readiness, and replaces the landing
 // with the desktop session while holding the app version.
-func ExecDesktop(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
-	cmd, err := vnc.SetupDesktop(ctx, vncInfo)
+func ExecDesktop(vncInfo *pkginfo.VNCInfo) error {
+	cmd, err := vnc.SetupDesktop(vncInfo)
 	if err != nil {
 		return err
 	}

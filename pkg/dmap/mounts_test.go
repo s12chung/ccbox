@@ -22,6 +22,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/slug"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/install"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/klean"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
@@ -70,16 +71,63 @@ func TestProxyAllowBind(t *testing.T) {
 }
 
 func TestVolumes(t *testing.T) {
-	// sorted for a deterministic spec; global marks a volume shared by every project
-	assert.Equal(t, []docker.Mount{
-		docker.NewVolume("ccbox-a", "/a").Global(),
-		docker.NewVolume("ccbox-b", "/b").Global(),
-	}, volumes(map[string]string{"ccbox-b": "/b", "ccbox-a": "/a"}, true))
+	tests := []struct {
+		name        string
+		isGlobal    bool
+		isRootOwned bool
+		want        []docker.Mount
+	}{
+		{
+			name: "ProjectContainerOwned",
+			want: []docker.Mount{
+				docker.NewVolume("ccbox-a", "/a"),
+				docker.NewVolume("ccbox-b", "/b"),
+			},
+		},
+		{
+			name:        "ProjectRootOwned",
+			isRootOwned: true,
+			want: []docker.Mount{
+				docker.NewVolume("ccbox-a", "/a").OwnedBy("0", "0"),
+				docker.NewVolume("ccbox-b", "/b").OwnedBy("0", "0"),
+			},
+		},
+		{
+			name:     "GlobalContainerOwned",
+			isGlobal: true,
+			want: []docker.Mount{
+				docker.NewVolume("ccbox-a", "/a").Global(),
+				docker.NewVolume("ccbox-b", "/b").Global(),
+			},
+		},
+		{
+			name:        "GlobalRootOwned",
+			isGlobal:    true,
+			isRootOwned: true,
+			want: []docker.Mount{
+				docker.NewVolume("ccbox-a", "/a").Global().OwnedBy("0", "0"),
+				docker.NewVolume("ccbox-b", "/b").Global().OwnedBy("0", "0"),
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want,
+				volumes(map[string]string{"ccbox-b": "/b", "ccbox-a": "/a"}, tt.isGlobal, tt.isRootOwned))
+		})
+	}
+}
 
-	assert.Equal(t, []docker.Mount{docker.NewVolume("ccbox-a", "/a")},
-		volumes(map[string]string{"ccbox-a": "/a"}, false))
+func TestVolumes_Empty(t *testing.T) {
+	assert.Empty(t, volumes(nil, true, true))
+}
 
-	assert.Empty(t, volumes(nil, true))
+func TestRootOwnedVolumes(t *testing.T) {
+	assert.Equal(t, map[string]string{"ccbox-clis": install.DefaultRoot}, rootOwnedVolumes(false))
+	assert.Equal(t, map[string]string{
+		"ccbox-apps": install.AppsRoot,
+		"ccbox-clis": install.DefaultRoot,
+	}, rootOwnedVolumes(true))
 }
 
 func TestVolumeMasks(t *testing.T) {

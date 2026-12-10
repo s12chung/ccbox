@@ -43,9 +43,12 @@ func ToTar(src fs.FS) (io.Reader, error) {
 	return &buf, nil
 }
 
+// ModePolicy selects a published mode from an archive entry's mode.
+type ModePolicy func(fs.FileMode) fs.FileMode
+
 // Extract unpacks the tar archive stream r into dir, entry by entry. An entry
 // whose name or symlink target escapes dir fails the extraction.
-func Extract(dir string, r io.Reader) error {
+func Extract(dir string, r io.Reader, modePolicy ModePolicy) error {
 	reader := tar.NewReader(r)
 	for {
 		header, err := reader.Next()
@@ -55,14 +58,14 @@ func Extract(dir string, r io.Reader) error {
 		if err != nil {
 			return err
 		}
-		if err := extractEntry(dir, header, reader); err != nil {
+		if err := extractEntry(dir, header, reader, modePolicy); err != nil {
 			return err
 		}
 	}
 }
 
 // extractEntry places one entry into dir: its dirs, regular files, and symlinks.
-func extractEntry(dir string, header *tar.Header, body io.Reader) error {
+func extractEntry(dir string, header *tar.Header, body io.Reader, modePolicy ModePolicy) error {
 	path, ok := containedPath(dir, header.Name)
 	if !ok {
 		return fmt.Errorf("tar entry %q escapes %s", header.Name, dir)
@@ -70,10 +73,10 @@ func extractEntry(dir string, header *tar.Header, body io.Reader) error {
 
 	switch header.Typeflag {
 	case tar.TypeDir:
-		return os.MkdirAll(path, header.FileInfo().Mode().Perm())
+		return os.MkdirAll(path, modePolicy(header.FileInfo().Mode()|fs.ModeDir))
 	case tar.TypeReg:
-		mode := header.FileInfo().Mode().Perm()
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil { // tarballs don't always carry dir entries
+		mode := modePolicy(header.FileInfo().Mode())
+		if err := os.MkdirAll(filepath.Dir(path), modePolicy(fs.ModeDir|0o755)); err != nil { // tarballs don't always carry dir entries
 			return err
 		}
 		//nolint:gosec // path is the extraction dir + a contained tar entry name
@@ -95,7 +98,7 @@ func extractEntry(dir string, header *tar.Header, body io.Reader) error {
 		if !strings.HasPrefix(target, dir+string(filepath.Separator)) {
 			return fmt.Errorf("tar symlink %q -> %q escapes %s", header.Name, header.Linkname, dir)
 		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), modePolicy(fs.ModeDir|0o755)); err != nil {
 			return err
 		}
 		return os.Symlink(header.Linkname, path)

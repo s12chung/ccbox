@@ -27,6 +27,44 @@ func entryNames(t *testing.T, dir string) []string {
 	return names
 }
 
+func TestSharedMode(t *testing.T) {
+	assert.Equal(t, os.FileMode(0o755), SharedMode(os.ModeDir|0o700))
+	assert.Equal(t, os.FileMode(0o755), SharedMode(0o100))
+	assert.Equal(t, os.FileMode(0o644), SharedMode(0o600))
+}
+
+func TestNormalizeTree(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "dir")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	execPath := filepath.Join(dir, "exec")
+	filePath := filepath.Join(dir, "file")
+	require.NoError(t, os.WriteFile(execPath, nil, 0o600))
+	require.NoError(t, os.Chmod(execPath, 0o700)) //nolint:gosec // executable fixture
+	require.NoError(t, os.WriteFile(filePath, nil, 0o600))
+	target := filepath.Join(t.TempDir(), "target")
+	require.NoError(t, os.WriteFile(target, nil, 0o600))
+	link := filepath.Join(dir, "link")
+	require.NoError(t, os.Symlink(target, link))
+
+	require.NoError(t, NormalizeTree(root))
+
+	assert.Equal(t, os.FileMode(0o755), mode(t, dir))
+	assert.Equal(t, os.FileMode(0o755), mode(t, execPath))
+	assert.Equal(t, os.FileMode(0o644), mode(t, filePath))
+	assert.Equal(t, os.FileMode(0o600), mode(t, target), "symlink target is not followed")
+	info, err := os.Lstat(link)
+	require.NoError(t, err)
+	assert.NotZero(t, info.Mode()&os.ModeSymlink)
+}
+
+func mode(t *testing.T, path string) os.FileMode {
+	t.Helper()
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	return info.Mode().Perm()
+}
+
 func TestSafeMkdir(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "dir")
 	require.NoError(t, os.MkdirAll(p, DirMode))

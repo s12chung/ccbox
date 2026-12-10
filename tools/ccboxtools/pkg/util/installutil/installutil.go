@@ -3,12 +3,45 @@
 package installutil
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
 
 // DirMode is the mode staged dirs carry.
 const DirMode os.FileMode = 0o755
+
+// SharedMode returns the published mode for a shared installation entry.
+func SharedMode(mode fs.FileMode) fs.FileMode {
+	if mode.IsDir() || mode.IsRegular() && mode.Perm()&0o111 != 0 {
+		return 0o755
+	}
+	return 0o644
+}
+
+// NormalizeTree makes a root-installed tree usable by dropped sessions without
+// following symlinks.
+func NormalizeTree(root string) error {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	walkErr := fs.WalkDir(dir.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() && !info.Mode().IsRegular() {
+			return nil
+		}
+		return dir.Chmod(path, SharedMode(info.Mode()))
+	})
+	return errors.Join(walkErr, dir.Close())
+}
 
 // SafeMkdir recreates p empty, over any earlier tree.
 func SafeMkdir(p string) error {

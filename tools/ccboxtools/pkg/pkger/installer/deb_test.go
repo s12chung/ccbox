@@ -78,8 +78,10 @@ func buildDeb(t *testing.T, content []byte) []byte {
 	const control = "Package: zcode\nVersion: 3.14.4\nArchitecture: all\n" +
 		"Maintainer: test <t@t>\nDescription: test fixture\n"
 	f.write("DEBIAN/control", debFixtureFileMode, control)
+	// The deb is responsible for marking the bin executable
 	f.write(filepath.Join("opt", "ZCode", "zcode"), ExecFileMode, string(content))
-	f.write(filepath.Join("opt", "ZCode", "resources", "app.ico"), debFixtureFileMode, "ico")
+	f.write(filepath.Join("opt", "ZCode", "resources", "app.ico"), 0o600, "ico")
+	require.NoError(t, os.Symlink("resources/app.ico", filepath.Join(f.root, "opt", "ZCode", "app-link")))
 	f.pack()
 	return f.read()
 }
@@ -95,9 +97,12 @@ func TestDeb_Install(t *testing.T) {
 	// resource beside it
 	binPath := filepath.Join(dir, "opt", "ZCode", "zcode")
 	assert.Equal(t, content, readFile(t, binPath))
-	assert.NotZero(t, stat(t, binPath).Mode().Perm()&0o100, "want the exec bit")
-
-	stat(t, filepath.Join(dir, "opt", "ZCode", "resources", "app.ico"))
+	assert.Equal(t, os.FileMode(0o755), stat(t, binPath).Mode().Perm())
+	assert.Equal(t, os.FileMode(0o755), stat(t, filepath.Join(dir, "opt", "ZCode", "resources")).Mode().Perm())
+	assert.Equal(t, os.FileMode(0o644), stat(t, filepath.Join(dir, "opt", "ZCode", "resources", "app.ico")).Mode().Perm())
+	link, err := os.Lstat(filepath.Join(dir, "opt", "ZCode", "app-link"))
+	require.NoError(t, err)
+	assert.NotZero(t, link.Mode()&os.ModeSymlink)
 
 	// the temp deb is gone; only the extracted tree remains
 	assert.Equal(t, []string{"opt"}, entryNames(t, dir))

@@ -5,9 +5,8 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/installutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/tarutil"
 )
 
@@ -27,11 +26,10 @@ func (t TarGz) Install(_ context.Context, dir string, targz io.Reader) error {
 		return fmt.Errorf("extract tar.gz: %w", err)
 	}
 	defer gz.Close() //nolint:errcheck // best-effort close of a read-through stream
-	if err := tarutil.Extract(dir, gz); err != nil {
+	if err := tarutil.Extract(dir, gz, installutil.SharedMode); err != nil {
 		return err
 	}
-	// the tar's own exec bit can't be trusted to survive packing pipelines
-	return os.Chmod(filepath.Join(dir, t.relBin), ExecFileMode) //nolint:gosec // path is the clis root + the firm-validated relBin
+	return installutil.NormalizeTree(dir)
 }
 
 // RelBin is the executable's path inside the extracted tree.

@@ -35,7 +35,7 @@ const (
 
 // Serve serves a VNC run's desktop, returning the unstarted services keeping
 // it up: the bare server first, its listen gating the session landing on it.
-func Serve(_ *pkginfo.VNCInfo) ([]*supervise.Service, error) {
+func Serve() ([]*supervise.Service, error) {
 	if err := vncdeps.CheckPlaywright(os.Getenv, filepath.Glob); err != nil {
 		return nil, err
 	}
@@ -105,11 +105,10 @@ func (DesktopCmd) SyscallCmd() cmdgen.SyscallCmd {
 	return cmdgen.SyscallCmd{Bin: desktopBin, Args: []string{sessionMode}}
 }
 
-// SetupDesktop installs a VNC run's GUI app and returns its desktop command —
-// the proxied run installs here, inside the egress wall, as the session user.
-func SetupDesktop(ctx context.Context, vncInfo *pkginfo.VNCInfo) (DesktopCmd, error) {
+// SetupDesktop writes the user-owned GUI menu entry and returns the desktop command.
+func SetupDesktop(vncInfo *pkginfo.VNCInfo) (DesktopCmd, error) {
 	if vncInfo != nil && vncInfo.GUIApp != nil {
-		if err := guiapp.Install(ctx, *vncInfo.GUIApp); err != nil {
+		if err := guiapp.WriteDesktopEntry(*vncInfo.GUIApp); err != nil {
 			return DesktopCmd{}, err
 		}
 	}

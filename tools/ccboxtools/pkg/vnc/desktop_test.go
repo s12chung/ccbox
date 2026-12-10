@@ -46,7 +46,7 @@ func TestServe_ErrorsWithoutChromium(t *testing.T) {
 	t.Setenv(vncdeps.BrowsersPathEnv, t.TempDir()) // ...but no chromium under the browsers dir
 	t.Setenv("http_proxy", "")                     // the no-proxy landing
 
-	svcs, err := Serve(&pkginfo.VNCInfo{})
+	svcs, err := Serve()
 
 	require.Error(t, err)
 	assert.Nil(t, svcs)
@@ -62,7 +62,7 @@ func TestServe_ProxiedErrorsWithoutChromium(t *testing.T) {
 	t.Setenv("http_proxy", "http://"+pkginfo.ProxyAddr+":"+strconv.Itoa(pkginfo.ProxyPort)) // the proxied landing
 	t.Setenv(vncdeps.BrowsersPathEnv, t.TempDir())                                          // no chromium under the browsers dir
 
-	svcs, err := Serve(&pkginfo.VNCInfo{})
+	svcs, err := Serve()
 
 	require.Error(t, err)
 	assert.Nil(t, svcs)
@@ -91,14 +91,13 @@ func TestDesktopSession_Ready_EOFsOnDeath(t *testing.T) {
 	assert.Contains(t, err.Error(), "child exited before it was ready")
 }
 
-func TestSetupDesktop_ErrorsWhenInstallFails(t *testing.T) {
-	// the install precedes the exec — a failing download can't leave a bare session
-	t.Setenv("HOME", t.TempDir()) // writeDesktopEntry aims at the home
-	// the devbox running the tests may name no gui_app_version — the install must be what fails
-	t.Setenv(pkginfo.RunConfigEnvVar, `{"cli_version":"latest","gui_app_version":"latest"}`)
+func TestSetupDesktop_WritesDesktopEntryWithoutInstalling(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
 
-	_, err := SetupDesktop(t.Context(), &pkginfo.VNCInfo{GUIApp: failingGUIApp})
+	_, err := SetupDesktop(&pkginfo.VNCInfo{GUIApp: failingGUIApp})
 
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), `unknown extract type "rpm"`)
+	require.NoError(t, err, "package settling belongs to the boot child")
+	_, err = os.Stat(filepath.Join(home, ".local", "share", "applications", failingGUIApp.Name+".desktop"))
+	require.NoError(t, err)
 }

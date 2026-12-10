@@ -91,10 +91,16 @@ type OwnedVolume struct {
 	Labels map[string]string
 }
 
+// Ownership is the uid/gid assigned to fresh volume roots.
+type Ownership struct {
+	UID string
+	GID string
+}
+
 // EnsureOwnedVolumes creates each missing volume (with labels) and chowns the fresh
-// ones' roots to uid via ONE throwaway root container running image. Existing volumes
-// are never re-chowned
-func EnsureOwnedVolumes(ctxD *CtxD, image, uid string, vols []OwnedVolume) error {
+// ones' roots to ownership via ONE throwaway root container running image. Existing
+// volumes are never re-chowned.
+func EnsureOwnedVolumes(ctxD *CtxD, image string, ownership Ownership, vols []OwnedVolume) error {
 	var fresh []OwnedVolume
 	for _, vol := range vols {
 		isFresh, err := ensureVolume(ctxD, vol)
@@ -108,7 +114,7 @@ func EnsureOwnedVolumes(ctxD *CtxD, image, uid string, vols []OwnedVolume) error
 	if len(fresh) == 0 {
 		return nil
 	}
-	return runChownContainer(ctxD, image, uid, fresh)
+	return runChownContainer(ctxD, image, ownership, fresh)
 }
 
 func ensureVolume(ctxD *CtxD, vol OwnedVolume) (bool, error) {
@@ -124,12 +130,12 @@ func ensureVolume(ctxD *CtxD, vol OwnedVolume) (bool, error) {
 	return true, nil
 }
 
-func runChownContainer(ctxD *CtxD, image, uid string, fresh []OwnedVolume) error {
+func runChownContainer(ctxD *CtxD, image string, ownership Ownership, fresh []OwnedVolume) error {
 	resp, err := ctxD.D.ContainerCreate(ctxD.Ctx,
 		&container.Config{
 			Image:      image,
 			User:       "0:0",
-			Entrypoint: append([]string{"chown", uid + ":" + uid}, slicex.Map(fresh, chownMnt)...),
+			Entrypoint: append([]string{"chown", ownership.UID + ":" + ownership.GID}, slicex.Map(fresh, chownMnt)...),
 		},
 		&container.HostConfig{
 			NetworkMode: "none",

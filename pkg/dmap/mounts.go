@@ -55,8 +55,8 @@ func (rm *RunMap) binds(isProxied bool) ([]docker.Mount, func() error, error) {
 		},
 		shareBinds(share.SkillsBind(c.Name)),
 		proxyAllowBind(isProxied),
-		volumes(globalVolumes(rm.cfg.IsVNC()), true),
-		volumes(cacheVolumeNames(projectDir, rm.cacheVolumes), false),
+		volumes(rootOwnedVolumes(rm.cfg.IsVNC()), true, true),
+		volumes(cacheVolumeNames(projectDir, rm.cacheVolumes), false, false),
 		fileMasks(projectDir, rm.cfg.TmpfsMasksFiles()),
 		volumeMasks(projectDir, rm.cfg.VolumeMasksPresent()),
 		configFileMask(projectDir),
@@ -77,12 +77,15 @@ func proxyAllowBind(isProxied bool) []docker.Mount {
 
 // volumes renders a name→dir map as volume binds under the given scope, sorted for a
 // deterministic spec.
-func volumes(nameDirs map[string]string, global bool) []docker.Mount {
+func volumes(nameDirs map[string]string, global, isRootOwned bool) []docker.Mount {
 	volumes := make([]docker.Mount, 0, len(nameDirs))
 	for _, name := range slices.Sorted(maps.Keys(nameDirs)) {
 		volume := docker.NewVolume(name, nameDirs[name])
 		if global {
 			volume = volume.Global()
+		}
+		if isRootOwned {
+			volume = volume.OwnedBy("0", "0")
 		}
 		volumes = append(volumes, volume)
 	}
@@ -174,20 +177,19 @@ func shareBinds(bind klean.ShareBind) []docker.Mount {
 	return []docker.Mount{docker.NewBind(bind.HostPath, bind.ContainerPath)}
 }
 
-// globalVolumesMap maps volume name → container directory for volumes shared by every project
-var globalVolumesMap = map[string]string{
+var rootOwnedVolumesMap = map[string]string{
 	"ccbox-clis": install.DefaultRoot, // ccboxtools installs the coding CLI here at start
 }
 
-// globalVolumes returns the run's global volumes: the GUI app's install root
-// only on a VNC run — its volume seeds from the desktop variant's image
-func globalVolumes(serveVNC bool) map[string]string {
+// rootOwnedVolumes returns the shared installation volumes, adding the GUI app root
+// only for VNC runs.
+func rootOwnedVolumes(serveVNC bool) map[string]string {
 	if !serveVNC {
-		return globalVolumesMap
+		return rootOwnedVolumesMap
 	}
-	globals := maps.Clone(globalVolumesMap)
-	globals["ccbox-apps"] = install.AppsRoot // ccboxtools installs the GUI app here at start
-	return globals
+	volumeMap := maps.Clone(rootOwnedVolumesMap)
+	volumeMap["ccbox-apps"] = install.AppsRoot // ccboxtools installs the GUI app here at start
+	return volumeMap
 }
 
 // cacheVolumeSuffix tails every cache volume's name, keeping it clear of a same-named mask volume

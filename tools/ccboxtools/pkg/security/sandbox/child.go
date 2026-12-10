@@ -13,18 +13,19 @@ import (
 
 const readyTimeout = time.Minute
 
-// ForkChild runs the boot install as the workload user and waits for readiness.
+// ForkChild completes shared package installation under restricted root before
+// boot continues.
 func ForkChild(ctx context.Context) error {
 	ready, err := handshake.New()
 	if err != nil {
 		return err
 	}
 	defer ready.Close()
-	argv, err := cmdgen.SelfArgv("sandbox", "child")
+	argv, err := cmdgen.SelfArgv("child", "install")
 	if err != nil {
 		return err
 	}
-	cmd, err := IsolatedCmd(ctx, argv...)
+	cmd, err := RestrictedRootCmd(ctx, argv...)
 	if err != nil {
 		return err
 	}

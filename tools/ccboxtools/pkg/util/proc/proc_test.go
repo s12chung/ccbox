@@ -130,6 +130,12 @@ func TestVerifyUnprivileged(t *testing.T) {
 	}
 }
 
+func TestVerifyUnprivileged_RootRefusesSupplementaryGroup(t *testing.T) {
+	err := VerifyUnprivileged(&Status{Groups: []int{0}}, 0, 0)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "want no supplementary groups")
+}
+
 func TestCapSet_IsZero(t *testing.T) {
 	assert.True(t, CapSet{}.IsZero())
 	assert.False(t, CapSet{Lo: 0x2011c0}.IsZero())

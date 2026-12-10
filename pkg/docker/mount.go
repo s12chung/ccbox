@@ -6,16 +6,22 @@ import (
 )
 
 // ensureMounts creates each volume mount's named volume, so the run's mounts resolve,
-// chowning fresh volumes' roots to the container user in one batch — mask volumes hold
-// content the run owns. Binds need no ensuring.
+// chowning each fresh volume's root to its owner — mask volumes hold content the run owns.
 func ensureMounts(ctxD *dock.CtxD, imageTag, projectDir string, mounts []Mount) error {
-	vols := make([]dock.OwnedVolume, 0, len(mounts))
+	batches := map[dock.Ownership][]dock.OwnedVolume{}
 	for _, mount := range mounts {
 		if v, ok := mount.(Volume); ok {
-			vols = append(vols, dock.OwnedVolume{Name: v.name, Labels: v.labels(projectDir)})
+			ownership := v.defaultedOwnership()
+			batches[ownership] = append(batches[ownership],
+				dock.OwnedVolume{Name: v.name, Labels: v.labels(projectDir)})
 		}
 	}
-	return dock.EnsureOwnedVolumes(ctxD, imageTag, containerUID, vols)
+	for ownership, vols := range batches {
+		if err := dock.EnsureOwnedVolumes(ctxD, imageTag, ownership, vols); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mountSpecs renders each mount, in slice order, for the HostConfig.
@@ -58,11 +64,12 @@ func (b Bind) spec() string {
 }
 
 // Volume mounts a named volume at a container path — project-scoped unless Global; a fresh
-// volume's root is chowned to the container user at ensureMounts.
+// volume's root is chowned to its owner at ensureMounts.
 type Volume struct {
 	name      string
 	container string
 	global    bool
+	ownership *dock.Ownership
 }
 
 // NewVolume mounts the named volume at container.
@@ -74,6 +81,20 @@ func NewVolume(name, container string) Volume {
 func (v Volume) Global() Volume {
 	v.global = true
 	return v
+}
+
+// OwnedBy assigns the uid and gid used for a fresh volume's root.
+func (v Volume) OwnedBy(uid, gid string) Volume {
+	ownership := dock.Ownership{UID: uid, GID: gid}
+	v.ownership = &ownership
+	return v
+}
+
+func (v Volume) defaultedOwnership() dock.Ownership {
+	if v.ownership != nil {
+		return *v.ownership
+	}
+	return dock.Ownership{UID: containerUID, GID: containerGID}
 }
 
 func (v Volume) spec() string { return v.name + ":" + v.container }
@@ -99,12 +120,16 @@ func (v Volume) labels(projectDir string) map[string]string {
 	return mergeempty.Map(volumeLabels(), scopedLabels)
 }
 
-// containerUID is the unprivileged in-container user (Dockerfile: useradd --uid 1000).
-const containerUID = "1000"
+// containerUID and containerGID are the unprivileged in-container identity
+// (Dockerfile: useradd --uid 1000).
+const (
+	containerUID = "1000"
+	containerGID = "1000"
+)
 
 // tmpfsOpts makes a masked dir's tmpfs writable+executable by the container user, so masked
 // build outputs (e.g. dist/) can be written and run — Docker's default is root-owned noexec.
-const tmpfsOpts = "uid=" + containerUID + ",gid=" + containerUID + ",exec"
+const tmpfsOpts = "uid=" + containerUID + ",gid=" + containerGID + ",exec"
 
 func tmpfsMap(paths []string) map[string]string {
 	tmpfs := make(map[string]string, len(paths))

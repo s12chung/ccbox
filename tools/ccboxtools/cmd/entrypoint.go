@@ -15,7 +15,7 @@ var entrypointCmd = &cobra.Command{
 		if err := rootCmd.PersistentPreRunE(cmd, args); err != nil {
 			return err
 		}
-		return identity.Verify(cmd.Context(), proxy.Proxied())
+		return identity.VerifyEntrypoint(cmd.Context(), proxy.Proxied())
 	},
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return entrypoint.Run(cmd.Context(), vncInfo)

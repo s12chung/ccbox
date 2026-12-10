@@ -53,26 +53,10 @@ func Load() *pkginfo.VNCInfo {
 
 const fileMode os.FileMode = 0o644
 
-// Install installs the session's GUI app and writes its menu entry. The
-// session's XDG autostart waits out the download rather than racing it.
-func Install(ctx context.Context, guiApp pkginfo.GUIPkgInfo) error {
-	if err := writeDesktopEntry(guiApp); err != nil {
-		return fmt.Errorf("guiapp: write %s menu entry: %w", guiApp.Name, err)
-	}
-	pkgDir, err := appPkgDir(guiApp)
-	if err != nil {
-		return err
-	}
-	if err := pkgDir.Settle(ctx); err != nil {
-		return fmt.Errorf("guiapp: %w", err)
-	}
-	return nil
-}
-
-// writeDesktopEntry writes the app's menu entry under the home's applications
+// WriteDesktopEntry writes the app's menu entry under the home's applications
 // dir, overwriting any stale copy — ~/.local is a per-project volume at runtime,
 // so a start-time write lands where the session reads it.
-func writeDesktopEntry(info pkginfo.GUIPkgInfo) error {
+func WriteDesktopEntry(info pkginfo.GUIPkgInfo) error {
 	if info.DesktopName == "" {
 		return nil
 	}
@@ -103,7 +87,7 @@ func Autostart(ctx context.Context, guiApp pkginfo.GUIPkgInfo) error {
 // HoldExec holds the GUI app's linked version across syscall.Exec: the exec'd
 // session inherits the hold, keeping the version from its install to the app's launch.
 func HoldExec(guiApp pkginfo.GUIPkgInfo) error {
-	pkgDir, err := appPkgDir(guiApp)
+	pkgDir, err := PkgDir(guiApp)
 	if err != nil {
 		return err
 	}
@@ -111,7 +95,7 @@ func HoldExec(guiApp pkginfo.GUIPkgInfo) error {
 }
 
 func launch(ctx context.Context, guiApp pkginfo.GUIPkgInfo, wait bool, args []string) error {
-	pkgDir, err := appPkgDir(guiApp)
+	pkgDir, err := PkgDir(guiApp)
 	if err != nil {
 		return err
 	}
@@ -170,9 +154,9 @@ func logLaunch(name string) {
 	}
 }
 
-// appPkgDir is the GUI app's install under the apps root, at the config's version
+// PkgDir is the GUI app's install under the apps root, at the config's version
 // ask: the boot's install settles it, the exec entry points launch its bin link.
-func appPkgDir(guiApp pkginfo.GUIPkgInfo) (install.PkgDir, error) {
+func PkgDir(guiApp pkginfo.GUIPkgInfo) (install.PkgDir, error) {
 	config, err := pkginfo.RunConfigFromEnv()
 	if err != nil {
 		return install.PkgDir{}, fmt.Errorf("guiapp: %w", err)

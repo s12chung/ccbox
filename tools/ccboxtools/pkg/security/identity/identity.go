@@ -14,14 +14,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/s12chung/firm"
+	"github.com/s12chung/firm/rule"
+
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/cbpf"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/kernel"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/permsutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/proc"
 )
 
 const (
-	ccboxUID = 1000 // the unprivileged identity every start lands on, matching the image's useradd
-	ccboxGID = 1000 // its group, matching the image's groupadd
+	ccboxID = 1000 // the unprivileged UID and GID every start lands on, matching the image's useradd/groupadd
 
 	capKill     = 5
 	capSetGID   = 6
@@ -45,6 +48,9 @@ const (
 
 	setprivBin     = "setpriv" // runs the drop
 	privilegedPATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+	clisRoot = "/opt/ccbox/clis"
+	appsRoot = "/opt/ccbox/apps"
 )
 
 // capNames names each budgeted cap bit, in the form docker's CapAdd takes.
@@ -93,12 +99,15 @@ func budgetCapNames(caps uint64) []string {
 	return names
 }
 
-// Verify proves the privileged boot's root budget and seccomp posture.
-func Verify(ctx context.Context, isProxied bool) error {
+// VerifyEntrypoint proves the privileged boot's root budget and seccomp posture.
+func VerifyEntrypoint(ctx context.Context, isProxied bool) error {
 	if err := verifyPrivilegedPATH(); err != nil {
 		return err
 	}
-	return verifyBootRequirements(ctx, isProxied)
+	if err := verifyBootRequirements(ctx, isProxied); err != nil {
+		return err
+	}
+	return verifyInstallRoots()
 }
 
 // Harden lays down the root-only hardening while the budget holds — the
@@ -152,6 +161,26 @@ func verifyBootRequirements(ctx context.Context, isProxied bool) error {
 	return verifyUserNSDenied(ctx)
 }
 
+var installRootsValidator = firm.Fields[permsutil.PathPerms](firm.RuleMap{
+	"UID":             {rule.Equal[uint32]{To: 0}},
+	"GID":             {rule.Equal[uint32]{To: 0}},
+	"IsGroupWritable": {rule.Equal[bool]{To: false}},
+	"IsWorldWritable": {rule.Equal[bool]{To: false}},
+})
+
+func verifyInstallRoots() error {
+	for _, path := range []string{clisRoot, appsRoot} {
+		perms, err := permsutil.NewPathPerms(path)
+		if err != nil {
+			return fmt.Errorf("installation root %s: %w", path, err)
+		}
+		if err := installRootsValidator.ValidateAny(perms).ToNil(); err != nil {
+			return fmt.Errorf("installation root %s: %w", path, err)
+		}
+	}
+	return nil
+}
+
 // probeUnshare is the userNS proof's unshare probe — a var so tests can stub it.
 var probeUnshare = kernel.UnshareUserNS
 
@@ -195,12 +224,16 @@ func verifyUserNSDenied(ctx context.Context) error {
 var readStatus = proc.ReadStatus
 
 // VerifyAndResetDrop proves the drop and resets HOME to it.
-func VerifyAndResetDrop() error {
+func VerifyAndResetDrop(isRoot bool) error {
 	st, err := readStatus()
 	if err != nil {
 		return err
 	}
-	if err := proc.VerifyDrop(st, ccboxUID, ccboxGID); err != nil {
+	id := ccboxID
+	if isRoot {
+		id = 0
+	}
+	if err := proc.VerifyDrop(st, id, id); err != nil {
 		return err
 	}
 	return resetHomeCache()

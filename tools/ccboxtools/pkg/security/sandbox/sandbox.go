@@ -18,6 +18,7 @@ const (
 	ccboxBin = "/usr/local/bin/ccboxtools"
 
 	dropUser   = "ccbox" // the image's unprivileged user (1000)
+	rootUser   = "0"
 	unshareBin = "unshare"
 	// dropHome is the drop target's home — the boot's env says HOME=/root, a dir
 	// the dropped process can't even enter.
@@ -37,7 +38,7 @@ func Drop(argv []string) error {
 	return (cmdgen.SyscallCmd{Bin: chain[0], Args: chain[1:]}).Run()
 }
 
-var isolationPrefix = []string{
+var namespacePrefix = []string{
 	unshareBin,
 	"--pid", "--fork", // argv runs as the new namespace's first process — its /proc shows it alone
 	"--mount-proc",          // the fresh procfs over /proc — the container's shows every session
@@ -45,12 +46,21 @@ var isolationPrefix = []string{
 	"--propagation=private", // the session's mounts don't propagate to or from the host
 	"--kill-child",          // killing the exec kills the session with it
 	"--",
-	ccboxBin, "drop", "--",
 }
 
 // IsolatedArgv wraps argv as an isolated, dropped process, entering the egress wall when enabled.
 func IsolatedArgv(argv ...string) []string {
-	argv = slices.Concat(isolationPrefix, argv)
+	return isolatedArgv(slices.Concat([]string{ccboxBin, "drop", "--"}, argv))
+}
+
+// RestrictedRootArgv wraps argv in the same namespaces while retaining uid/gid 0
+// under the shared irreversible credential policy.
+func RestrictedRootArgv(argv ...string) []string {
+	return isolatedArgv(identity.Drop(rootUser, argv...))
+}
+
+func isolatedArgv(argv []string) []string {
+	argv = slices.Concat(namespacePrefix, argv)
 	if proxy.Proxied() {
 		argv = append(proxy.NetworkChain(), argv...)
 	}
@@ -64,4 +74,10 @@ func IsolatedCmd(ctx context.Context, argv ...string) (*exec.Cmd, error) {
 	// the drop changes credentials only — the env still says HOME=/root
 	cmd.Env = append(slices.Clone(os.Environ()), "HOME="+dropHome)
 	return cmd, nil
+}
+
+// RestrictedRootCmd returns a root-retaining isolated command wired to stdio.
+func RestrictedRootCmd(ctx context.Context, argv ...string) (*exec.Cmd, error) {
+	argv = RestrictedRootArgv(argv...)
+	return cmdgen.Stdio(ctx, argv[0], argv[1:]...), nil
 }

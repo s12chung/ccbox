@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,6 +74,8 @@ func packTar(t *testing.T, entries []tarEntry) []byte {
 	return buf.Bytes()
 }
 
+func archiveMode(mode fs.FileMode) fs.FileMode { return mode.Perm() }
+
 func TestExtract(t *testing.T) {
 	entries := []tarEntry{
 		{name: "app/exec", mode: 0o644, body: "exec"},
@@ -82,15 +85,21 @@ func TestExtract(t *testing.T) {
 		{name: "app/bin/agy", link: "../exec"},
 	}
 
+	modePolicy := func(mode fs.FileMode) fs.FileMode {
+		if mode.IsDir() {
+			return 0o750
+		}
+		return 0o640
+	}
 	dir := t.TempDir()
-	require.NoError(t, Extract(dir, bytes.NewReader(packTar(t, entries))))
+	require.NoError(t, Extract(dir, bytes.NewReader(packTar(t, entries)), modePolicy))
 
 	body, err := os.ReadFile(filepath.Join(dir, "app", "exec")) //nolint:gosec // test fixture path
 	require.NoError(t, err)
 	assert.Equal(t, "exec", string(body))
-	// the file's packed perms survive — the extraction chmods past the umask
-	assert.Equal(t, 0o600, int(stat(t, filepath.Join(dir, "app", "secret")).Mode().Perm()))
-	assert.True(t, stat(t, filepath.Join(dir, "app", "resources")).IsDir(), "dir entry placed")
+	assert.Equal(t, os.FileMode(0o640), stat(t, filepath.Join(dir, "app", "exec")).Mode().Perm())
+	assert.Equal(t, os.FileMode(0o640), stat(t, filepath.Join(dir, "app", "secret")).Mode().Perm())
+	assert.Equal(t, os.FileMode(0o750), stat(t, filepath.Join(dir, "app", "resources")).Mode().Perm())
 	stat(t, filepath.Join(dir, "app", "resources", "app.ico"))
 
 	link, err := os.Readlink(filepath.Join(dir, "app", "bin", "agy"))
@@ -98,7 +107,7 @@ func TestExtract(t *testing.T) {
 	assert.Equal(t, "../exec", link)
 
 	t.Run("bad tar", func(t *testing.T) {
-		err := Extract(t.TempDir(), bytes.NewReader(bytes.Repeat([]byte("x"), 512)))
+		err := Extract(t.TempDir(), bytes.NewReader(bytes.Repeat([]byte("x"), 512)), archiveMode)
 		assert.ErrorContains(t, err, "invalid tar header")
 	})
 }
@@ -133,7 +142,7 @@ func TestExtract_Escape(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			err := Extract(dir, bytes.NewReader(packTar(t, tt.entries)))
+			err := Extract(dir, bytes.NewReader(packTar(t, tt.entries)), archiveMode)
 			require.ErrorContains(t, err, tt.wantErr)
 
 			placed, err := os.ReadDir(dir)

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/permsutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/proc"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/seccomputil"
 )
@@ -47,18 +48,18 @@ func TestBudgetCapNames_RefusesUnnamedBit(t *testing.T) {
 		"a budgeted bit without a name would silently shrink the host's CapAdd")
 }
 
-func TestVerify_RefusesNonRootBoot(t *testing.T) {
+func TestVerifyEntrypoint_RefusesNonRootBoot(t *testing.T) {
 	t.Setenv("PATH", privilegedPATH)
 	for _, isProxied := range []bool{false, true} {
-		err := Verify(t.Context(), isProxied)
+		err := VerifyEntrypoint(t.Context(), isProxied)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "requires root")
 	}
 }
 
-func TestVerify_RefusesUnsafePATHFirst(t *testing.T) {
+func TestVerifyEntrypoint_RefusesUnsafePATHFirst(t *testing.T) {
 	t.Setenv("PATH", "/home/ccbox/.local/bin:"+privilegedPATH)
-	err := Verify(t.Context(), false)
+	err := VerifyEntrypoint(t.Context(), false)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "privileged PATH must start with")
@@ -87,6 +88,39 @@ func TestVerifyPrivilegedPATH(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+		})
+	}
+}
+
+func TestInstallRootsValidator(t *testing.T) {
+	tests := []struct {
+		name    string
+		uid     uint32
+		gid     uint32
+		mode    os.FileMode
+		wantErr string
+	}{
+		{"safe", 0, 0, 0o755, ""},
+		{"uid", 1000, 0, 0o755, "UID"},
+		{"gid", 0, 1000, 0o755, "GID"},
+		{"group writable", 0, 0, 0o775, "IsGroupWritable"},
+		{"world writable", 0, 0, 0o757, "IsWorldWritable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			perms := permsutil.PathPerms{
+				UID:             tt.uid,
+				GID:             tt.gid,
+				IsGroupWritable: tt.mode&0o020 != 0,
+				IsWorldWritable: tt.mode&0o002 != 0,
+			}
+
+			err := installRootsValidator.ValidateAny(perms).ToNil()
+			if tt.wantErr == "" {
+				assert.Nil(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tt.wantErr)
 		})
 	}
 }
@@ -175,7 +209,7 @@ func TestVerifyAndResetDrop_ResetsHome(t *testing.T) {
 	}
 	t.Cleanup(func() { readStatus = proc.ReadStatus })
 
-	require.NoError(t, VerifyAndResetDrop())
+	require.NoError(t, VerifyAndResetDrop(false))
 
 	u, err := user.Current()
 	require.NoError(t, err)
@@ -190,11 +224,39 @@ func TestVerifyAndResetDrop_RefusesFailedDrop(t *testing.T) {
 	}
 	t.Cleanup(func() { readStatus = proc.ReadStatus })
 
-	err := VerifyAndResetDrop()
+	err := VerifyAndResetDrop(false)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "want uid 1000")
 	assert.Equal(t, "/root", os.Getenv("HOME"))
+}
+
+func TestVerifyAndResetDrop_RootResetsHome(t *testing.T) {
+	t.Setenv("HOME", "/unexpected")
+	readStatus = func() (*proc.Status, error) {
+		return &proc.Status{NoNewPrivs: true}, nil
+	}
+	t.Cleanup(func() { readStatus = proc.ReadStatus })
+
+	require.NoError(t, VerifyAndResetDrop(true))
+
+	u, err := user.Current()
+	require.NoError(t, err)
+	assert.Equal(t, u.HomeDir, os.Getenv("HOME"))
+}
+
+func TestVerifyAndResetDrop_RootRefusesFailedDrop(t *testing.T) {
+	t.Setenv("HOME", "/unexpected")
+	readStatus = func() (*proc.Status, error) {
+		return &proc.Status{UID: [4]int{1000, 1000, 1000, 1000}, NoNewPrivs: true}, nil
+	}
+	t.Cleanup(func() { readStatus = proc.ReadStatus })
+
+	err := VerifyAndResetDrop(true)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "want uid 0")
+	assert.Equal(t, "/unexpected", os.Getenv("HOME"))
 }
 
 func TestDropFilterNames_IsSubsetOfBootProfile(t *testing.T) {

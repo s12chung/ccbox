@@ -18,7 +18,7 @@ var sandboxCmd = &cobra.Command{
 		if err := rootCmd.PersistentPreRunE(cmd, args); err != nil {
 			return err
 		}
-		if err := identity.VerifyAndResetDrop(); err != nil {
+		if err := identity.VerifyAndResetDrop(false); err != nil {
 			return err
 		}
 		if proxy.Proxied() {
@@ -26,12 +26,6 @@ var sandboxCmd = &cobra.Command{
 		}
 		return nil
 	},
-}
-
-var sandboxChildCmd = &cobra.Command{
-	Use:   "child",
-	Short: "Validate the sandbox, then run the boot's main work",
-	RunE:  func(cmd *cobra.Command, _ []string) error { return entrypoint.RunChild(cmd.Context()) },
 }
 
 var sandboxExecCmd = cmdWithExec(cmdWithExecParams{
@@ -43,9 +37,7 @@ var sandboxExecCmd = cmdWithExec(cmdWithExecParams{
 var sandboxDesktopCmd = &cobra.Command{
 	Use:   "desktop",
 	Short: "Exec the dropped desktop session",
-	RunE: func(cmd *cobra.Command, _ []string) error {
-		return entrypoint.ExecDesktop(cmd.Context(), vncInfo)
-	},
+	RunE:  func(_ *cobra.Command, _ []string) error { return entrypoint.ExecDesktop(vncInfo) },
 }
 
-func init() { sandboxCmd.AddCommand(sandboxChildCmd, sandboxExecCmd, sandboxDesktopCmd) }
+func init() { sandboxCmd.AddCommand(sandboxExecCmd, sandboxDesktopCmd) }

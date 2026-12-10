@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/installutil"
 )
 
 // Deb installs a packaged download: the deb carries the whole app tree — exec,
@@ -43,7 +45,7 @@ func (d Deb) Install(ctx context.Context, dir string, deb io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("extract deb: %w: %s", err, out)
 	}
-	return nil
+	return installutil.NormalizeTree(dir)
 }
 
 // RelBin is the executable's path inside the extracted tree.

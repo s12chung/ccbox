@@ -68,10 +68,10 @@ func TestLoad(t *testing.T) {
 	})
 }
 
-func TestAppPkgDir(t *testing.T) {
+func TestPkgDir(t *testing.T) {
 	setVersionAsk(t, "1.2.3")
 
-	pkgDir, err := appPkgDir(debInfo)
+	pkgDir, err := PkgDir(debInfo)
 
 	require.NoError(t, err)
 	assert.Equal(t, install.AppsRoot, pkgDir.Root)
@@ -79,7 +79,7 @@ func TestAppPkgDir(t *testing.T) {
 	assert.Equal(t, "1.2.3", pkgDir.Version, "the config's ask lands on the pkgDir")
 }
 
-func TestAppPkgDir_NoVersionAsk_Fails(t *testing.T) {
+func TestPkgDir_NoVersionAsk_Fails(t *testing.T) {
 	// the boot fails closed on a GUI app without its version ask
 	tests := []struct {
 		name, config, wantErr string
@@ -91,7 +91,7 @@ func TestAppPkgDir_NoVersionAsk_Fails(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(pkginfo.RunConfigEnvVar, tt.config)
 
-			_, err := appPkgDir(debInfo)
+			_, err := PkgDir(debInfo)
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.wantErr)
@@ -99,23 +99,22 @@ func TestAppPkgDir_NoVersionAsk_Fails(t *testing.T) {
 	}
 }
 
-func TestInstall_Errors(t *testing.T) {
-	// a HOME that can't hold the menu entry fails the install, erroring the boot
+func TestWriteDesktopEntry_Errors(t *testing.T) {
+	// a HOME that can't hold the menu entry fails desktop setup
 	home := filepath.Join(t.TempDir(), "home")
 	require.NoError(t, os.WriteFile(home, nil, fileMode)) // a file, not a dir
 	t.Setenv("HOME", home)
 
-	err := Install(t.Context(), debInfo)
+	err := WriteDesktopEntry(debInfo)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "write app menu entry")
 }
 
 func TestWriteDesktopEntry(t *testing.T) {
 	t.Run("writes branded entry", func(t *testing.T) {
 		home := testutil.Home(t)
 
-		require.NoError(t, writeDesktopEntry(debInfo))
+		require.NoError(t, WriteDesktopEntry(debInfo))
 
 		path := filepath.Join(home, ".local", "share", "applications", "app.desktop")
 		body, err := os.ReadFile(path) //nolint:gosec // test fixture path
@@ -130,7 +129,7 @@ func TestWriteDesktopEntry(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), installutil.DirMode))
 		require.NoError(t, os.WriteFile(path, []byte("stale"), fileMode))
 
-		require.NoError(t, writeDesktopEntry(debInfo))
+		require.NoError(t, WriteDesktopEntry(debInfo))
 
 		body, err := os.ReadFile(path) //nolint:gosec // test fixture path
 		require.NoError(t, err)
@@ -142,7 +141,7 @@ func TestWriteDesktopEntry(t *testing.T) {
 		info := debInfo
 		info.DesktopName = ""
 
-		require.NoError(t, writeDesktopEntry(info))
+		require.NoError(t, WriteDesktopEntry(info))
 
 		_, err := os.Stat(filepath.Join(home, ".local"))
 		assert.ErrorIs(t, err, os.ErrNotExist)
