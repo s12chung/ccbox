@@ -1,12 +1,15 @@
 package cfg
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/s12chung/ccbox/pkg/cfg/expand"
 	"github.com/s12chung/ccbox/pkg/kit/globkit"
@@ -107,8 +110,23 @@ type Proxy struct {
 
 // Images pins the Dockerfile.tmpl's FROM image refs
 type Images struct {
-	Base string // the base stage's ref — debian's trixie snapshot slim
-	Mise string // the mise stage's ref — ghcr.io/jdx/mise's release tag
+	Base string `yaml:"base"` // the base stage's ref — debian's trixie snapshot slim
+	Mise string `yaml:"mise"` // the mise stage's ref — ghcr.io/jdx/mise's release tag
+}
+
+type imagesConfig struct {
+	Images Images `yaml:"images"`
+}
+
+// ImagesYAML renders image pins as a config section.
+func ImagesYAML(images Images) (string, error) {
+	var out bytes.Buffer
+	encoder := yaml.NewEncoder(&out)
+	encoder.SetIndent(2)
+	if err := encoder.Encode(imagesConfig{Images: images}); err != nil {
+		return "", err
+	}
+	return strings.TrimRight(out.String(), "\n"), nil
 }
 
 // ProjectDir is the project dir the config was loaded from

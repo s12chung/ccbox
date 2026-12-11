@@ -10,6 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
+	"github.com/s12chung/ccbox/pkg/dockerfile"
 	"github.com/s12chung/ccbox/pkg/kit/globkit"
 	"github.com/s12chung/ccbox/pkg/models/provider"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
@@ -143,4 +144,29 @@ func aliasSections() []printutil.Section {
 	)
 }
 
-func init() { configCmd.AddCommand(configInitCmd, configAliasesCmd) }
+var configImagesCmd = &cobra.Command{
+	Use:   "images",
+	Short: "Manage the devbox build images",
+}
+
+var configImagesLatestCmd = &cobra.Command{
+	Use:   "latest",
+	Short: "Print the latest image pins as config YAML",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		images, err := dockerfile.LatestImages(cmd.Context())
+		if err != nil {
+			return err
+		}
+		out, err := cfg.ImagesYAML(images)
+		if err != nil {
+			return err
+		}
+		log.Info(out)
+		return nil
+	},
+}
+
+func init() {
+	configImagesCmd.AddCommand(configImagesLatestCmd)
+	configCmd.AddCommand(configInitCmd, configImagesCmd, configAliasesCmd)
+}

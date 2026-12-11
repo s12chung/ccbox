@@ -20,6 +20,15 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
 )
 
+func TestImagesYAML(t *testing.T) {
+	out, err := ImagesYAML(testImages)
+	require.NoError(t, err)
+	assert.Equal(t,
+		"images:\n  base: debian:trixie-20250113-slim\n  mise: ghcr.io/jdx/mise:2026.10.12",
+		out,
+	)
+}
+
 func TestConfig_ProjectDir(t *testing.T) {
 	dir := t.TempDir()
 	useHome(t) // no user file
