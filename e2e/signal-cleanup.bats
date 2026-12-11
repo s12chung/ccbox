@@ -24,17 +24,17 @@ teardown() {
 }
 
 @test "SIGTERM during boot removes the devbox" {
-    local bin="${BIN:-dist/ccbox}" project_dir cli out status
+    local bin="${BIN:-dist/ccbox}" project_dir cli out status i
     project_dir="$(pwd -P)"
     cli="$("$bin" config | awk '$1 == "cli:" { split($2, ref, "@"); print ref[1]; exit }')"
     [ -n "$cli" ]
 
     # Hold a flock inside the shared CLI volume so the devbox can't become ready
     lock_name="ccbox-test-boot-lock-$BATS_TEST_NUMBER-$$"
-    docker run -d --name "$lock_name" --volume ccbox-clis:/opt/ccbox/clis \
+    docker run -d --name "$lock_name" --user root --volume ccbox-clis:/opt/ccbox/clis \
         --entrypoint sh "$image" -c \
         "exec flock /opt/ccbox/clis/$cli.lock -c 'echo locked; sleep 120'" >/dev/null
-    for _ in $(seq 1 100); do
+    for ((i = 0; i < 100; i++)); do
         [ "$(docker logs "$lock_name" 2>&1)" = "locked" ] && break
         sleep 0.05
     done
@@ -49,7 +49,7 @@ teardown() {
     exec_pid=$!
 
     # Wait until Docker reports the blocked, not-yet-ready devbox as running (running is default for docker ps)
-    for _ in $(seq 1 400); do
+    for ((i = 0; i < 400; i++)); do
         devbox_name="$(docker ps --filter "label=ccbox.project=$project_dir" --format '{{.Names}}' | head -1)"
         [ -n "$devbox_name" ] && break
         kill -0 "$exec_pid" 2>/dev/null || break
@@ -68,7 +68,7 @@ teardown() {
     [ "$status" -eq 0 ] || [ "$status" -eq 143 ]
 
     # See if the devbox is cleaned up after SIGTERM
-    for _ in $(seq 1 200); do
+    for ((i = 0; i < 200; i++)); do
         ! docker inspect "$devbox_name" >/dev/null 2>&1 && return 0
         sleep 0.05
     done

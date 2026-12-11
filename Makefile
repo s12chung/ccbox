@@ -44,9 +44,9 @@ test.manual:
 	$(BIN) exec bats e2e/manual/
 
 docker.test: build
-	$(MAKE) test
+	make test
 	bats e2e/*.bats
-	@if [ "$$(uname -s)" = Darwin ]; then $(MAKE) test.manual; fi # Just run on my local
+	@if [ "$$(uname -s)" = Darwin ]; then make test.manual; fi # Just run on my local
 
 VM_NAME ?= ccbox-e2e
 vm.create:
@@ -56,7 +56,7 @@ vm.test.run:
 	docker ps -aq | xargs -r docker rm -f
 	docker volume prune -af
 	docker network prune -f
-	$(MAKE) docker.test
+	make docker.test
 
 vm.test: VM_COMMAND = make vm.test.run
 vm.shell: VM_COMMAND = exec bash -i
