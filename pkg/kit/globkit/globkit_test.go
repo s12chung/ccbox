@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gobwas/glob"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -104,7 +103,7 @@ func TestWalkMatches(t *testing.T) {
 			"deep/.env", "deep/.env.local",
 			"deep/secrets/notes.txt", "deep/secrets/readme.txt", "deep/secrets/config.yaml",
 		)
-		matchers := make([]glob.Glob, len(globs))
+		matchers := make([]Matcher, len(globs))
 		for i, g := range globs {
 			matchers[i] = DoubleStarRooted(g)
 		}

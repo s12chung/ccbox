@@ -70,7 +70,7 @@ func Build(ctx context.Context, contextFS fs.FS, o BuildOptions) error {
 		Exports: []client.ExportEntry{{Type: client.ExporterDocker, Attrs: map[string]string{}}},
 	}}
 
-	_, buildErr := build.Build(ctx, nodes, opts, dockerutil.NewClient(dockerCli), confutil.NewConfig(dockerCli), printer)
+	_, buildErr := build.Build(ctx, nodes, opts, dockerutil.NewClient(dockerCli), confutil.NewConfig(dockerCli), printer, nil)
 	// Wait drains the progress stream; surface its error only if the build itself passed.
 	if waitErr := printer.Wait(); buildErr == nil {
 		buildErr = waitErr

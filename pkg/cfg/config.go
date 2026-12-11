@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gobwas/glob"
-
 	"github.com/s12chung/ccbox/pkg/cfg/expand"
 	"github.com/s12chung/ccbox/pkg/kit/globkit"
 	"github.com/s12chung/ccbox/pkg/models/cli"
@@ -184,8 +182,8 @@ func (c *Config) VolumeMasksAbsent() []string {
 	return slicex.Minus(c.VolumeMasks, osutil.DirsPresent(c.projectDir, c.VolumeMasks))
 }
 
-func (c *Config) readOnlyGlobsMatchers() []glob.Glob {
-	globs := make([]glob.Glob, 0, len(c.ReadOnlyGlobs))
+func (c *Config) readOnlyGlobsMatchers() []globkit.Matcher {
+	globs := make([]globkit.Matcher, 0, len(c.ReadOnlyGlobs))
 	for _, g := range c.ReadOnlyGlobs {
 		globs = append(globs, globkit.DoubleStarRooted(g))
 	}

@@ -163,6 +163,10 @@ linters:
     # golangci has its own rules to ignore certain lint rules. See `golangci-lint run --help`.
     generated: lax
     rules:
+      # explicit embedded fields keep composite literals stable across Go versions
+      - text: "embedlit:"
+        linters:
+          - modernize
       # I like my zeros
       - text: "var-declaration: should drop = 0 from declaration of var"
         linters:

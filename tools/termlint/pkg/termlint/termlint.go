@@ -23,7 +23,7 @@ type term struct {
 
 	order    int
 	matcher  pattern.Matcher
-	includes []glob.Glob
+	includes []*glob.Pattern
 }
 
 type violation struct {
@@ -72,8 +72,8 @@ func compileTerms(terms []config.Term) ([]*term, error) {
 	return compiled, nil
 }
 
-func compileGlobs(patterns []string) ([]glob.Glob, error) {
-	globs := make([]glob.Glob, 0, len(patterns))
+func compileGlobs(patterns []string) ([]*glob.Pattern, error) {
+	globs := make([]*glob.Pattern, 0, len(patterns))
 	for _, pattern := range patterns {
 		compiled, err := glob.Compile(pattern, '/')
 		if err != nil {
@@ -84,7 +84,7 @@ func compileGlobs(patterns []string) ([]glob.Glob, error) {
 	return globs, nil
 }
 
-func scan(root string, extensions []string, excludes []glob.Glob, terms []*term) ([]violation, error) {
+func scan(root string, extensions []string, excludes []*glob.Pattern, terms []*term) ([]violation, error) {
 	gitDir := filepath.Join(root, ".git")
 	var violations []violation
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -102,7 +102,7 @@ func scan(root string, extensions []string, excludes []glob.Glob, terms []*term)
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if !slices.Contains(extensions, filepath.Ext(rel)) || slices.ContainsFunc(excludes, func(g glob.Glob) bool {
+		if !slices.Contains(extensions, filepath.Ext(rel)) || slices.ContainsFunc(excludes, func(g *glob.Pattern) bool {
 			return g.Match(rel)
 		}) {
 			return nil
@@ -140,7 +140,7 @@ func scanContent(path, content string, allTerms []*term) []violation {
 // lint everywhere; scoped terms lint when an include glob matches.
 func (t *term) appliesTo(path string) bool {
 	return len(t.includes) == 0 ||
-		slices.ContainsFunc(t.includes, func(g glob.Glob) bool { return g.Match(path) })
+		slices.ContainsFunc(t.includes, func(g *glob.Pattern) bool { return g.Match(path) })
 }
 
 // report groups violations by term, each group followed by its term's hint.
