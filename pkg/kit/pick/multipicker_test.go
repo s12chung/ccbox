@@ -3,7 +3,7 @@ package pick
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -99,7 +99,7 @@ func TestMultiPicker_UpdateEnterOnSubmitRow(t *testing.T) {
 	key(t, s, tea.KeyDown)
 	key(t, s, tea.KeyDown) // onto the submit row
 
-	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd, "submitting quits the program")
 	var picked []Item[testModel]
 	require.NoError(t, m.respond(&picked))
@@ -228,7 +228,7 @@ func TestMultiPicker_View(t *testing.T) {
 		"    Save to ~/.ccbox/mise.toml",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
-	}, trimmedLines(s.View()))
+	}, trimmedLines(s.View().Content))
 }
 
 func TestMultiPickerHeadless(t *testing.T) {

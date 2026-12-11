@@ -4,7 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -68,9 +69,9 @@ func TestRunner_View(t *testing.T) {
 	}, trimmedLines(view))
 }
 
-func key(t *testing.T, s *stackModel, k tea.KeyType) {
+func key(t *testing.T, s *stackModel, k rune) {
 	t.Helper()
-	s.Update(tea.KeyMsg{Type: k})
+	s.Update(tea.KeyPressMsg{Code: k})
 }
 
 // stack stacks the pickers under the chrome like a Runner, the top one taking the cursor
@@ -127,7 +128,7 @@ func TestStackModel_UpdateMovesAcrossModels(t *testing.T) {
 	key(t, s, tea.KeyDown)
 	assert.Equal(t, -1, s.focus)
 
-	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd, "submitting quits the program")
 }
 
@@ -163,23 +164,23 @@ func TestStackModel_UpdateEnterWithoutSubmitRow(t *testing.T) {
 	s := stack(RunnerOptions{Header: "pick one"}, p)
 
 	// enter on the item itself closes the run, its mark read back
-	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd, "the pick closes the run")
 	var choice testModel
 	require.NoError(t, p.respond(&choice))
 	assert.Equal(t, testModel{name: "no"}, choice)
 
 	s.models[0].cursor = 1
-	_, cmd = s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd = s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 	require.NoError(t, p.respond(&choice))
 	assert.Equal(t, testModel{name: "yes"}, choice)
 }
 
 func TestStackModel_UpdateCancelKeys(t *testing.T) {
-	for _, k := range []tea.KeyType{tea.KeyEsc, tea.KeyCtrlC} {
+	for _, k := range []tea.KeyPressMsg{{Code: tea.KeyEsc}, {Code: 'c', Mod: tea.ModCtrl}} {
 		s := stack(RunnerOptions{Header: "pick one", SubmitLabel: "Save"}, NewPicker(testModels("pi")))
-		_, cmd := s.Update(tea.KeyMsg{Type: k})
+		_, cmd := s.Update(k)
 		require.NotNil(t, cmd, k)
 		cmd() // run the cancel's cmd
 		assert.Len(t, s.done, 1, "%v: the cancel reaches Run through the cmd", k)
@@ -199,7 +200,7 @@ func TestStackModel_UpdateTracksWindowSize(t *testing.T) {
 func TestStackModel_View(t *testing.T) {
 	p1 := NewPicker(testModels("pi", "claude"))
 	p2 := NewPicker(testModels("opencode"))
-	view := stack(RunnerOptions{Header: "pick two", SubmitLabel: "save"}, p1, p2).View()
+	view := stack(RunnerOptions{Header: "pick two", SubmitLabel: "save"}, p1, p2).View().Content
 
 	// one chrome opens the run — the header over both pickers, a blank line
 	// between them — and one submit row closes it; every row carries the run's
@@ -220,6 +221,7 @@ func TestStackModel_View(t *testing.T) {
 
 // trimmedLines splits a placed view's lines, right-trimming the placed width
 func trimmedLines(view string) []string {
+	view = lipgloss.Sprint(view)
 	lines := strings.Split(strings.TrimSuffix(view, "\n"), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " ")

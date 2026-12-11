@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/moby/term"
 )
 
@@ -75,7 +75,7 @@ func (r Runner) Run(ptrs ...any) error {
 		return nil
 	}
 	s := &stackModel{opts: r.opts, models: r.pickers, done: make(chan struct{}, 1)}
-	p := tea.NewProgram(s, tea.WithInput(os.Stdin), tea.WithOutput(os.Stdout), tea.WithAltScreen())
+	p := tea.NewProgram(s, tea.WithInput(os.Stdin), tea.WithOutput(os.Stdout))
 	if _, err := p.Run(); err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (r Runner) Run(ptrs ...any) error {
 // View renders the run's view as Run would show it, without a terminal
 func (r Runner) View() string {
 	s := &stackModel{opts: r.opts, models: r.pickers}
-	return s.View()
+	return lipgloss.Sprint(s.View().Content)
 }
 
 // Picker is one question the Runner asks: its rows under the cursor, what
@@ -148,7 +148,7 @@ func (s *stackModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s.width, s.height = msg.Width, msg.Height
 	case quitMsg:
 		return s, tea.Quit
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if cmd := s.key(msg); cmd != nil {
 			return s, cmd
 		}
@@ -157,7 +157,7 @@ func (s *stackModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // key handles the run's keys; its cmd closes the run, nil keeps it open
-func (s *stackModel) key(msg tea.KeyMsg) tea.Cmd {
+func (s *stackModel) key(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		return s.cancel()
@@ -258,7 +258,7 @@ func (s *stackModel) submitRow() string {
 
 // View renders the chrome around the stacked pickers: indented 2 spaces, vertically
 // centered in the terminal.
-func (s *stackModel) View() string {
+func (s *stackModel) View() tea.View {
 	lines := make([]string, 0, 2+len(s.opts.Subtext))
 	lines = append(lines, strongStyle.Render(s.opts.Header))
 	if len(s.opts.Subtext) > 0 {
@@ -277,7 +277,9 @@ func (s *stackModel) View() string {
 	}
 	body += "\n\n" + lightStyle.Render("↑/↓ move • enter select • esc quit")
 	body = lipgloss.NewStyle().PaddingLeft(2).Render(body)
-	return lipgloss.Place(s.width, s.height, lipgloss.Left, lipgloss.Center, body)
+	view := tea.NewView(lipgloss.Place(s.width, s.height, lipgloss.Left, lipgloss.Center, body))
+	view.AltScreen = true
+	return view
 }
 
 func isTerminal(f *os.File) bool {

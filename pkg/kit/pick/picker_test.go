@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,7 +23,7 @@ func TestPicker_UpdateEnterSelects(t *testing.T) {
 	s := stack(RunnerOptions{Header: "pick one", SubmitLabel: "Save"}, p)
 	s.models[0].cursor = 1
 
-	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	assert.Nil(t, cmd, "marking doesn't quit; the submit row does")
 	assert.Equal(t, 1, single(t, p).selected)
 
@@ -39,7 +39,7 @@ func TestPicker_UpdateEnterOnSubmitRow(t *testing.T) {
 	key(t, s, tea.KeyDown)
 	key(t, s, tea.KeyDown) // onto the submit row
 
-	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := s.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd, "submitting quits the program")
 	var choice testModel
 	require.NoError(t, p.respond(&choice))
@@ -103,7 +103,7 @@ func TestPicker_View(t *testing.T) {
 		"    Save to ~/.ccbox/ccbox.yaml",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
-	}, trimmedLines(s.View()))
+	}, trimmedLines(s.View().Content))
 
 	// no subtext: the header flows straight into the blank line before the items
 	p = NewPicker(testModels("pi", "claude"))
@@ -116,7 +116,7 @@ func TestPicker_View(t *testing.T) {
 		"    Save to ~/.ccbox/ccbox.yaml",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
-	}, trimmedLines(stack(RunnerOptions{Header: header, SubmitLabel: submitLabel}, p).View()))
+	}, trimmedLines(stack(RunnerOptions{Header: header, SubmitLabel: submitLabel}, p).View().Content))
 
 	// a hinted model carries its gray note parenthesized after its name
 	p = NewPicker([]testModel{{name: "pi", hint: "earendil"}})
@@ -128,7 +128,7 @@ func TestPicker_View(t *testing.T) {
 		"    Save to ~/.ccbox/ccbox.yaml",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
-	}, trimmedLines(stack(RunnerOptions{Header: header, SubmitLabel: submitLabel}, p).View()))
+	}, trimmedLines(stack(RunnerOptions{Header: header, SubmitLabel: submitLabel}, p).View().Content))
 
 	// the block is placed in the terminal's size, left-aligned: the run's
 	// 2-space padding sits over every line's own indent — the rows' 2-space mark
@@ -138,7 +138,7 @@ func TestPicker_View(t *testing.T) {
 	s.models[0].cursor = 1
 	key(t, s, tea.KeyEnter) // mark claude
 	s.width, s.height = 40, 10
-	view := s.View()
+	view := lipgloss.Sprint(s.View().Content)
 	wantLeading := map[string]int{
 		"Select a harness CLI":               2,
 		"(set in ~/.ccbox/ccbox.yaml)":       2,

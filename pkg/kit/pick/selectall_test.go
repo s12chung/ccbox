@@ -3,7 +3,7 @@ package pick
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,7 +38,7 @@ func TestSelectAll_View(t *testing.T) {
 		"    Save",
 		"",
 		"  ↑/↓ move • enter select • esc quit",
-	}, trimmedLines(s.View()))
+	}, trimmedLines(s.View().Content))
 }
 
 func TestSelectAll_Render(t *testing.T) {
