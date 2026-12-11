@@ -18,7 +18,7 @@ import (
 
 const (
 	dirMode  os.FileMode = 0o755
-	fileMode os.FileMode = 0o644
+	fileMode os.FileMode = 0o600 // only owner has perms over the flock
 
 	// waitPoll spaces the lock wait's retries: the holders are container
 	// lifecycle operations, so the poll trades promptness for no blocking syscall

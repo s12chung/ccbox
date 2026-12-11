@@ -32,6 +32,7 @@ var (
 		"/proc/scsi",
 	}
 	maskedProcFiles = []string{
+		"/proc/interrupts",
 		"/proc/kcore",
 		"/proc/keys",
 		"/proc/latency_stats",
