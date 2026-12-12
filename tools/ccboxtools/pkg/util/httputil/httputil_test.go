@@ -2,12 +2,15 @@ package httputil
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -114,6 +117,21 @@ func TestGetOK(t *testing.T) {
 	})
 }
 
+func TestRequestOK_Head(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodHead, r.Method)
+		assert.Equal(t, "image/png", r.Header.Get("Accept"))
+		w.Header().Set("Content-Type", "image/png")
+	}))
+	defer srv.Close()
+
+	headers := http.Header{"Accept": {"image/png"}}
+	resp, err := RequestOK(t.Context(), srv.Client(), http.MethodHead, srv.URL, headers)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
+	assert.Equal(t, "image/png", resp.Header.Get("Content-Type"))
+}
+
 func TestBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/missing" {
@@ -138,7 +156,8 @@ func TestBodyLimit(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_, _ = w.Write([]byte("12345"))
+		_, err := w.Write([]byte("12345"))
+		assert.NoError(t, err)
 	}))
 	defer srv.Close()
 
@@ -151,7 +170,83 @@ func TestBodyLimit(t *testing.T) {
 	assert.Contains(t, err.Error(), srv.URL)
 
 	_, err = BodyLimit(t.Context(), nil, srv.URL+"/missing", nil, 5)
-	assert.ErrorContains(t, err, "404 Not Found")
+	require.ErrorContains(t, err, "404 Not Found")
+}
+
+func TestBodyLimit_StopsBeforeEOF(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, err := w.Write([]byte("12345"))
+		assert.NoError(t, err)
+		assert.NoError(t, http.NewResponseController(w).Flush())
+		<-r.Context().Done() // A chunked stream need not ever finish.
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	body, err := BodyLimit(ctx, nil, srv.URL, nil, 4)
+	require.ErrorContains(t, err, "4-byte limit")
+	assert.Contains(t, err.Error(), srv.URL)
+	assert.Nil(t, body)
+}
+
+func TestBodyLimit_Truncated(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "5")
+		_, err := w.Write([]byte("123"))
+		assert.NoError(t, err)
+	}))
+	defer srv.Close()
+
+	body, err := BodyLimit(t.Context(), nil, srv.URL, nil, 5)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	assert.Contains(t, err.Error(), srv.URL)
+	assert.Nil(t, body)
+}
+
+func TestReadBodyLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name, input string
+		limit       int
+	}{
+		{"empty", "", 0},
+		{"below limit", "abc", 4},
+		{"exact fit", "abc", 3},
+		{"unlimited", "abc", math.MaxInt},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			body, err := ReadBodyLimit(strings.NewReader(tt.input), tt.limit)
+			require.NoError(t, err)
+			assert.Equal(t, tt.input, string(body))
+		})
+	}
+}
+
+func TestReadBodyLimit_Oversized(t *testing.T) {
+	for _, tt := range []struct {
+		name, input string
+		limit       int
+	}{
+		{"zero limit", "abc", 0},
+		{"one byte over", "abcd", 3},
+		{"unread remainder", "abcdef", 3},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := strings.NewReader(tt.input)
+			body, err := ReadBodyLimit(r, tt.limit)
+			require.ErrorContains(t, err, "byte limit")
+			assert.Nil(t, body)
+			assert.Equal(t, tt.limit+1, len(tt.input)-r.Len())
+		})
+	}
+}
+
+func TestReadBodyLimit_ReadError(t *testing.T) {
+	wantErr := errors.New("read")
+	r := io.MultiReader(strings.NewReader("abc"), errorReadWriter{wantErr})
+	body, err := ReadBodyLimit(r, 3)
+	require.ErrorIs(t, err, wantErr)
+	assert.Nil(t, body)
 }
 
 type splitReadWriter struct {

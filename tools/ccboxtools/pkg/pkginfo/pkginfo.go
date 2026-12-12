@@ -38,6 +38,9 @@ const (
 	// ProxyMuxName is tinyproxy's tag in the container's shared log stream.
 	ProxyMuxName = "tinyproxy"
 
+	// ClipboardPort is the host image bridge's TCP port (CLIP on a phone keypad).
+	ClipboardPort = "2547"
+
 	// VNCPort is the desktop's fixed RFB listen — the bare server's start gate.
 	VNCPort = 5900
 

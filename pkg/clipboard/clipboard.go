@@ -12,13 +12,11 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
-const (
-	port        = "2547" // CLIP on a phone keypad
-	readTimeout = 5 * time.Second
-)
+const readTimeout = 5 * time.Second
 
 // A reader reports an empty or non-image clipboard as false or nil, without an error.
 type reader interface {
@@ -74,7 +72,7 @@ func serve(ctx context.Context, reader reader) error {
 		IdleTimeout:       30 * time.Second,
 	}
 
-	listeners, err := dock.ListenHost(ctx, port)
+	listeners, err := dock.ListenHost(ctx, pkginfo.ClipboardPort)
 	if err != nil {
 		return err
 	}
