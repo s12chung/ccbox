@@ -1,0 +1,79 @@
+package clipboard
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"testing/synctest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRoutes_SharedLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		started := make(chan string, 8)
+		release := make(chan struct{})
+		h := newRoutes(fixture{onCall: func(_ context.Context, method string) {
+			started <- method
+			<-release
+		}}).router()
+		for _, method := range []string{"HEAD", "GET"} {
+			for range 4 {
+				go h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil))
+			}
+		}
+		synctest.Wait()
+		assert.Len(t, started, 4)
+		close(release)
+		synctest.Wait()
+		assert.Len(t, started, 8)
+	})
+}
+
+// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestFixture$' -timeout 0 -v ./pkg/clipboard.
+func TestFixture(t *testing.T) {
+	var f fixture
+	switch os.Getenv("CCBOX_CLIPBOARD_FIXTURE") {
+	case "":
+		t.Skip("manual foreground server")
+	case "png":
+		f.data = fixedPNG(t)
+	case "empty":
+	case "error":
+		f.err = errors.New("fixture failure")
+	default:
+		t.Fatal("expected png, empty or error")
+	}
+	require.NoError(t, serve(t.Context(), f))
+}
+
+func fixedPNG(t *testing.T) []byte {
+	t.Helper()
+	data, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+	require.NoError(t, err)
+	return data
+}
+
+type fixture struct {
+	data   []byte
+	err    error
+	onCall func(context.Context, string)
+}
+
+func (f fixture) HasImage(ctx context.Context) (bool, error) {
+	if f.onCall != nil {
+		f.onCall(ctx, "HasImage")
+	}
+	return f.data != nil, f.err
+}
+
+func (f fixture) ReadPNG(ctx context.Context) ([]byte, error) {
+	if f.onCall != nil {
+		f.onCall(ctx, "ReadPNG")
+	}
+	return f.data, f.err
+}

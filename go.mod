@@ -10,6 +10,7 @@ require (
 	github.com/docker/cli v29.10.2+incompatible
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/docker/go-connections v0.8.2
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/gobwas/glob v1.1.0
 	github.com/moby/buildkit v0.35.2
 	github.com/moby/term v0.5.2

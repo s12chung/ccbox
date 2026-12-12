@@ -60,8 +60,8 @@ var rootCmd = &cobra.Command{
 		return execSession(cmd.Context(), execMode)
 	},
 	PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-		if cobrakit.WithinCmd(cmd, doctorCmd) {
-			return nil // doctor loads its own way (doctor clis): no seeding, no config load
+		if cmd == clipboardServerCmd || cobrakit.WithinCmd(cmd, doctorCmd) {
+			return nil // Internal commands skip project config and interactive seeding
 		}
 
 		provider.Load() // before cli.Load: AllowDomains's firm rule and expansion depends on loaded providers
@@ -126,7 +126,7 @@ func init() {
 		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, proxyCmd, runCmd, psCmd}},
 		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, cleanCmd}},
 		{ID: "config", Title: "Config:", Cmds: []*cobra.Command{configCmd, miseCmd}},
-		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd}},
+		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd, clipboardServerCmd}},
 	})
 }
 
