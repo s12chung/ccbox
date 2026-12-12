@@ -3,6 +3,24 @@ version: 2
 
 dist: dist/goreleaser # --clean deletes this dir, not dist/ccboxtools
 
+changelog:
+  use: git
+  groups:
+    - title: Features
+      regexp: '^feat(\([^)]+\))?!?: .+'
+      order: 0
+    - title: Bug fixes
+      regexp: '^fix(\([^)]+\))?!?: .+'
+      order: 1
+    - title: Security
+      regexp: '^security(\([^)]+\))?!?: .+'
+      order: 2
+    - title: Documentation
+      regexp: '^docs(\([^)]+\))?!?: .+'
+      order: 3
+    - title: Other changes
+      order: 4
+
 builds:
   - id: ccbox
     main: .
