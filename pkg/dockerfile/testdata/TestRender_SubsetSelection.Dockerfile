@@ -28,6 +28,7 @@ ENV PATH=/usr/local/share/mise/shims:$PATH PLAYWRIGHT_BROWSERS_PATH=/opt/ms-play
 # - Mise installs without --no-install-recommends
 # - packages apply precedes mise install — the install runs the tools it installs
 # - temp MISE_DATA_DIR exists because `mise install --system` doesn't put shims
+# - pipx refuses to run Python if users other than the owner can change it, so we chmod the mise/installs dir
 # - $buildDeps stays unquoted for word-splits
 # hadolint ignore=SC2086
 RUN set -eux; \
@@ -37,6 +38,7 @@ RUN set -eux; \
     buildDeps=''; \
     apt-get install -y --no-install-recommends $buildDeps; \
     MISE_DATA_DIR=/usr/local/share/mise mise install; \
+    chmod -R go-w /usr/local/share/mise/installs; \
     apt-get purge -y --auto-remove $buildDeps; \
     rm -rf /var/lib/apt/lists/*
 

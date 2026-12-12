@@ -62,7 +62,7 @@ type Runtime struct {
 	// EnvBuildDeps is the from-source install's env, exported to the install RUN
 	EnvBuildDeps map[string]string `yaml:"env_build_deps"`
 
-	// BinEntries are the container PATH additions
+	// BinEntries are the container PATH additions. Entries under /usr/local/ go before mise's shims; all others go after.
 	BinEntries []string `yaml:"bin_entries"`
 
 	// CacheVolumes is the container dirs dmap maps per-project cache volumes
@@ -136,6 +136,10 @@ var builtinRuntimes = []Runtime{
 			PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
 			PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}, {Name: "pypi:wheel"}},
 		},
+		// Standalone Python archive lets group members modify the interpreter.
+		// pipx refuses to reuse an interpreter with those perms, so the Dockerfile removes group write access.
+		//
+		// https://github.com/pypa/pipx/blob/d3ccd9f1d5ed3d506c2472d094baf1539a8e8d80/src/pipx/venv.py#L1347-L1355
 		MiseToolsOptional: []mise.Tool{{Name: "aqua:astral-sh/ruff"}, {Name: "aqua:pypa/pipx"}},
 	},
 	// Rust: rustup-init + the toolchain dists it installs, the crates index and its downloads
@@ -151,7 +155,10 @@ var builtinRuntimes = []Runtime{
 			"CARGO_HOME":  "/usr/local/share/mise/cargo",
 			"RUSTUP_HOME": "/usr/local/share/mise/rustup",
 		},
-		BinEntries:   []string{"/home/ccbox/.cargo/bin"},
+		// Bypass mise's shims: they reject the baked Rust install when CARGO_HOME changes.
+		//
+		// https://github.com/jdx/mise/blob/107f347fbf16af1a76d05c17bcb7875b5b367ef4/src/toolset/toolset_install.rs#L1189
+		BinEntries:   []string{"/usr/local/share/mise/cargo/bin", "/home/ccbox/.cargo/bin"},
 		CacheVolumes: []string{"/home/ccbox/.cargo"}, // cargo registry + git dep caches; cargo install's bin dir
 	},
 }

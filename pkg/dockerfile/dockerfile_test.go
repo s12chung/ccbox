@@ -52,7 +52,8 @@ func TestRegions(t *testing.T) {
 			"buildEnv", regions.EnvBuildDeps,
 			"    export CARGO_HOME=/usr/local/share/mise/cargo; \\\n    export RUSTUP_HOME=/usr/local/share/mise/rustup; \\\n",
 		},
-		{"PATHDirs", regions.PATHDirs, "/home/ccbox/go/bin:/home/ccbox/.npm-global/bin:/home/ccbox/.cargo/bin"},
+		{"systemPATHDirs", func(r regions) string { return r.PATHDirs(true) }, ":/usr/local/share/mise/cargo/bin"},
+		{"userPATHDirs", func(r regions) string { return r.PATHDirs(false) }, ":/home/ccbox/go/bin:/home/ccbox/.npm-global/bin:/home/ccbox/.cargo/bin"},
 		{
 			"envVars", regions.EnvVars,
 			"GOBIN=/home/ccbox/go/bin NPM_CONFIG_PREFIX=/home/ccbox/.npm-global NPM_CONFIG_UPDATE_NOTIFIER=false" +
@@ -78,7 +79,8 @@ func TestRegions_Selection(t *testing.T) {
 	}{
 		{"buildDeps", regions.AptBuildDeps, ""},
 		{"buildEnv", regions.EnvBuildDeps, ""},
-		{"PATHDirs", regions.PATHDirs, "/home/ccbox/go/bin:/home/ccbox/.npm-global/bin"},
+		{"systemPATHDirs", func(r regions) string { return r.PATHDirs(true) }, ""},
+		{"userPATHDirs", func(r regions) string { return r.PATHDirs(false) }, ":/home/ccbox/go/bin:/home/ccbox/.npm-global/bin"},
 		{"envVars", regions.EnvVars, "GOBIN=/home/ccbox/go/bin NPM_CONFIG_PREFIX=/home/ccbox/.npm-global NPM_CONFIG_UPDATE_NOTIFIER=false"},
 		{"cacheDirs", regions.CacheDirs, "/home/ccbox/go /home/ccbox/.npm /home/ccbox/.npm-global"},
 	}

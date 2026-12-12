@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -72,8 +73,12 @@ func TestAll_Data_Corroborates(t *testing.T) {
 				assert.Containsf(t, dirs, v, "%s points outside the runtime's dirs", k)
 			}
 
-			// PATH entries hang off a cache volume: the volume seeds the bin dir
+			// Cache volumes seed user bin dirs; system binaries come from the image.
 			for _, bin := range r.BinEntries {
+				if strings.HasPrefix(bin, "/usr/local/") {
+					assert.Contains(t, slices.Collect(maps.Values(r.EnvBuildDeps)), strings.TrimSuffix(bin, "/bin"))
+					continue
+				}
 				derived := slices.ContainsFunc(r.CacheVolumes, func(v string) bool { return v == bin || v+"/bin" == bin })
 				assert.Truef(t, derived, "%s hangs off no cache volume", bin)
 			}

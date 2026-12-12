@@ -22,6 +22,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/mise"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
 	"github.com/s12chung/ccbox/pkg/util/mfs"
+	"github.com/s12chung/ccbox/pkg/util/slicex"
 )
 
 var (
@@ -54,9 +55,16 @@ func (r regions) EnvBuildDeps() string {
 	return b.String()
 }
 
-// PATHDirs renders the user PATH ENV's runtime segment
-func (r regions) PATHDirs() string {
-	return strings.Join(r.collect(func(rt runtime.Runtime) []string { return rt.BinEntries }), ":")
+// PATHDirs puts system binaries before mise shims and user binaries after them.
+func (r regions) PATHDirs(isSystem bool) string {
+	dirs := r.collect(func(rt runtime.Runtime) []string { return rt.BinEntries })
+	entries := slicex.Filter(dirs, func(dir string) bool {
+		return strings.HasPrefix(dir, "/usr/local/") == isSystem
+	})
+	if len(entries) == 0 {
+		return ""
+	}
+	return ":" + strings.Join(entries, ":")
 }
 
 // EnvVars renders the runtimes' image env pairs
