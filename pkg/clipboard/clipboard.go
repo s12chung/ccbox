@@ -61,7 +61,7 @@ func (rs routes) router() http.Handler {
 }
 
 // Serve runs the host clipboard server in the foreground.
-func Serve(ctx context.Context) error { return serve(ctx, nil) }
+func Serve(ctx context.Context) error { return serve(ctx, toolReader{toolForOS()}) }
 
 func serve(ctx context.Context, reader reader) error {
 	s := &http.Server{

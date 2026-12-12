@@ -18,7 +18,7 @@ import (
 const (
 	// URL is the devbox's clipboard endpoint on the host gateway.
 	URL         = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.ClipboardPort + "/clipboard"
-	pngTarget   = "image/png"
+	pngFormat   = "image/png"
 	maxPNGBytes = 20 << 20
 )
 
@@ -45,7 +45,7 @@ func Parse(args []string) (Command, error) {
 	switch *target {
 	case "TARGETS":
 		return listFormatsCmd{}, nil
-	case pngTarget:
+	case pngFormat:
 		return readPNGCmd{}, nil
 	default:
 		return nil, errors.New("unsupported clipboard target")
@@ -58,7 +58,7 @@ func (listFormatsCmd) Run(ctx context.Context, url string) ([]byte, error) {
 	if _, err := requestPNG(ctx, http.MethodHead, url); err != nil {
 		return nil, err
 	}
-	return []byte(pngTarget + "\n"), nil
+	return []byte(pngFormat + "\n"), nil
 }
 
 type readPNGCmd struct{}
@@ -86,7 +86,7 @@ func requestPNG(ctx context.Context, method, url string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { log.WarnErr("close clipboard response", resp.Body.Close()) }()
-	if resp.Header.Get("Content-Type") != pngTarget {
+	if resp.Header.Get("Content-Type") != pngFormat {
 		return nil, errors.New("no clipboard PNG")
 	}
 	return httputil.ReadBodyLimit(resp.Body, maxPNGBytes)

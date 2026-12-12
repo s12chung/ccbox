@@ -67,8 +67,8 @@ func TestListFormatsCmd_Run_ResponseErrors(t *testing.T) {
 	}{
 		{"empty", 204, "", "204"},
 		{"failure", 500, "image/png", "500"},
-		{"wrong target", 200, "text/plain", "no clipboard PNG"},
-		{"missing target", 200, "", "no clipboard PNG"},
+		{"wrong format", 200, "text/plain", "no clipboard PNG"},
+		{"missing format", 200, "", "no clipboard PNG"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			url := serveClipboardFixture(t, http.MethodHead, tt.status, tt.mime, nil)

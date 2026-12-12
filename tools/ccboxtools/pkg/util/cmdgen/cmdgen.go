@@ -1,10 +1,10 @@
-// Package cmdgen spawns fixed binaries as long-lived children, wired to this
-// process's stdio. The arg lists are the caller's policy and live with the
-// caller.
+// Package cmdgen runs fixed binaries with caller-supplied arguments.
 package cmdgen
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"syscall"
@@ -43,4 +43,50 @@ func (s SyscallCmd) Run() error {
 	}
 	//nolint:gosec // the entrypoint's own binaries, argv fixed at the call sites
 	return syscall.Exec(path, append([]string{s.Bin}, s.Args...), os.Environ())
+}
+
+// LimitedOutput returns an unstarted command with each stream capped at limit bytes.
+func LimitedOutput(ctx context.Context, limit int, bin string, args ...string) *LimitedCmd {
+	cmd := &LimitedCmd{
+		Cmd:    exec.CommandContext(ctx, bin, args...), // #nosec G204 -- callers supply fixed commands.
+		stdout: buffer{limit: limit, data: []byte{}},
+		stderr: buffer{limit: limit, data: []byte{}},
+	}
+	cmd.Stdout, cmd.Stderr = &cmd.stdout, &cmd.stderr
+	return cmd
+}
+
+// LimitedCmd captures bounded stdout and stderr separately.
+type LimitedCmd struct {
+	*exec.Cmd
+
+	stdout, stderr buffer
+}
+
+// Run attaches captured diagnostics to exec.ExitError without printing them.
+func (cmd *LimitedCmd) Run() error {
+	err := cmd.Cmd.Run()
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+		exitErr.Stderr = cmd.stderr.data
+	}
+	return err
+}
+
+// Output runs the command and returns its bounded stdout.
+func (cmd *LimitedCmd) Output() ([]byte, error) {
+	err := cmd.Run()
+	return cmd.stdout.data, err
+}
+
+type buffer struct {
+	limit int
+	data  []byte
+}
+
+func (out *buffer) Write(p []byte) (int, error) {
+	if len(p) > out.limit-len(out.data) {
+		return 0, fmt.Errorf("command output exceeds %d bytes", out.limit)
+	}
+	out.data = append(out.data, p...)
+	return len(p), nil
 }

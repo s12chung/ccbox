@@ -41,3 +41,43 @@ func TestSyscallCmd_Run_ErrorsWithoutBin(t *testing.T) {
 
 	require.ErrorIs(t, err, exec.ErrNotFound)
 }
+
+func TestLimitedOutput(t *testing.T) {
+	cmd := LimitedOutput(t.Context(), 3, "sh", "-c", "printf abc; printf def >&2")
+	stdout, err := cmd.Output()
+	require.NoError(t, err)
+	assert.Equal(t, []byte("abc"), stdout)
+}
+
+func TestLimitedCmd_Run_ExitError(t *testing.T) {
+	cmd := LimitedOutput(t.Context(), 16, "sh", "-c", "printf private >&2; exit 1")
+	err := cmd.Run()
+	var exitErr *exec.ExitError
+	require.ErrorAs(t, err, &exitErr)
+	assert.Equal(t, []byte("private"), exitErr.Stderr)
+	assert.NotContains(t, err.Error(), "private")
+}
+
+func TestLimitedCmd_Output_Overflow(t *testing.T) {
+	for _, tc := range []struct{ name, script string }{
+		{"Stdout", "printf abcd"},
+		{"Stderr", "printf abcd >&2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := LimitedOutput(t.Context(), 3, "sh", "-c", tc.script)
+			data, err := cmd.Output()
+			require.ErrorContains(t, err, "exceeds 3 bytes")
+			assert.LessOrEqual(t, len(data), 3)
+		})
+	}
+}
+
+func TestBuffer_Write_Boundary(t *testing.T) {
+	out := buffer{limit: 1}
+	n, err := out.Write([]byte("x"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	n, err = out.Write([]byte("y"))
+	require.Error(t, err)
+	assert.Zero(t, n)
+}
