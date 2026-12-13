@@ -41,7 +41,7 @@ func proxyLogPath(projectDir string, serveVNC bool) string {
 
 // logPath is a run's host log file: userdir/logs/<project-slug>/<filename>
 func logPath(projectDir, filename string) string {
-	return filepath.Join(userdir.Dir(), "logs", slug.Path(projectDir), filename)
+	return filepath.Join(userdir.Logs(), slug.Path(projectDir), filename)
 }
 
 // workspaceMount is the in-container workspace path: the WorkingDir and bind target for the project dir.

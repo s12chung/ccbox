@@ -15,6 +15,9 @@ func Dir() string { return filepath.Join(MustHome(), ".ccbox") }
 // ConfigDir is ccbox's per-user config directory: ~/.ccbox/config
 func ConfigDir() string { return path.Join(Dir(), "config") }
 
+// Logs is ccbox's per-user log directory: ~/.ccbox/logs
+func Logs() string { return filepath.Join(Dir(), "logs") }
+
 // Tmp is ccbox's per-user scratch directory: ~/.ccbox/tmp
 func Tmp() string { return path.Join(Dir(), "tmp") }
 

@@ -82,4 +82,4 @@ func TokenPath() string { return filepath.Join(TokenDir(), pkginfo.ClipboardToke
 
 func serverPIDFile() string { return filepath.Join(userdir.Tmp(), "clipboard.pid") }
 
-func logPath() string { return filepath.Join(userdir.Dir(), "logs", "clipboard.log") }
+func logPath() string { return filepath.Join(userdir.Logs(), "clipboard.log") }
