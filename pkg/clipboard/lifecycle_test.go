@@ -65,7 +65,10 @@ func TestJoin_OutlivesContext(t *testing.T) {
 	cancel()
 	require.NoError(t, err)
 
-	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard", nil)
+	token, err := os.ReadFile(TokenPath())
+	require.NoError(t, err)
+	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard",
+		http.Header{"Authorization": {"Bearer " + string(token)}})
 	require.NoError(t, err)
 	assert.Equal(t, fixedPNG(t), body)
 	require.NoError(t, leave())
@@ -201,6 +204,9 @@ func TestCheckReady(t *testing.T) {
 			}
 			srv.Start()
 			defer srv.Close()
+			testutil.Home(t)
+			assert.False(t, checkReadyNoErr(t))
+			fixtureToken(t)
 			assert.Equal(t, tt.isReady, checkReadyNoErr(t))
 		})
 	}

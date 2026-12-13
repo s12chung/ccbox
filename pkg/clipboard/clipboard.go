@@ -3,6 +3,8 @@ package clipboard
 
 import (
 	"context"
+	"crypto/subtle"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/util/pidfile"
+	"github.com/s12chung/ccbox/pkg/util/tokenfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/klean"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
@@ -28,11 +31,26 @@ type reader interface {
 }
 
 type routes struct {
-	reader reader
-	slots  chan struct{}
+	reader        reader
+	slots         chan struct{}
+	authorization []byte
 }
 
-func newRoutes(reader reader) routes { return routes{reader: reader, slots: make(chan struct{}, 4)} }
+func newRoutes(reader reader, token string) routes {
+	return routes{reader: reader, slots: make(chan struct{}, 4), authorization: []byte("Bearer " + token)}
+}
+
+func (rs routes) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		values := r.Header.Values("Authorization")
+		if len(values) != 1 || subtle.ConstantTimeCompare([]byte(values[0]), rs.authorization) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 func (rs routes) limitRead(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +71,7 @@ func (rs routes) router() http.Handler {
 	mux.Use(middleware.SetHeader("Cache-Control", "no-store"))
 	mux.Get("/healthz", rs.healthz)
 
-	reads := mux.With(rs.limitRead)
+	reads := mux.With(rs.authenticate, rs.limitRead)
 	reads.Get("/clipboard", rs.getClipboard)
 	reads.Head("/clipboard", rs.headClipboard)
 
@@ -69,17 +87,22 @@ func Serve(ctx context.Context) error {
 	}
 	defer log.Defer("close clipboard PID file", pid.Close)
 
-	listeners, err := dock.ListenHost(ctx, pkginfo.ClipboardPort)
+	token, lock, err := tokenfile.Hold(TokenPath())
 	if err != nil {
-		return err
+		return fmt.Errorf("prepare clipboard token: %w", err)
 	}
+	defer log.Defer("release clipboard token", lock.Release)
 
 	server := &http.Server{
-		Handler:           newRoutes(toolReader{toolForOS()}).router(),
+		Handler:           newRoutes(toolReader{toolForOS()}, token).router(),
 		ReadTimeout:       readTimeout,
 		ReadHeaderTimeout: readTimeout,
 		WriteTimeout:      2 * readTimeout,
 		IdleTimeout:       30 * time.Second,
+	}
+	listeners, err := dock.ListenHost(ctx, pkginfo.ClipboardPort)
+	if err != nil {
+		return err
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	stop := context.AfterFunc(ctx, func() { log.WarnErr("close clipboard server", server.Close()) })

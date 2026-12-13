@@ -13,7 +13,7 @@ import (
 func TestRoutes_Health(t *testing.T) {
 	rs := newRoutes(fixture{err: errors.New("unavailable"), onCall: func(context.Context, string) {
 		t.Error("unexpected clipboard access")
-	}})
+	}}, "fixture")
 	h := rs.router()
 	for _, tc := range []struct {
 		name         string
@@ -33,6 +33,32 @@ func TestRoutes_Health(t *testing.T) {
 			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		})
 	}
+}
+
+func TestRoutes_Unauthorized(t *testing.T) {
+	h := newRoutes(fixture{onCall: func(context.Context, string) {
+		t.Error("unauthorized clipboard access")
+	}}, "fixture").router()
+
+	for _, method := range []string{"HEAD", "GET"} {
+		for _, headers := range [][]string{nil, {"Bearer invalid"}, {"Basic fixture"}, {"Bearer fixture", "Bearer invalid"}} {
+			r := httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil)
+			r.Header["Authorization"] = headers
+
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			assert.Equal(t, http.StatusUnauthorized, w.Code)
+			assert.Equal(t, "Bearer", w.Header().Get("WWW-Authenticate"))
+			assert.Empty(t, w.Body.Bytes())
+		}
+	}
+}
+
+func authorizedRequest(t *testing.T, method string) *http.Request {
+	t.Helper()
+	r := httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil)
+	r.Header.Set("Authorization", "Bearer fixture")
+	return r
 }
 
 func TestRoutes_Image(t *testing.T) {
@@ -61,7 +87,7 @@ func TestRoutes_Image(t *testing.T) {
 				calls += method
 			}
 			w := httptest.NewRecorder()
-			newRoutes(tc.reader).router().ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tc.method, "/clipboard", nil))
+			newRoutes(tc.reader, "fixture").router().ServeHTTP(w, authorizedRequest(t, tc.method))
 			assert.Equal(t, tc.call, calls)
 			assert.Equal(t, tc.status, w.Code)
 			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))

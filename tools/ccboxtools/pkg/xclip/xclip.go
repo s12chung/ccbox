@@ -7,6 +7,7 @@ import (
 	"flag"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
@@ -17,14 +18,16 @@ import (
 
 const (
 	// URL is the devbox's clipboard endpoint on the host gateway.
-	URL         = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.ClipboardPort + "/clipboard"
+	URL = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.ClipboardPort + "/clipboard"
+	// TokenPath is the bearer token in the read-only clipboard bind.
+	TokenPath   = pkginfo.ClipboardMount + "/" + pkginfo.ClipboardTokenFile
 	pngFormat   = "image/png"
 	maxPNGBytes = 20 << 20
 )
 
-// Command returns the complete stdout for a read against the clipboard URL.
+// Command returns the complete stdout for a clipboard read.
 type Command interface {
-	Run(ctx context.Context, url string) ([]byte, error)
+	Run(ctx context.Context, url, tokenPath string) ([]byte, error)
 }
 
 // Parse maps xclip arguments to a format probe or a PNG read.
@@ -54,8 +57,8 @@ func Parse(args []string) (Command, error) {
 
 type listFormatsCmd struct{}
 
-func (listFormatsCmd) Run(ctx context.Context, url string) ([]byte, error) {
-	if _, err := requestPNG(ctx, http.MethodHead, url); err != nil {
+func (listFormatsCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, error) {
+	if _, err := requestPNG(ctx, http.MethodHead, url, tokenPath); err != nil {
 		return nil, err
 	}
 	return []byte(pngFormat + "\n"), nil
@@ -63,8 +66,8 @@ func (listFormatsCmd) Run(ctx context.Context, url string) ([]byte, error) {
 
 type readPNGCmd struct{}
 
-func (readPNGCmd) Run(ctx context.Context, url string) ([]byte, error) {
-	data, err := requestPNG(ctx, http.MethodGet, url)
+func (readPNGCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, error) {
+	data, err := requestPNG(ctx, http.MethodGet, url, tokenPath)
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +83,13 @@ var bridgeClient = http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-func requestPNG(ctx context.Context, method, url string) ([]byte, error) {
-	resp, err := httputil.RequestOK(ctx, &bridgeClient, method, url, nil)
+func requestPNG(ctx context.Context, method, url, tokenPath string) ([]byte, error) {
+	token, err := os.ReadFile(tokenPath) // #nosec G304 -- fixed read-only bind
+	if err != nil {
+		return nil, err
+	}
+	headers := http.Header{"Authorization": {"Bearer " + string(token)}}
+	resp, err := httputil.RequestOK(ctx, &bridgeClient, method, url, headers)
 	if err != nil {
 		return nil, err
 	}

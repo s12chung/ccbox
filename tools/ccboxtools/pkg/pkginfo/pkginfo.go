@@ -40,6 +40,10 @@ const (
 
 	// ClipboardPort is the host image bridge's TCP port (CLIP on a phone keypad).
 	ClipboardPort = "2547"
+	// ClipboardMount is the read-only directory containing the current server token.
+	ClipboardMount = "/run/ccbox/clipboard"
+	// ClipboardTokenFile is the token filename shared by the host and devbox.
+	ClipboardTokenFile = "token"
 
 	// VNCPort is the desktop's fixed RFB listen — the bare server's start gate.
 	VNCPort = 5900

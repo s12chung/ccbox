@@ -16,6 +16,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/pkg/util/pidfile"
+	"github.com/s12chung/ccbox/pkg/util/tokenfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
 
@@ -26,10 +28,10 @@ func TestRoutes_SharedLimit(t *testing.T) {
 		h := newRoutes(fixture{onCall: func(_ context.Context, method string) {
 			started <- method
 			<-release
-		}}).router()
+		}}, "fixture").router()
 		for _, method := range []string{"HEAD", "GET"} {
 			for range 4 {
-				go h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil))
+				go h.ServeHTTP(httptest.NewRecorder(), authorizedRequest(t, method))
 			}
 		}
 		synctest.Wait()
@@ -54,6 +56,9 @@ func TestFixture(t *testing.T) {
 	default:
 		t.Fatal("expected png, empty or error")
 	}
+	pid, err := pidfile.Hold(serverPIDFile())
+	require.NoError(t, err)
+	defer func() { require.NoError(t, pid.Close()) }()
 	listeners, err := dock.ListenHost(t.Context(), pkginfo.ClipboardPort)
 	require.NoError(t, err)
 	f.serve(t, listeners...)
@@ -66,6 +71,14 @@ func fixedPNG(t *testing.T) []byte {
 	return data
 }
 
+func fixtureToken(t *testing.T) string {
+	t.Helper()
+	token, lock, err := tokenfile.Hold(TokenPath())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, lock.Release()) })
+	return token
+}
+
 type fixture struct {
 	data   []byte
 	err    error
@@ -74,7 +87,7 @@ type fixture struct {
 
 func (f fixture) serve(t *testing.T, listeners ...net.Listener) {
 	t.Helper()
-	server := &http.Server{Handler: newRoutes(f).router(), ReadHeaderTimeout: readTimeout}
+	server := &http.Server{Handler: newRoutes(f, fixtureToken(t)).router(), ReadHeaderTimeout: readTimeout}
 	var group errgroup.Group
 	for _, listener := range listeners {
 		group.Go(func() error { return server.Serve(listener) })

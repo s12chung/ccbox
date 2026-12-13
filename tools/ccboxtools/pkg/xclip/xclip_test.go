@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func TestParse_Unsupported(t *testing.T) {
 
 func TestListFormatsCmd_Run(t *testing.T) {
 	url := serveClipboardFixture(t, http.MethodHead, http.StatusOK, "image/png", nil)
-	got, err := listFormatsCmd{}.Run(t.Context(), url)
+	got, err := listFormatsCmd{}.Run(t.Context(), url, fixtureTokenPath(t))
 	require.NoError(t, err)
 	assert.Equal(t, "image/png\n", string(got))
 }
@@ -72,7 +73,7 @@ func TestListFormatsCmd_Run_ResponseErrors(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			url := serveClipboardFixture(t, http.MethodHead, tt.status, tt.mime, nil)
-			got, err := listFormatsCmd{}.Run(t.Context(), url)
+			got, err := listFormatsCmd{}.Run(t.Context(), url, fixtureTokenPath(t))
 			require.ErrorContains(t, err, tt.wantErr)
 			assert.Nil(t, got)
 		})
@@ -82,7 +83,7 @@ func TestListFormatsCmd_Run_ResponseErrors(t *testing.T) {
 func TestReadPNGCmd_Run(t *testing.T) {
 	data := fixturePNG(t)
 	url := serveClipboardFixture(t, http.MethodGet, http.StatusOK, "image/png", data)
-	got, err := readPNGCmd{}.Run(t.Context(), url)
+	got, err := readPNGCmd{}.Run(t.Context(), url, fixtureTokenPath(t))
 	require.NoError(t, err)
 	assert.Equal(t, data, got)
 }
@@ -109,11 +110,18 @@ func TestReadPNGCmd_Run_ResponseErrors(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			url := serveClipboardFixture(t, http.MethodGet, tt.status, tt.mime, tt.body)
-			got, err := readPNGCmd{}.Run(t.Context(), url)
+			got, err := readPNGCmd{}.Run(t.Context(), url, fixtureTokenPath(t))
 			require.ErrorContains(t, err, tt.wantErr)
 			assert.Nil(t, got)
 		})
 	}
+}
+
+func TestRequestPNG_MissingToken(t *testing.T) {
+	url := serveClipboardFixture(t, http.MethodGet, http.StatusOK, "image/png", fixturePNG(t))
+	got, err := requestPNG(t.Context(), http.MethodGet, url, t.TempDir()+"/missing")
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.Nil(t, got)
 }
 
 func TestRequestPNG_Timeout(t *testing.T) {
@@ -121,7 +129,7 @@ func TestRequestPNG_Timeout(t *testing.T) {
 	defer s.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	got, err := requestPNG(ctx, http.MethodHead, s.URL)
+	got, err := requestPNG(ctx, http.MethodHead, s.URL, fixtureTokenPath(t))
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Nil(t, got)
 }
@@ -129,7 +137,7 @@ func TestRequestPNG_Timeout(t *testing.T) {
 func TestRequestPNG_Unavailable(t *testing.T) {
 	s := httptest.NewServer(nil)
 	s.Close()
-	got, err := requestPNG(t.Context(), http.MethodGet, s.URL)
+	got, err := requestPNG(t.Context(), http.MethodGet, s.URL, fixtureTokenPath(t))
 	require.Error(t, err)
 	assert.Nil(t, got)
 }
@@ -138,6 +146,7 @@ func serveClipboardFixture(t *testing.T, method string, status int, mime string,
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, method, r.Method)
+		assert.Equal(t, "Bearer fixture", r.Header.Get("Authorization"))
 		assert.Equal(t, "/clipboard", r.URL.Path)
 		if status == http.StatusFound {
 			w.Header().Set("Location", "/redirect")
@@ -153,6 +162,16 @@ func serveClipboardFixture(t *testing.T, method string, status int, mime string,
 	}))
 	t.Cleanup(s.Close)
 	return s.URL + "/clipboard"
+}
+
+func fixtureTokenPath(t *testing.T) string {
+	t.Helper()
+	file, err := os.CreateTemp(t.TempDir(), "token")
+	require.NoError(t, err)
+	_, err = file.WriteString("fixture")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	return file.Name()
 }
 
 func fixturePNG(t *testing.T) []byte {
