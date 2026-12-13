@@ -3,9 +3,18 @@ version: 2
 
 dist: dist/goreleaser # --clean deletes this dir, not dist/ccboxtools
 
+release:
+  header: |
+    {{- if contains .ReleaseNotes "### Breaking changes" -}}
+    **Breaking changes** are in this release. ccbox manages containers. Containers are disposable, so we assume you can clean your volumes, ccbox-specific configs, `~/.ccbox/tmp`, etc. if you encounter any upgrade errors. Error messages should provide the paths to clean up.
+    {{ end -}}
+
 changelog:
   use: git
   groups:
+    - title: Breaking changes
+      regexp: '^[a-zA-Z]+(\([^)]+\))?!: .+'
+      order: -1
     - title: Features
       regexp: '^feat(\([^)]+\))?!?: .+'
       order: 0
@@ -55,7 +64,7 @@ homebrew_casks:
       shell_parameter_format: cobra
       shells: [bash, zsh, fish]
     homepage: https://github.com/s12chung/ccbox
-    description: A mise-managed, egress-restricted devbox for LLM harnesses.
+    description: A mise-managed, hardened, egress-restricted devbox CLI for LLM harnesses.
     caveats: |
       ccbox needs Docker installed and running.
     hooks:
