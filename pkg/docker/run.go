@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -52,6 +53,9 @@ type RunOptions struct {
 
 	// HostGatewayTCP names the host tcp ports the devbox may reach at host.docker.internal
 	HostGatewayTCP []string
+
+	// HoldHost acquires the session's host resources before the devbox hold.
+	HoldHost func(context.Context) (func() error, error)
 
 	HoldersDir string      // the host dir of the devbox's holder flock entries
 	LogFile    string      // the host file the devbox's own log lines append to
@@ -177,7 +181,17 @@ func withHeldDevbox(ctxD *dock.CtxD, o RunOptions, use func(*dock.CtxD) error) e
 
 // holdDevbox joins the devbox's holder session, ensuring the boot is up
 func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
-	leave, created, err := flock.MultiFlock{Dir: o.HoldersDir}.JoinOrHeal(
+	var clean klean.Joiner
+	defer func() { err = errs.JoinOnErr(err, clean.Run) }()
+	if o.HoldHost != nil {
+		release, err := o.HoldHost(ctxD.Ctx)
+		if err != nil {
+			return nil, err
+		}
+		clean.Push("release host resources", release)
+	}
+
+	leaveDevbox, created, err := flock.MultiFlock{Dir: o.HoldersDir}.JoinOrHeal(
 		func() (bool, error) {
 			own, err := claimDevbox(ctxD, o)
 			return own != nil, err
@@ -188,15 +202,13 @@ func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
 	if err != nil {
 		return nil, err
 	}
-
-	flockLeave := klean.SwallowErr(leave, flock.ErrNotLast)
-	defer func() { err = errs.JoinOnErr(err, flockLeave) }()
+	clean.Push("leave devbox", klean.SwallowErr(leaveDevbox, flock.ErrNotLast))
 
 	// leave is idempotent: the session's end and its kill/hangup both fire it
 	var once sync.Once
-	leave = func() error {
+	leave := func() error {
 		var leaveErr error
-		once.Do(func() { leaveErr = flockLeave() })
+		once.Do(func() { leaveErr = clean.Run() })
 		return leaveErr
 	}
 

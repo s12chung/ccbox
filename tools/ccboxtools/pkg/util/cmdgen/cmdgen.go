@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
+
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
 // SelfArgv returns this executable followed by args.
@@ -17,6 +20,27 @@ func SelfArgv(args ...string) ([]string, error) {
 		return nil, err
 	}
 	return append([]string{self}, args...), nil
+}
+
+// StartDetached starts bin in its own session. The caller must Wait on the returned command.
+func StartDetached(ctx context.Context, logPath, bin string, args ...string) (*exec.Cmd, error) {
+	const dirMode, fileMode = 0o755, 0o644
+	if err := os.MkdirAll(filepath.Dir(logPath), dirMode); err != nil {
+		return nil, err
+	}
+	stderr, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode) // #nosec G304 -- caller's log file
+	if err != nil {
+		return nil, err
+	}
+	defer log.Defer("close child log", stderr.Close)
+
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), bin, args...) // #nosec G204 -- callers supply fixed commands.
+	// A new Setsid keeps terminal hangups and Ctrl+C from reaching the child.
+	cmd.Stderr, cmd.SysProcAttr = stderr, &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	return cmd, nil
 }
 
 // Stdio returns bin's long-lived command, wired to this process's stdio — the

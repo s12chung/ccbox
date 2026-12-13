@@ -21,6 +21,21 @@ func TestSelfArgv(t *testing.T) {
 	assert.Equal(t, []string{self, "sandbox", "child"}, argv)
 }
 
+func TestStartDetached(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "logs", "child.log")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 2 {
+		cmd, err := StartDetached(ctx, path, "sh", "-c", "printf child >&2")
+		require.NoError(t, err)
+		require.NoError(t, cmd.Wait())
+		assert.True(t, cmd.SysProcAttr.Setsid)
+	}
+	data, err := os.ReadFile(path) // #nosec G304 -- test log under t.TempDir()
+	require.NoError(t, err)
+	assert.Equal(t, "childchild", string(data))
+}
+
 func TestStdio(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)

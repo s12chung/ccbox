@@ -3,7 +3,6 @@ package clipboard
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -12,7 +11,9 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/pkg/util/pidfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/klean"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
@@ -61,32 +62,30 @@ func (rs routes) router() http.Handler {
 }
 
 // Serve runs the host clipboard server in the foreground.
-func Serve(ctx context.Context) error { return serve(ctx, toolReader{toolForOS()}) }
-
-func serve(ctx context.Context, reader reader) error {
-	s := &http.Server{
-		Handler:           newRoutes(reader).router(),
-		ReadTimeout:       readTimeout,
-		ReadHeaderTimeout: readTimeout,
-		WriteTimeout:      2 * readTimeout,
-		IdleTimeout:       30 * time.Second,
+func Serve(ctx context.Context) error {
+	pid, err := pidfile.Hold(serverPIDFile())
+	if err != nil {
+		return err
 	}
+	defer log.Defer("close clipboard PID file", pid.Close)
 
 	listeners, err := dock.ListenHost(ctx, pkginfo.ClipboardPort)
 	if err != nil {
 		return err
 	}
-	group, ctx := errgroup.WithContext(ctx)
-	stop := context.AfterFunc(ctx, func() { log.WarnErr("close clipboard server", s.Close()) })
-	defer stop()
 
+	server := &http.Server{
+		Handler:           newRoutes(toolReader{toolForOS()}).router(),
+		ReadTimeout:       readTimeout,
+		ReadHeaderTimeout: readTimeout,
+		WriteTimeout:      2 * readTimeout,
+		IdleTimeout:       30 * time.Second,
+	}
+	group, ctx := errgroup.WithContext(ctx)
+	stop := context.AfterFunc(ctx, func() { log.WarnErr("close clipboard server", server.Close()) })
+	defer stop()
 	for _, listener := range listeners {
-		group.Go(func() error {
-			if err := s.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-				return err
-			}
-			return nil
-		})
+		group.Go(klean.SwallowErr(func() error { return server.Serve(listener) }, http.ErrServerClosed))
 	}
 	return group.Wait()
 }

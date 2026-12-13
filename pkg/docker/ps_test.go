@@ -22,66 +22,44 @@ func TestHoldersDir(t *testing.T) {
 }
 
 func TestDevboxStatus(t *testing.T) {
-	// joinHolder joins the devbox's holder session like a real session would,
-	// yielding its leave for the test's cleanup
-	joinHolder := func(t *testing.T, holdersDir string) func() error {
-		t.Helper()
-		noop := func() error { return nil }
-		leave, err := flock.MultiFlock{Dir: holdersDir}.Join(noop, noop, noop)
-		require.NoError(t, err)
-		return leave
+	const name = "ccbox-proj"
+	tests := []struct {
+		name, state    string
+		isForegrounded bool
+		holders        int
+		wantExecs      int
+		message        string
+	}{
+		{"StoppedHoldsNoSession", "exited", false, 0, 0, ""},
+		{"RunningWithoutSessions", "running", false, 0, 0, ""},
+		{"ForegroundAloneCountsAsZeroExecs", "running", true, 1, 0, ""},
+		{"ForegroundCountsBeyondItsExecs", "running", true, 3, 2, ""},
+		{
+			"HolderWithoutForegroundCountsAsOneExec", "running", false, 1, 1,
+			"the run joins before it takes its mark: the boot window counts it as an exec, never below zero",
+		},
 	}
-	summary := func(state string) container.Summary {
-		return container.Summary{Names: []string{"/ccbox-proj"}, State: state}
-	}
-
-	t.Run("StoppedHoldsNoSession", func(t *testing.T) {
-		testutil.Home(t)
-		status, err := devboxStatus(summary("exited"))
-		require.NoError(t, err)
-		assert.Equal(t, DevboxStatus{Name: "ccbox-proj", State: "exited"}, status)
-	})
-
-	t.Run("RunningWithoutSessions", func(t *testing.T) {
-		testutil.Home(t)
-		status, err := devboxStatus(summary("running"))
-		require.NoError(t, err)
-		assert.Equal(t, DevboxStatus{Name: "ccbox-proj", State: "running"}, status)
-	})
-
-	t.Run("ForegroundCountsBeyondItsExecs", func(t *testing.T) {
-		testutil.Home(t)
-		o := RunOptions{Name: "ccbox-proj", HoldersDir: HoldersDir("ccbox-proj")}
-		release, err := takeForegroundMark(o)
-		require.NoError(t, err)
-		defer func() { require.NoError(t, release()) }()
-
-		leaves := make([]func() error, 0, 3) // the foreground run + its two execs
-		for range 3 {
-			leaves = append(leaves, joinHolder(t, o.HoldersDir))
-		}
-		t.Cleanup(func() {
-			for _, leave := range leaves {
-				require.NoError(t, klean.SwallowErr(leave, flock.ErrNotLast)())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testutil.Home(t)
+			o := RunOptions{Name: name, HoldersDir: HoldersDir(name)}
+			noop := func() error { return nil }
+			for range tt.holders {
+				leave, err := flock.MultiFlock{Dir: o.HoldersDir}.Join(noop, noop, nil)
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, klean.SwallowErr(leave, flock.ErrNotLast)()) })
 			}
+			if tt.isForegrounded {
+				release, err := takeForegroundMark(o)
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, release()) })
+			}
+
+			status, err := devboxStatus(container.Summary{Names: []string{"/" + name}, State: tt.state})
+			require.NoError(t, err)
+			assert.Equal(t, DevboxStatus{Name: name, State: tt.state, Execs: tt.wantExecs, Foreground: tt.isForegrounded}, status, tt.message)
 		})
-
-		status, err := devboxStatus(summary("running"))
-		require.NoError(t, err)
-		assert.Equal(t, DevboxStatus{Name: "ccbox-proj", State: "running", Execs: 2, Foreground: true}, status)
-	})
-
-	t.Run("HolderWithoutMarkCountsAsOneExec", func(t *testing.T) {
-		testutil.Home(t)
-		o := RunOptions{Name: "ccbox-proj", HoldersDir: HoldersDir("ccbox-proj")}
-		leave := joinHolder(t, o.HoldersDir)
-		t.Cleanup(func() { require.NoError(t, klean.SwallowErr(leave, flock.ErrNotLast)()) })
-
-		status, err := devboxStatus(summary("running"))
-		require.NoError(t, err)
-		assert.Equal(t, DevboxStatus{Name: "ccbox-proj", State: "running", Execs: 1}, status,
-			"the run joins before it takes its mark: the boot window counts it as an exec, never below zero")
-	})
+	}
 }
 
 func TestIsForegrounded(t *testing.T) {

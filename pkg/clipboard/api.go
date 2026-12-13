@@ -6,8 +6,10 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
+const healthzReady = "ccbox-clipboard-ready"
+
 func (rs routes) healthz(w http.ResponseWriter, _ *http.Request) {
-	_, err := w.Write([]byte("ccbox-clipboard-ready"))
+	_, err := w.Write([]byte(healthzReady))
 	log.WarnErr("write clipboard health", err)
 }
 

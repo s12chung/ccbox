@@ -3,9 +3,11 @@ package flock
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,9 +23,7 @@ func newMultiFlock(t *testing.T) MultiFlock {
 // as a concurrent holder holds
 func existingEntry(t *testing.T, m MultiFlock) {
 	t.Helper()
-	f, err := os.CreateTemp(m.Dir, entryPrefix)
-	require.NoError(t, err)
-	l, err := TryEx(f.Name())
+	l, err := TryEx(deadEntry(t, m))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, l.Release()) })
 }
@@ -121,6 +121,15 @@ func TestMultiFlock_Join_SweepsDeadEntries(t *testing.T) {
 	require.NoError(t, leave())
 }
 
+func TestMultiFlock_Join_LockError(t *testing.T) {
+	m := newMultiFlock(t)
+	require.NoError(t, os.Mkdir(m.lockPath(), dirMode))
+	unexpected := func() error { return errors.New("callback ran without the lock") }
+	leave, err := m.Join(unexpected, unexpected, nil)
+	require.ErrorIs(t, err, syscall.EISDIR)
+	assert.Nil(t, leave)
+}
+
 func TestMultiFlock_Leave_SweepsDeadEntries(t *testing.T) {
 	m := newMultiFlock(t)
 
@@ -128,6 +137,22 @@ func TestMultiFlock_Leave_SweepsDeadEntries(t *testing.T) {
 	require.NoError(t, err)
 	deadEntry(t, m)
 
+	require.NoError(t, leave())
+	assert.Empty(t, entryNames(t, m))
+}
+
+func TestMultiFlock_Leave_RetryAfterSweepError(t *testing.T) {
+	m := newMultiFlock(t)
+	noop := func() error { return nil }
+	leave, err := m.Join(noop, noop, nil)
+	require.NoError(t, err)
+
+	broken := filepath.Join(m.Dir, entryPrefix+"broken")
+	require.NoError(t, os.Symlink(broken, broken))
+	require.ErrorIs(t, leave(), syscall.ELOOP)
+	require.False(t, Held(m.lockPath()), "a failed sweep must release the directory lock")
+
+	require.NoError(t, os.Remove(broken))
 	require.NoError(t, leave())
 	assert.Empty(t, entryNames(t, m))
 }

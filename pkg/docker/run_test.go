@@ -2,6 +2,7 @@ package docker
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -20,11 +21,28 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/util/must"
+	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/stream"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/logmux"
 )
+
+func TestHoldDevbox_HoldHostReleaseCalledOnFail(t *testing.T) {
+	blocked := filepath.Join(t.TempDir(), "not-a-directory")
+	require.NoError(t, os.WriteFile(blocked, nil, osutil.File))
+
+	var releases int
+	_, err := holdDevbox(&dock.CtxD{Ctx: t.Context()}, RunOptions{
+		HoldersDir: blocked,
+		HoldHost: func(context.Context) (func() error, error) {
+			return func() error { releases++; return nil }, nil
+		},
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, 1, releases)
+}
 
 func TestRunOptions_ConflictErr(t *testing.T) {
 	_, unreadable := pkginfo.RunConfigFromJSON("{") // the devbox's own parse failure, named back to the user

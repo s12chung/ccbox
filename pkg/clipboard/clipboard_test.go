@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
@@ -11,6 +13,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
 
 func TestRoutes_SharedLimit(t *testing.T) {
@@ -48,7 +54,9 @@ func TestFixture(t *testing.T) {
 	default:
 		t.Fatal("expected png, empty or error")
 	}
-	require.NoError(t, serve(t.Context(), f))
+	listeners, err := dock.ListenHost(t.Context(), pkginfo.ClipboardPort)
+	require.NoError(t, err)
+	f.serve(t, listeners...)
 }
 
 func fixedPNG(t *testing.T) []byte {
@@ -62,6 +70,16 @@ type fixture struct {
 	data   []byte
 	err    error
 	onCall func(context.Context, string)
+}
+
+func (f fixture) serve(t *testing.T, listeners ...net.Listener) {
+	t.Helper()
+	server := &http.Server{Handler: newRoutes(f).router(), ReadHeaderTimeout: readTimeout}
+	var group errgroup.Group
+	for _, listener := range listeners {
+		group.Go(func() error { return server.Serve(listener) })
+	}
+	require.NoError(t, group.Wait())
 }
 
 func (f fixture) HasImage(ctx context.Context) (bool, error) {
