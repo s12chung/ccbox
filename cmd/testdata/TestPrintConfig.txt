@@ -19,8 +19,10 @@ volume_masks:
 read_only_globs:
     - .env
 read_only_binds: {}
-forward_env:
-    - TERM
+share:
+    env:
+        - TERM
+    clipboard: false
 proxy:
     enabled: true
     allowlist:

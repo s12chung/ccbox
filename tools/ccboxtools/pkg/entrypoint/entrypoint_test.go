@@ -46,6 +46,25 @@ func TestHoldForExec(t *testing.T) {
 	assert.Contains(t, err.Error(), "pkginfo: parse")
 }
 
+func TestPortBindingsAndGateway_Clipboard(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		gateway []string
+		want    []uint16
+	}{
+		{"clipboard only", nil, []uint16{2547}},
+		{"other ports", []string{"5432"}, []uint16{5432, 2547}},
+		{"already configured", []string{"2547", "5432"}, []uint16{2547, 5432}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			config := pkginfo.RunConfig{HostGatewayTCP: tt.gateway, IsClipboardEnabled: true}
+			_, gateway, err := portBindingsAndGateway(config, false)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, gateway)
+		})
+	}
+}
+
 func TestPortBindingsAndGateway(t *testing.T) {
 	tests := []struct {
 		name         string

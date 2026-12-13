@@ -25,9 +25,6 @@ read_only_binds:
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 
-forward_env:
-  # - GH_TOKEN
-
 proxy:
   # enabled: false
   allowlist:

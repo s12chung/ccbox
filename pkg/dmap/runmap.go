@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
+	"github.com/s12chung/ccbox/pkg/clipboard"
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/util/mergeempty"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
@@ -34,7 +35,7 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 	}
 
 	name := devboxName(rm.cfg.ProjectDir(), rm.cfg.IsVNC(), isProxied)
-	return docker.RunOptions{
+	options := docker.RunOptions{
 		RunHostOptions:  hostOptions,
 		Name:            name,
 		Tag:             docker.ImageTag + tagSuffix(rm.cfg.ProjectDir(), rm.miseIsProjectLevel, rm.cfg.IsVNC()),
@@ -42,10 +43,15 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 		Proxy:           proxyOptions,
 		ServeVNC:        rm.cfg.IsVNC(),
 		PortBindingsTCP: rm.cfg.PortBindingsTCP(),
-		HostGatewayTCP:  rm.cfg.HostGatewayTCP(),
+		HasHostGateway:  rm.cfg.HasHostGateway(),
 		HoldersDir:      docker.HoldersDir(name),
 		LogFile:         devboxLogPath(rm.cfg.ProjectDir(), rm.cfg.IsVNC(), isProxied),
-	}, clean, nil
+	}
+	if rm.cfg.Share.Clipboard {
+		options.HoldHost = clipboard.Join
+		options.Mounts = append(options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	}
+	return options, clean, nil
 }
 
 // HostOptions renders the run's host options for docker.Run; vnc mounts the
@@ -76,7 +82,7 @@ func (rm *RunMap) Env() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	env := mergeempty.Map(cli.Setup.Env, forwardEnv(rm.cfg.ForwardEnv))
+	env := mergeempty.Map(cli.Setup.Env, shareEnv(rm.cfg.Share.Env))
 	env = mergeempty.Map(env, map[string]string{pkginfo.EnvVar: pkgInfo, pkginfo.RunConfigEnvVar: runConfig})
 	if rm.cfg.IsVNC() {
 		body, err := rm.cfg.VNC.InfoJSON()
@@ -93,8 +99,8 @@ func (rm *RunMap) Env() (map[string]string, error) {
 	return env, nil
 }
 
-// forwardEnv reads the config's vars off the host, skipping empty ones
-func forwardEnv(names []string) map[string]string {
+// shareEnv reads the config's vars off the host, skipping empty ones
+func shareEnv(names []string) map[string]string {
 	env := make(map[string]string, len(names))
 	for _, name := range names {
 		if v := os.Getenv(name); v != "" {

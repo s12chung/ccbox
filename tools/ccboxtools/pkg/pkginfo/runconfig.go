@@ -26,6 +26,8 @@ type RunConfig struct {
 	PortBindingsTCP []string `json:"port_bindings_tcp,omitempty"`
 	// HostGatewayTCP are the host gateway's ports; nil names none
 	HostGatewayTCP []string `json:"host_gateway_tcp,omitempty"`
+	// IsClipboardEnabled lets the devbox read images from the host clipboard
+	IsClipboardEnabled bool `json:"clipboard_enabled,omitempty"`
 }
 
 func init() {

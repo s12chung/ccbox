@@ -242,6 +242,7 @@ func docsConfig() *config {
 	c := userSeedConfig("pi", testImages)
 	c.DefaultVariant = &defaultVariant{PortBindings: &portBindings{TCP: "3000,8000,5173"}}
 	c.HostGateway = &hostGateway{TCP: "5432"}
+	c.Share.Clipboard = new(false)
 	return c
 }
 
@@ -298,7 +299,7 @@ func TestSeedConfig(t *testing.T) {
 	want := Config{
 		CLIRef:        "pi@latest",
 		Images:        testImages,
-		ForwardEnv:    []string{"TERM", "COLORTERM"},
+		Share:         Share{Env: []string{"TERM", "COLORTERM"}},
 		TmpfsMasks:    tmpfsDefaults,
 		VolumeMasks:   volumeDefaults,
 		ReadOnlyGlobs: roGlobDefaults,
@@ -354,7 +355,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 		VolumeMasks:   new([]string{"target"}),
 		ReadOnlyGlobs: new([]string{".env"}),
 		ReadOnlyBinds: new(map[string]string{"~/.config/git": "~/.config/git", "~/fonts": "/home/ccbox/fonts"}),
-		ForwardEnv:    new([]string{"FOO", "BAR"}),
+		Share:         &share{Env: new([]string{"FOO", "BAR"}), Clipboard: new(true)},
 		Proxy: &proxy{
 			Enabled:   new(true),
 			Allowlist: []string{"ccbox-defaults"},
@@ -367,7 +368,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 		VolumeMasks:   new([]string{"cache"}),
 		ReadOnlyGlobs: new([]string{".envrc"}),
 		ReadOnlyBinds: new(map[string]string{"~/fonts": "/mnt/fonts", "~/certs": "/home/ccbox/certs"}),
-		ForwardEnv:    new([]string{"FOO"}),
+		Share:         &share{Env: new([]string{"FOO"})},
 		Proxy:         &proxy{Allowlist: []string{"example.com"}},
 	}
 
@@ -388,7 +389,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 			"~/fonts":       "/mnt/fonts",
 			"~/certs":       "/home/ccbox/certs",
 		}),
-		ForwardEnv: new([]string{"FOO", "BAR", "FOO"}), // lists append
+		Share: &share{Env: new([]string{"FOO", "BAR", "FOO"}), Clipboard: new(true)},
 		Proxy: &proxy{ // both layers set: per field; a nil later layer would keep the whole section
 			Enabled:   new(true),                                 // a nil later field inherits
 			Allowlist: []string{"ccbox-defaults", "example.com"}, // lists append
@@ -435,10 +436,11 @@ func TestLoad_LayersFiles(t *testing.T) {
 	bodies := map[string]string{    // one entry per configFiles term
 		"user": "cli: pi@0.9.2\n" + imagesYAML + "tmpfs_masks:\n  - .idea\n  - dist\n" +
 			"read_only_binds:\n  ~/.config/git: ~/.config/git\n  ~/fonts: /home/ccbox/fonts\n" +
-			"forward_env:\n  - FOO\n  - BAR\nvnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
+			"share:\n  env: [FOO, BAR]\n  clipboard: true\n" +
+			"vnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
 		"project": "cli: pi@latest\n" + imagesYAML + "tmpfs_masks:\n  - build\n" +
 			"read_only_binds:\n  ~/fonts: /mnt/fonts\n  ~/certs: /home/ccbox/certs\n" +
-			"forward_env:\n  - FOO\n  - BAZ\nproxy:\n  allowlist:\n    - ccbox-defaults\n",
+			"share:\n  env: [FOO, BAZ]\n  clipboard: false\nproxy:\n  allowlist:\n    - ccbox-defaults\n",
 	}
 	for _, cf := range configFiles {
 		writeConfig(t, dir, cf.name, bodies[cf.term])
@@ -454,8 +456,8 @@ func TestLoad_LayersFiles(t *testing.T) {
 	// lists append raw, lowest layer first
 	assert.Equal(t, []string{".idea", "dist", "build"}, c.TmpfsMasks)
 
-	// forward_env appends, layer order
-	assert.Equal(t, []string{"FOO", "BAR", "FOO", "BAZ"}, c.ForwardEnv)
+	assert.Equal(t, []string{"FOO", "BAR", "FOO", "BAZ"}, c.Share.Env)
+	assert.False(t, c.Share.Clipboard, "the project explicitly disables the user's clipboard sharing")
 
 	// binds merge per key, the later layer's entry wins
 	assert.Equal(t, map[string]string{
@@ -672,8 +674,9 @@ func TestLoad_RejectsInvalidValues(t *testing.T) {
 		{"absolute read_only_globs", "read_only_globs:\n  - /etc\n", []string{"ReadOnlyGlobs", "Match"}},
 		{"read_only_globs traversal", "read_only_globs:\n  - dist/../x\n", []string{"ReadOnlyGlobs", "Match"}},
 		{"read_only_globs bad glob char", "read_only_globs:\n  - \"dist/{a,b}\"\n", []string{"ReadOnlyGlobs", "Match"}},
-		{"bad forward_env name", "forward_env:\n  - bad-name\n", []string{"ForwardEnv", "Match"}},
-		{"empty forward_env name", "forward_env:\n  - \"\"\n", []string{"ForwardEnv", "Match"}},
+		{"bad share.env name", "share:\n  env: [bad-name]\n", []string{"Share.Env", "Match"}},
+		{"empty share.env name", "share:\n  env: [\"\"]\n", []string{"Share.Env", "Match"}},
+		{"removed forward_env", "forward_env: [TERM]\n", []string{"field forward_env not found"}},
 		{
 			"unknown gui_app", "vnc:\n  gui_app: emacs@latest\n",
 			[]string{"GUIAppRef", `names no known gui app: "emacs" is not one of ["zcode"]`},

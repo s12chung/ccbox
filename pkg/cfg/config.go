@@ -35,7 +35,7 @@ type Config struct {
 	VolumeMasks    []string          // project-relative dirs to mask with a persistent per-project volume
 	ReadOnlyGlobs  []string          // project-relative globs to re-mount read-only
 	ReadOnlyBinds  map[string]string // host path → container mount path, bound read-only
-	ForwardEnv     []string          // host env vars forwarded into the container
+	Share          Share             // host resources available across sessions
 	Proxy          *Proxy            // the egress wall's section; nil runs without it
 
 	projectDir string
@@ -43,6 +43,12 @@ type Config struct {
 	// cache the allowlist's alias expansion and the read_only_binds' path resolutions
 	expandedReadOnlyBinds map[string]string
 	expandedAllowlist     []string
+}
+
+// Share selects host resources available to every session in the devbox.
+type Share struct {
+	Env       []string
+	Clipboard bool
 }
 
 // VNC is the desktop's session: the GUI app it installs and launches. A nil VNC
@@ -175,6 +181,9 @@ func (c *Config) HostGatewayTCP() []string {
 	}
 	return c.HostGateway.TCP
 }
+
+// HasHostGateway reports whether the devbox needs host.docker.internal
+func (c *Config) HasHostGateway() bool { return len(c.HostGatewayTCP()) > 0 || c.Share.Clipboard }
 
 // TmpfsMasksPresent filters TmpfsMasks to the paths present in the project
 func (c *Config) TmpfsMasksPresent() []string { return osutil.PathsPresent(c.projectDir, c.TmpfsMasks) }
@@ -317,7 +326,7 @@ func (c *Config) MarshalYAML() (any, error) {
 		VolumeMasks:    new(c.VolumeMasksPresent()),
 		ReadOnlyGlobs:  new(c.ReadOnlyPathsPresent()),
 		ReadOnlyBinds:  new(c.ReadOnlyBindsPresent()),
-		ForwardEnv:     new(c.ForwardEnv),
+		Share:          &share{Env: new(c.Share.Env), Clipboard: new(c.Share.Clipboard)},
 	}
 	if c.IsVNC() {
 		out.VNC = &vnc{Enabled: new(true), GUIAppRef: c.VNC.GUIAppRef}
@@ -352,10 +361,11 @@ func (c *Config) RunConfigJSON() (string, error) {
 		guiAppVersion = c.VNC.GUIAppVersion()
 	}
 	body, err := json.Marshal(pkginfo.RunConfig{
-		CLIVersion:      c.CLIVersion(),
-		GUIAppVersion:   guiAppVersion,
-		PortBindingsTCP: c.PortBindingsTCP(),
-		HostGatewayTCP:  c.HostGatewayTCP(),
+		CLIVersion:         c.CLIVersion(),
+		GUIAppVersion:      guiAppVersion,
+		PortBindingsTCP:    c.PortBindingsTCP(),
+		HostGatewayTCP:     c.HostGatewayTCP(),
+		IsClipboardEnabled: c.Share.Clipboard,
 	})
 	if err != nil {
 		return "", fmt.Errorf("run config: %w", err)

@@ -51,8 +51,8 @@ type RunOptions struct {
 	// beside the desktop's own binding
 	PortBindingsTCP []string
 
-	// HostGatewayTCP names the host tcp ports the devbox may reach at host.docker.internal
-	HostGatewayTCP []string
+	// HasHostGateway makes host.docker.internal resolve and bypass the HTTP proxy.
+	HasHostGateway bool
 
 	// HoldHost acquires the session's host resources before the devbox hold.
 	HoldHost func(context.Context) (func() error, error)
@@ -366,10 +366,11 @@ func (own devboxAsks) divergencesFrom(asked devboxAsks) []string {
 
 // envAsks are the asks carried through the devbox's env entries
 type envAsks struct {
-	boundTCP   []string // sorted: a port list's order carries no meaning
-	gatewayTCP []string // sorted: a port list's order carries no meaning
-	cli        appAsk
-	guiApp     appAsk
+	boundTCP           []string // sorted: a port list's order carries no meaning
+	gatewayTCP         []string // sorted: a port list's order carries no meaning
+	isClipboardEnabled bool
+	cli                appAsk
+	guiApp             appAsk
 }
 
 // divergencesFrom names where the devbox's env-carried asks differ from the run's, in the run's voice
@@ -382,6 +383,13 @@ func (own envAsks) divergencesFrom(asked envAsks) []string {
 	if !slices.Equal(own.gatewayTCP, asked.gatewayTCP) {
 		divergences = append(divergences, fmt.Sprintf("opened host gateway %s (command asks %s)",
 			portsCSV(own.gatewayTCP), portsCSV(asked.gatewayTCP)))
+	}
+	if own.isClipboardEnabled != asked.isClipboardEnabled {
+		if asked.isClipboardEnabled {
+			divergences = append(divergences, "clipboard sharing disabled (command asks enabled)")
+		} else {
+			divergences = append(divergences, "clipboard sharing enabled (command asks disabled)")
+		}
 	}
 	divergences = append(divergences, own.cli.divergencesFrom("cli", asked.cli)...)
 	divergences = append(divergences, own.guiApp.divergencesFrom("gui app", asked.guiApp)...)
@@ -476,10 +484,11 @@ func parseEnvAsks(env []string) (envAsks, error) {
 		return envAsks{}, err
 	}
 	return envAsks{
-		boundTCP:   slicex.SortNumbers(config.PortBindingsTCP),
-		gatewayTCP: slicex.SortNumbers(config.HostGatewayTCP),
-		cli:        appAsk{name: info.Name, version: config.CLIVersion},
-		guiApp:     guiApp,
+		boundTCP:           slicex.SortNumbers(config.PortBindingsTCP),
+		gatewayTCP:         slicex.SortNumbers(config.HostGatewayTCP),
+		isClipboardEnabled: config.IsClipboardEnabled,
+		cli:                appAsk{name: info.Name, version: config.CLIVersion},
+		guiApp:             guiApp,
 	}, nil
 }
 
@@ -558,7 +567,7 @@ func runHostConfig(ctxD *dock.CtxD, hostOptions RunOptions, hasAppArmor bool) (*
 	if err := refuseHeldPorts(ctxD, hostConfig.PortBindings); err != nil {
 		return nil, err
 	}
-	if len(hostOptions.HostGatewayTCP) > 0 {
+	if hostOptions.HasHostGateway {
 		// host.docker.internal resolves to the host's bridge address — the plain run
 		// routes it direct, the egress wall's rows forward the asked ports
 		hostConfig.ExtraHosts = []string{pkginfo.HostGatewayHost + ":host-gateway"}
@@ -572,7 +581,7 @@ func runConfig(o RunOptions) *container.Config {
 		User:       "root", // `docker run` needs root to set up boot before dropping privileges
 		Labels:     map[string]string{ccboxProjectLabelKey: o.ProjectDir},
 		WorkingDir: o.WorkspaceMount,
-		Env:        envString(o.Env, o.Proxy != nil, len(o.HostGatewayTCP) > 0),
+		Env:        envString(o.Env, o.Proxy != nil, o.HasHostGateway),
 	}
 	if o.Proxy != nil {
 		cfg.Labels[ccboxHasProxyLabelKey] = trueVolValue

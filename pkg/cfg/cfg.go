@@ -81,7 +81,7 @@ type config struct {
 	VolumeMasks    *[]string          `yaml:"volume_masks"`    // project-relative dirs to mask with a persistent per-project volume
 	ReadOnlyGlobs  *[]string          `yaml:"read_only_globs"` // project-relative globs to re-mount read-only
 	ReadOnlyBinds  *map[string]string `yaml:"read_only_binds"` // host path → container mount path, bound read-only
-	ForwardEnv     *[]string          `yaml:"forward_env"`     // host env vars forwarded into the container
+	Share          *share             `yaml:"share"`           // host resources available across sessions
 	Proxy          *proxy             `yaml:"proxy"`           // the egress wall's section
 }
 
@@ -103,8 +103,8 @@ func init() {
 				firm.Keys[map[string]string](rule.ShowValue(firmrule.BindPath)),
 				firm.Values[map[string]string](rule.ShowValue(firmrule.BindPath)),
 			},
-			"ForwardEnv": {firm.Elems[[]string](rule.ShowValue(firmrule.EnvVar))},
-			"Proxy":      {firm.Backed()},
+			"Share": {firm.Backed()},
+			"Proxy": {firm.Backed()},
 		}))
 }
 
@@ -227,6 +227,18 @@ func init() {
 		}))
 }
 
+type share struct {
+	Env       *[]string `yaml:"env"`
+	Clipboard *bool     `yaml:"clipboard"`
+}
+
+func init() {
+	firm.MustRegisterType(firm.NewDefinition[share]().
+		Validates(firm.RuleMap{
+			"Env": {firm.Elems[[]string](rule.ShowValue(firmrule.EnvVar))},
+		}))
+}
+
 type vnc struct {
 	// Enabled always runs with VNC served
 	//
@@ -280,7 +292,7 @@ func userSeedConfig(cliName string, refs Images) *config {
 	return &config{
 		CLIRef:        new(cliName + "@" + pkginfo.LatestVersion),
 		Images:        new(images(refs)),
-		ForwardEnv:    new([]string{"TERM", "COLORTERM"}),
+		Share:         &share{Env: new([]string{"TERM", "COLORTERM"})},
 		TmpfsMasks:    new(tmpfsDefaults),
 		VolumeMasks:   new(volumeDefaults),
 		ReadOnlyGlobs: new(roGlobDefaults),

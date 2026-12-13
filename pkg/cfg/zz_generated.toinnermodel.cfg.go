@@ -34,8 +34,8 @@ func (x *config) toInnerModel() Config {
 	if x.ReadOnlyBinds != nil {
 		out.ReadOnlyBinds = *x.ReadOnlyBinds
 	}
-	if x.ForwardEnv != nil {
-		out.ForwardEnv = *x.ForwardEnv
+	if x.Share != nil {
+		out.Share = x.Share.toInnerModel()
 	}
 	if x.Proxy != nil {
 		proxy := x.Proxy.toInnerModel()
@@ -74,6 +74,17 @@ func (x *hostGateway) toInnerModel() HostGateway {
 func (x *vnc) toInnerModel() VNC {
 	var out VNC
 	out.GUIAppRef = x.GUIAppRef
+	return out
+}
+
+func (x *share) toInnerModel() Share {
+	var out Share
+	if x.Env != nil {
+		out.Env = *x.Env
+	}
+	if x.Clipboard != nil {
+		out.Clipboard = *x.Clipboard
+	}
 	return out
 }
 

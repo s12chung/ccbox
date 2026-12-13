@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
+	"github.com/s12chung/ccbox/pkg/clipboard"
 	"github.com/s12chung/ccbox/pkg/dmap/share"
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/models/cli"
@@ -53,6 +54,9 @@ func TestRunMap_RunOptions(t *testing.T) {
 	assert.Equal(t, docker.HoldersDir(options.Name), options.HoldersDir)
 	assert.Equal(t, devboxLogPath(config.ProjectDir(), false, true), options.LogFile)
 	assert.False(t, options.ServeVNC)
+	assert.False(t, options.HasHostGateway)
+	assert.Nil(t, options.HoldHost)
+	assert.NotContains(t, options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
 	assert.Nil(t, options.Foreground, "the foreground view is the command's, not the map's")
 	require.NotNil(t, options.Proxy)
 	assert.NotNil(t, options.Proxy.BeforeStart)
@@ -204,11 +208,28 @@ func TestRunMap_RunOptions_HostGateway(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, clean)
 	defer func() { require.NoError(t, clean()) }()
-	assert.Equal(t, []string{"3306", "6379"}, options.HostGatewayTCP)
+	assert.True(t, options.HasHostGateway)
 	runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
 	require.NoError(t, err)
 	assert.Equal(t, []string{"3306", "6379"}, runConfig.HostGatewayTCP,
 		"the egress wall's boot forwards each onto the host")
+}
+
+func TestRunMap_RunOptions_Clipboard(t *testing.T) {
+	rm := testRunMap(t, "share:\n  clipboard: true\n")
+	require.NoError(t, share.SafeSeedAgentsMd())
+	options, clean, err := rm.RunOptions(nil)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, clean()) }()
+
+	assert.True(t, options.HasHostGateway)
+	assert.NotNil(t, options.HoldHost)
+	assert.Contains(t, options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+
+	runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
+	require.NoError(t, err)
+	assert.True(t, runConfig.IsClipboardEnabled)
+	assert.Nil(t, runConfig.HostGatewayTCP)
 }
 
 func TestRunMap_RunOptions_TagByProject(t *testing.T) {
@@ -348,11 +369,12 @@ func TestRunMap_Env(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("PI_SKIP_VERSION_CHECK", "0")
-	rm := testRunMap(t, "cli: pi@latest\n"+`forward_env:
-  - TERM
-  - COLORTERM
-  - GH_TOKEN
-  - PI_SKIP_VERSION_CHECK
+	rm := testRunMap(t, "cli: pi@latest\n"+`share:
+  env:
+    - TERM
+    - COLORTERM
+    - GH_TOKEN
+    - PI_SKIP_VERSION_CHECK
 vnc:
   enabled: true
   gui_app: `+guiapp.App.Name+`@latest
@@ -366,7 +388,7 @@ vnc:
 	require.NoError(t, err)
 	//nolint:gosec // the map carries env var names, not credentials
 	assert.Equal(t, map[string]string{
-		"PI_SKIP_VERSION_CHECK":        "0", // forwarded, overrides CLI.yaml's from above
+		"PI_SKIP_VERSION_CHECK":        "0", // shared from the host, overrides CLI.yaml's value
 		"TERM":                         "xterm-256color",
 		"COLORTERM":                    "truecolor",
 		pkginfo.EnvVar:                 pkgInfo,
@@ -409,13 +431,13 @@ func TestRunMap_Env_SkipsEmpty(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("TERM", "")
 	t.Setenv("COLORTERM", "")
-	rm := testRunMap(t, "cli: pi@latest\n"+"forward_env:\n  - TERM\n  - COLORTERM\n  - GH_TOKEN\n")
+	rm := testRunMap(t, "cli: pi@latest\n"+"share:\n  env:\n    - TERM\n    - COLORTERM\n    - GH_TOKEN\n")
 
 	env, err := rm.Env()
 	require.NoError(t, err)
 	assert.NotContains(t, env, "TERM")
 	assert.NotContains(t, env, "COLORTERM")
-	assert.NotContains(t, env, "GH_TOKEN", "an unset var forwards nothing too")
+	assert.NotContains(t, env, "GH_TOKEN", "unset variables aren't shared")
 }
 
 func TestRunMap_Env_SkipsUnsetVNC(t *testing.T) {

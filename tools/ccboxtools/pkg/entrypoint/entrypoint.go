@@ -18,6 +18,7 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/supervise"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/vnc"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/xclip"
 )
 
 // Run hardens the privileged boot, starts boot work as the workload user, and
@@ -32,13 +33,19 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 		return err
 	}
 
+	config, err := pkginfo.RunConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	if config.IsClipboardEnabled {
+		if err := xclip.InstallShim(); err != nil {
+			return err
+		}
+	}
+
 	forkChild := func() error { return sandbox.ForkChild(ctx) }
 	var svcs []*supervise.Service
 	if isProxied {
-		config, err := pkginfo.RunConfigFromEnv()
-		if err != nil {
-			return err
-		}
 		portBindings, gatewayPorts, err := portBindingsAndGateway(config, vncInfo != nil)
 		if err != nil {
 			return err
@@ -78,6 +85,9 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 	}
 	if serveVNC && !slices.Contains(portBindings, pkginfo.VNCPort) {
 		portBindings = append(portBindings, pkginfo.VNCPort)
+	}
+	if config.IsClipboardEnabled && !slices.Contains(config.HostGatewayTCP, pkginfo.ClipboardPort) {
+		config.HostGatewayTCP = append(slices.Clip(config.HostGatewayTCP), pkginfo.ClipboardPort)
 	}
 	gatewayPorts, err := config.GatewayPorts()
 	if err != nil {

@@ -101,6 +101,9 @@ func TestRunOptions_ConflictErr(t *testing.T) {
 }
 
 func TestRunOptions_ConflictErr_EnvAsks(t *testing.T) {
+	gateway := []string{pkginfo.ClipboardPort}
+	clipboardBody := body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: gateway, IsClipboardEnabled: true})
+	const legacyBody = `{"cli_version":"latest","host_gateway_tcp":["2547"]}`
 	tests := []struct {
 		name string
 		o    RunOptions
@@ -139,6 +142,23 @@ func TestRunOptions_ConflictErr_EnvAsks(t *testing.T) {
 			o:    withHostGateway(plainRun(), []string{"3306"}),
 			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, []string{"5432", "6379"})),
 			want: conflict("opened host gateway 5432, 6379 (command asks 3306)"),
+		},
+		{
+			name: "ClipboardEnabled",
+			o:    withRunConfig(withHostGateway(plainRun(), gateway), clipboardBody),
+			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+clipboardBody),
+		},
+		{
+			name: "ClipboardAgainstManualGateway",
+			o:    withRunConfig(withHostGateway(plainRun(), gateway), clipboardBody),
+			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+legacyBody),
+			want: conflict("clipboard sharing disabled (command asks enabled)"),
+		},
+		{
+			name: "ManualGatewayAgainstClipboard",
+			o:    withHostGateway(plainRun(), gateway),
+			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+clipboardBody),
+			want: conflict("clipboard sharing enabled (command asks disabled)"),
 		},
 		{
 			name: "CLI",
@@ -242,7 +262,7 @@ func withPorts(o RunOptions, ports []string) RunOptions {
 
 // withHostGateway aims o's run at the given host-gateway ports, in its config too
 func withHostGateway(o RunOptions, ports []string) RunOptions {
-	o.HostGatewayTCP = ports
+	o.HasHostGateway = len(ports) > 0
 	return withRunConfig(o, runConfigBody(pkginfo.LatestVersion, ports))
 }
 
@@ -652,8 +672,8 @@ func TestRunHostConfig_HostGateway(t *testing.T) {
 		want []string
 	}{
 		{"no ask, no entry", RunOptions{}, nil},
-		{"the ask writes the hosts entry on a plain run", RunOptions{HostGatewayTCP: []string{"5432"}}, entry},
-		{"and on a proxied one", RunOptions{Proxy: &ProxyOptions{}, HostGatewayTCP: []string{"5432", "6379"}}, entry},
+		{"the ask writes the hosts entry on a plain run", RunOptions{HasHostGateway: true}, entry},
+		{"and on a proxied one", RunOptions{Proxy: &ProxyOptions{}, HasHostGateway: true}, entry},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

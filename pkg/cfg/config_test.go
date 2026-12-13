@@ -537,7 +537,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		VolumeMasks:    append(append([]string{}, volumeDefaults...), "cache"),
 		ReadOnlyGlobs:  roGlobDefaults,
 		ReadOnlyBinds:  map[string]string{"~/.config/git": "~/.config/git"},
-		ForwardEnv:     []string{"FOO"},
+		Share:          Share{Env: []string{"FOO"}, Clipboard: true},
 		Proxy: &Proxy{
 			Allowlist: []string{"user.example.dev", DefaultsAlias, "example.com"},
 		},
@@ -561,7 +561,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		ReadOnlyBinds: new(map[string]string{ // the git config dir is present here: kept, resolved
 			filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git",
 		}),
-		ForwardEnv: new([]string{"FOO"}),
+		Share: &share{Env: new([]string{"FOO"}), Clipboard: new(true)},
 		Proxy: &proxy{ // the allowlist renders raw: the alias stays a token
 			Enabled:   new(true),
 			Allowlist: []string{"user.example.dev", DefaultsAlias, "example.com"},

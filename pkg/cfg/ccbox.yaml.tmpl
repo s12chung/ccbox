@@ -69,8 +69,12 @@ read_only_binds:{{yaml .ReadOnlyBinds nil}}
   # ~/.aws: ~/.aws
   # /srv/ca: /home/ccbox/.local/share/ca
 
-forward_env: ## Forwards ENV vars from the host{{yaml .ForwardEnv nil}}
-  # - GH_TOKEN
+share:
+  env: ## Share ENV vars from the host{{with .Share}}{{yaml .Env nil | indent 2}}{{end}}
+    # - GH_TOKEN
+{{- with .Share}}
+  {{with .Clipboard}}clipboard: {{.}}{{else}}# clipboard: true{{end}} # Share images from host clipboard, image paste is Ctrl+V on macOS
+{{- end}}
 
 proxy: ## Section applies only when proxy is on
 {{- if .Proxy}}

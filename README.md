@@ -45,11 +45,11 @@ Container creation can be foregrounded via `ccbox proxy`/`ccbox run`, streaming 
 
 The host can access container ports via `port_bindings`. The container can access host ports via `host_gateway`. Conflicts error out.
 
-`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `forward_env` for ENV vars. See documented [config file][config] for more.
+`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `share.*` for sharing for ENV vars and clipboard images. See documented [config file][config] for more.
 
 See the [`adminSection`][agents_admin] of `AGENTS.tmpl.md` for notes on persistence.
 
-We lock down as much as possible, but trust anything you bind-mount into the container and your egress wall allowlist. Raw `docker exec` will bypass session isolation and will run as root.
+We lock down as much as possible, but trust anything you mount/share and your egress wall allowlist. Raw `docker exec` will bypass session isolation and will run as root.
 
 ## Egress Wall (Proxy)
 
