@@ -10,14 +10,26 @@ import (
 )
 
 func toolForOS() tool {
+	var t tool
 	switch {
 	case os.Getenv("WAYLAND_DISPLAY") != "":
-		return wlPaste{}
+		t = wlPaste{}
 	case os.Getenv("DISPLAY") != "":
-		return xclip{}
+		t = xclip{}
 	default:
-		return unavailableTool{errors.New("clipboard requires a graphical session (WAYLAND_DISPLAY or DISPLAY)")}
+		t = unavailableTool{errors.New("clipboard requires a graphical session (WAYLAND_DISPLAY or DISPLAY)")}
 	}
+	return linuxTool{t}
+}
+
+type linuxTool struct{ tool }
+
+func (t linuxTool) readPNG(ctx context.Context) ([]byte, error) {
+	// Some clipboard owners return text even for an unsupported format.
+	if ok, err := hasPNG(t.listFormats(ctx)); err != nil || !ok {
+		return nil, err
+	}
+	return t.tool.readPNG(ctx)
 }
 
 type wlPaste struct{}

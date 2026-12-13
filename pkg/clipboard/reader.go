@@ -23,7 +23,10 @@ type tool interface {
 type toolReader struct{ tool tool }
 
 func (r toolReader) HasImage(ctx context.Context) (bool, error) {
-	data, err := r.tool.listFormats(ctx)
+	return hasPNG(r.tool.listFormats(ctx))
+}
+
+func hasPNG(data []byte, err error) (bool, error) {
 	if err != nil {
 		return false, err
 	}
@@ -36,10 +39,6 @@ func (r toolReader) HasImage(ctx context.Context) (bool, error) {
 }
 
 func (r toolReader) ReadPNG(ctx context.Context) ([]byte, error) {
-	// Some clipboard owners return text even for an unsupported format.
-	if ok, err := r.HasImage(ctx); err != nil || !ok {
-		return nil, err
-	}
 	data, err := r.tool.readPNG(ctx)
 	if err != nil || data == nil {
 		return nil, err
@@ -58,7 +57,9 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 }
 
 // An unavailable clipboard should fail reads, not server startup.
+//
+//nolint:unused // Only non-Darwin hosts need this fallback.
 type unavailableTool struct{ err error }
 
-func (t unavailableTool) listFormats(context.Context) ([]byte, error) { return nil, t.err }
-func (t unavailableTool) readPNG(context.Context) ([]byte, error)     { return nil, t.err }
+func (t unavailableTool) listFormats(context.Context) ([]byte, error) { return nil, t.err } //nolint:unused,unparam
+func (t unavailableTool) readPNG(context.Context) ([]byte, error)     { return nil, t.err } //nolint:unused,unparam

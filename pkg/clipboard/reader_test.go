@@ -33,31 +33,13 @@ func TestToolReader_HasImage(t *testing.T) {
 	}
 }
 
-func TestToolReader_ReadPNG_SkipsUnavailableImage(t *testing.T) {
-	for _, tc := range []struct {
-		name, formats string
-		err           error
-	}{
-		{"TextOnly", "text/plain", nil},
-		{"FailedProbeWithPartialOutput", pngFormat, errors.New("probe failed")},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tool := &fakeTool{formats: tc.formats, probeErr: tc.err}
-
-			data, err := toolReader{tool}.ReadPNG(t.Context())
-			require.ErrorIs(t, err, tc.err)
-			assert.Nil(t, data)
-			assert.Zero(t, tool.reads)
-		})
-	}
-}
-
-func TestToolReader_ReadPNG_ReadsOnce(t *testing.T) {
-	tool := &fakeTool{formats: pngFormat}
+func TestToolReader_ReadPNG_WithoutProbe(t *testing.T) {
+	tool := &fakeTool{}
 
 	data, err := toolReader{tool}.ReadPNG(t.Context())
 	require.NoError(t, err)
 	assert.Nil(t, data)
+	assert.Zero(t, tool.probes)
 	assert.Equal(t, 1, tool.reads)
 }
 
@@ -74,7 +56,7 @@ func TestToolReader_ReadPNG(t *testing.T) {
 		{"JustReturnsToolData", png, errors.New("read failed")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tool := &fakeTool{formats: pngFormat, data: tc.data, readErr: tc.err}
+			tool := &fakeTool{data: tc.data, readErr: tc.err}
 
 			data, err := toolReader{tool}.ReadPNG(t.Context())
 			switch {
@@ -95,6 +77,7 @@ func TestToolReader_ReadPNG(t *testing.T) {
 type fakeTool struct {
 	formats  string
 	probeErr error
+	probes   int
 
 	data    []byte
 	readErr error
@@ -102,6 +85,7 @@ type fakeTool struct {
 }
 
 func (t *fakeTool) listFormats(context.Context) ([]byte, error) {
+	t.probes++
 	return []byte(t.formats), t.probeErr
 }
 

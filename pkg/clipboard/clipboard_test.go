@@ -64,9 +64,11 @@ func TestFixture(t *testing.T) {
 	f.serve(t, listeners...)
 }
 
+const fixedPNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
 func fixedPNG(t *testing.T) []byte {
 	t.Helper()
-	data, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+	data, err := base64.StdEncoding.DecodeString(fixedPNGBase64)
 	require.NoError(t, err)
 	return data
 }

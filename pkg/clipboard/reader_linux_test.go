@@ -1,6 +1,7 @@
 package clipboard
 
 import (
+	"errors"
 	"os/exec"
 	"testing"
 
@@ -22,9 +23,42 @@ func TestToolForOS(t *testing.T) {
 			t.Setenv("WAYLAND_DISPLAY", tc.wayland)
 			t.Setenv("DISPLAY", tc.display)
 
-			assert.IsType(t, tc.want, toolForOS())
+			selected, ok := toolForOS().(linuxTool)
+			require.True(t, ok)
+			assert.IsType(t, tc.want, selected.tool)
 		})
 	}
+}
+
+func TestLinuxTool_ReadPNG_SkipsUnavailableImage(t *testing.T) {
+	for _, tc := range []struct {
+		name, formats string
+		probeErr      error
+	}{
+		{"TextOnly", "text/plain", nil},
+		{"FailedProbeWithPartialOutput", pngFormat, errors.New("probe failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tool := &fakeTool{formats: tc.formats, probeErr: tc.probeErr}
+
+			data, err := linuxTool{tool}.readPNG(t.Context())
+			require.ErrorIs(t, err, tc.probeErr)
+			assert.Nil(t, data)
+			assert.Equal(t, 1, tool.probes)
+			assert.Zero(t, tool.reads)
+		})
+	}
+}
+
+func TestLinuxTool_ReadPNG_ReadsAvailableImage(t *testing.T) {
+	png := fixedPNG(t)
+	tool := &fakeTool{formats: "text/plain\nimage/png\n", data: png}
+
+	data, err := linuxTool{tool}.readPNG(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, png, data)
+	assert.Equal(t, 1, tool.probes)
+	assert.Equal(t, 1, tool.reads)
 }
 
 func TestIsEmptySelection(t *testing.T) {
