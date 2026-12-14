@@ -78,22 +78,15 @@ teardown() {
     rm -f "$png"
 }
 
-@test "python postinstall: pinned setuptools+wheel importable" {
-    # config postinstall bakes them for offline source builds; silent loss bites later
-    python -c 'import setuptools, wheel'
+@test "uv: creates a virtual environment" {
+    uv venv --offline "$BATS_TEST_TMPDIR/venv"
+    "$BATS_TEST_TMPDIR/venv/bin/python" --version
 }
 
 @test "pip: install lands in ~/.local and on PATH (auto --user)" {
     pip install pyfiglet --quiet
     ls -d "$HOME"/.local/lib/python*/site-packages/pyfiglet >/dev/null
     assert_on_path_under pyfiglet "$HOME/.local/bin"
-}
-
-@test "pipx: venv install lands in ~/.local/share/pipx and on PATH" {
-    # --force reinstalls the baked pycowsay, so state converges — no teardown entry
-    pipx install --force pycowsay >/dev/null
-    [ -x "$HOME/.local/share/pipx/venvs/pycowsay/bin/pycowsay" ]
-    assert_on_path_under pycowsay "$HOME/.local/bin"
 }
 
 @test "go: install lands in ~/go/bin and on PATH (GOBIN)" {

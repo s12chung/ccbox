@@ -128,19 +128,10 @@ var builtinRuntimes = []Runtime{
 	},
 	// Python: the package index and its file host
 	{
-		Name:    "python",
-		Domains: []string{"pypi.org", "pythonhosted.org"},
-		// CPython 3.12+ dropped setuptools/wheel; the postinstall reinstalls them
-		MiseTool: mise.Tool{
-			Name:               "python",
-			PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
-			PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}, {Name: "pypi:wheel"}},
-		},
-		// Standalone Python archive lets group members modify the interpreter.
-		// pipx refuses to reuse an interpreter with those perms, so the Dockerfile removes group write access.
-		//
-		// https://github.com/pypa/pipx/blob/d3ccd9f1d5ed3d506c2472d094baf1539a8e8d80/src/pipx/venv.py#L1347-L1355
-		MiseToolsOptional: []mise.Tool{{Name: "aqua:astral-sh/ruff"}, {Name: "aqua:pypa/pipx"}},
+		Name:              "python",
+		Domains:           []string{"pypi.org", "pythonhosted.org"},
+		MiseTool:          mise.Tool{Name: "python"},
+		MiseToolsOptional: []mise.Tool{{Name: "aqua:astral-sh/ruff"}, {Name: "aqua:astral-sh/uv"}},
 	},
 	// Rust: rustup-init + the toolchain dists it installs, the crates index and its downloads
 	{

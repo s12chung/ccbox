@@ -9,12 +9,15 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/kit/pick"
 	"github.com/s12chung/ccbox/pkg/mise"
+	"github.com/s12chung/ccbox/pkg/models/runtime"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 )
 
 func TestMiseTools(t *testing.T) {
+	withPythonPostInstall(t)
+
 	t.Run("picked runtimes resolve to their tools and libs, node always in", func(t *testing.T) {
-		stubRunTools(t, []pick.Item[toolModel]{pickedRuntime("node"), pickedRuntime("python", "pypi:setuptools", "pypi:wheel")},
+		stubRunTools(t, []pick.Item[toolModel]{pickedRuntime("node"), pickedRuntime("python", "pypi:setuptools")},
 			toolItems(mise.DevTools()), nil, nil, nil)
 
 		tools, packages, err := MiseTools("~/.ccbox/mise.toml", mise.ToolState{})
@@ -24,7 +27,7 @@ func TestMiseTools(t *testing.T) {
 			{
 				Name:               "python",
 				PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
-				PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}, {Name: "pypi:wheel"}}, // the checked packages answer on the tool
+				PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}},
 			},
 			{Name: "ripgrep"},
 			{Name: "shellcheck", Hint: "shell linter"},
@@ -85,7 +88,7 @@ func TestMiseTools(t *testing.T) {
 	t.Run("a picked optional stays a tool of its own — the packages alone answer on the postinstall", func(t *testing.T) {
 		stubRunTools(t, []pick.Item[toolModel]{
 			pickedRuntime("node"),
-			pickedRuntime("python", "aqua:astral-sh/ruff", "pypi:setuptools", "pypi:wheel"),
+			pickedRuntime("python", "aqua:astral-sh/ruff", "pypi:setuptools"),
 		}, toolItems(mise.DevTools()), nil, nil, nil)
 
 		tools, _, err := MiseTools("~/.ccbox/mise.toml", mise.ToolState{})
@@ -95,7 +98,7 @@ func TestMiseTools(t *testing.T) {
 			{
 				Name:               "python",
 				PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
-				PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}, {Name: "pypi:wheel"}},
+				PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}},
 			},
 			{Name: "aqua:astral-sh/ruff"},
 			{Name: "ripgrep"},
@@ -196,6 +199,7 @@ func TestMiseTools(t *testing.T) {
 }
 
 func TestRuntimeItems(t *testing.T) {
+	withPythonPostInstall(t)
 	items := runtimeItems(mise.ToolState{})
 
 	names := make([]string, 0, len(items))
@@ -217,8 +221,8 @@ func TestRuntimeItems(t *testing.T) {
 	assert.True(t, node.RevealUnchecked, "the optionals start unchecked")
 	assert.Equal(t, []string{"npm:oxlint", "npm:oxfmt"}, childNames(node), "the node-only linters as children")
 	assert.Equal(t, []string{"golangci-lint"}, childNames(goItem), "the optionals listed as children")
-	assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:pypa/pipx", "pypi:setuptools", "pypi:wheel"}, childNames(python),
-		"the optional linter and the pip installer, then the postinstall packages, as pickable children — an unchecked one dropping")
+	assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv", "pypi:setuptools"}, childNames(python),
+		"the optional tools precede the postinstall package")
 
 	t.Run("the written postinstall pins the packages — the inheritance hinted instead", func(t *testing.T) {
 		state := mise.ToolState{PostInstalls: map[string]string{"python": "python -m pip install setuptools==70.0.0"}}
@@ -226,7 +230,7 @@ func TestRuntimeItems(t *testing.T) {
 		python := runtimeItem(t, state, "python")
 
 		assert.Equal(t, "inherit existing postinstall", python.Model.Tool.Hint)
-		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:pypa/pipx"}, childNames(python),
+		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv"}, childNames(python),
 			"only the optionals — the packages never re-fetch, never re-render")
 	})
 
@@ -235,7 +239,7 @@ func TestRuntimeItems(t *testing.T) {
 
 		python := runtimeItem(t, state, "python")
 
-		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:pypa/pipx", "pypi:setuptools", "pypi:wheel"}, childNames(python))
+		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv", "pypi:setuptools"}, childNames(python))
 	})
 }
 
@@ -290,6 +294,25 @@ func stubRunTools(t *testing.T, rts, dev, apt, independent []pick.Item[toolModel
 		return err
 	}
 	t.Cleanup(func() { runFn = pick.Runner.Run })
+}
+
+// No built-in runtime offers selectable postinstall packages, use legacy for tests
+func withPythonPostInstall(t *testing.T) {
+	t.Helper()
+	builtins := runtime.Set().Builtins
+	for i, rt := range builtins {
+		if rt.Name != "python" {
+			continue
+		}
+		t.Cleanup(func() { builtins[i].MiseTool = rt.MiseTool })
+		builtins[i].MiseTool = mise.Tool{
+			Name:               "python",
+			PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
+			PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}},
+		}
+		return
+	}
+	t.Fatal("missing Python runtime")
 }
 
 // pickedRuntime is the named runtime item as respond answers it: the item
