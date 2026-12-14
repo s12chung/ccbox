@@ -3,12 +3,10 @@ package docker
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,7 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
-	"github.com/s12chung/ccbox/pkg/util/must"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/stream"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
@@ -42,296 +39,6 @@ func TestHoldDevbox_HoldHostReleaseCalledOnFail(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, 1, releases)
-}
-
-func TestRunOptions_ConflictErr(t *testing.T) {
-	_, unreadable := pkginfo.RunConfigFromJSON("{") // the devbox's own parse failure, named back to the user
-	require.Error(t, unreadable)
-	tests := []struct {
-		name string
-		o    RunOptions
-		c    *container.InspectResponse
-		want string // empty: the devbox answers the run's asks
-	}{
-		{
-			name: "Plain",
-			o:    plainRun(),
-			c:    labeledRun(false),
-		},
-		{
-			name: "Proxy",
-			o:    proxyRun(),
-			c:    labeledRun(true),
-		},
-		{
-			name: "UnlabeledPreLabel",
-			o:    plainRun(),
-			c:    inspectRun(nil),
-			want: conflict("not matching the project label"),
-		},
-		{
-			name: "UnlabeledPreLabel_Proxy",
-			o:    proxyRun(),
-			c:    inspectRun(nil),
-			want: conflict("not matching the project label and with the proxy"),
-		},
-		{
-			name: "DifferingProxy",
-			o:    plainRun(),
-			c:    labeledRun(true),
-			want: conflict("without the proxy"),
-		},
-		{
-			name: "UnreadableEnv",
-			o:    plainRun(),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"={"),
-			want: "devbox env: " + unreadable.Error(),
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := tt.o.conflictErr(tt.c)
-			if tt.want == "" {
-				assert.NoError(t, err)
-			} else {
-				assert.EqualError(t, err, tt.want)
-			}
-		})
-	}
-}
-
-func TestRunOptions_ConflictErr_EnvAsks(t *testing.T) {
-	gateway := []string{pkginfo.ClipboardPort}
-	clipboardBody := body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: gateway, IsClipboardEnabled: true})
-	const legacyBody = `{"cli_version":"latest","host_gateway_tcp":["2547"]}`
-	tests := []struct {
-		name string
-		o    RunOptions
-		c    *container.InspectResponse
-		want string // empty: the devbox answers the run's asks
-	}{
-		{
-			name: "Ports",
-			o:    withPorts(plainRun(), []string{"3000", "7200"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+boundBody([]string{"3000", "7200"})),
-		},
-		{
-			name: "DifferingPorts",
-			o:    withPorts(plainRun(), []string{"3000"}),
-			c:    labeledRun(false),
-			want: conflict("published none (command asks 3000)"),
-		},
-		{
-			name: "SwappedPorts",
-			o:    withPorts(plainRun(), []string{"3000"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+boundBody([]string{"9700", "12345"})),
-			want: conflict("published 9700, 12345 (command asks 3000)"),
-		},
-		{
-			name: "HostGateway",
-			o:    withHostGateway(plainRun(), []string{"5432"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, []string{"5432"})),
-		},
-		{
-			name: "HostGatewayOrderless",
-			o:    withHostGateway(plainRun(), []string{"5432", "6379"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, []string{"6379", "5432"})),
-		},
-		{
-			name: "DifferingHostGateway",
-			o:    withHostGateway(plainRun(), []string{"3306"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, []string{"5432", "6379"})),
-			want: conflict("opened host gateway 5432, 6379 (command asks 3306)"),
-		},
-		{
-			name: "ClipboardEnabled",
-			o:    withRunConfig(withHostGateway(plainRun(), gateway), clipboardBody),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+clipboardBody),
-		},
-		{
-			name: "ClipboardAgainstManualGateway",
-			o:    withRunConfig(withHostGateway(plainRun(), gateway), clipboardBody),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+legacyBody),
-			want: conflict("clipboard sharing disabled (command asks enabled)"),
-		},
-		{
-			name: "ManualGatewayAgainstClipboard",
-			o:    withHostGateway(plainRun(), gateway),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+clipboardBody),
-			want: conflict("clipboard sharing enabled (command asks disabled)"),
-		},
-		{
-			name: "CLI",
-			o:    withCLIEnv(plainRun(), "pi", "0.9.2"),
-			c:    labeledRun(false, pkginfo.EnvVar+"="+cliBody("pi"), pkginfo.RunConfigEnvVar+"="+runConfigBody("0.9.2", nil)),
-		},
-		{
-			name: "DifferingCLIVersion",
-			o:    withCLIEnv(plainRun(), "pi", "0.9.2"),
-			c:    labeledRun(false, pkginfo.EnvVar+"="+cliBody("pi"), pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, nil)),
-			want: conflict("cli version latest (command asks 0.9.2)"),
-		},
-		{
-			name: "DifferingCLIName",
-			o:    withCLIEnv(plainRun(), "claude", pkginfo.LatestVersion),
-			c:    labeledRun(false, pkginfo.EnvVar+"="+cliBody("pi"), pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, nil)),
-			want: conflict("installed cli pi (command asks claude)"),
-		},
-		{
-			name: "GUIApp",
-			o:    withGUIAppEnv(plainRun(), "ide", new("1.2.3")),
-			c:    labeledRun(false, guiAppEnv("ide", new("1.2.3"))...),
-		},
-		{
-			name: "DifferingGUIAppVersion",
-			o:    withGUIAppEnv(plainRun(), "ide", new("1.2.3")),
-			c:    labeledRun(false, guiAppEnv("ide", new(pkginfo.LatestVersion))...),
-			want: conflict("gui app version latest (command asks 1.2.3)"),
-		},
-		{
-			name: "DifferingGUIAppName",
-			o:    withGUIAppEnv(plainRun(), "other", new(pkginfo.LatestVersion)),
-			c:    labeledRun(false, guiAppEnv("ide", new(pkginfo.LatestVersion))...),
-			want: conflict("installed gui app ide (command asks other)"),
-		},
-		{
-			name: "GUIAppAgainstNone",
-			o:    withGUIAppEnv(plainRun(), "ide", new(pkginfo.LatestVersion)),
-			c:    labeledRun(false, pkginfo.VNCConfigEnvVar+"={}"),
-			want: conflict("gui app version none (command asks latest) and installed gui app none (command asks ide)"),
-		},
-		{
-			name: "NoneAgainstGUIApp",
-			o:    plainRun(),
-			c:    labeledRun(false, guiAppEnv("ide", new(pkginfo.LatestVersion))...),
-			want: conflict("gui app version latest (command asks none) and installed gui app ide (command asks none)"),
-		},
-		{
-			name: "ProxyAndPorts",
-			o:    withPorts(proxyRun(), []string{"3000"}),
-			c:    labeledRun(false),
-			want: conflict("with the proxy and published none (command asks 3000)"),
-		},
-		{
-			name: "ProxyAndHostGateway",
-			o:    withHostGateway(proxyRun(), []string{"3306"}),
-			c:    labeledRun(false, pkginfo.RunConfigEnvVar+"="+runConfigBody(pkginfo.LatestVersion, nil)),
-			want: conflict("with the proxy and opened host gateway none (command asks 3306)"),
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := tt.o.conflictErr(tt.c)
-			if tt.want == "" {
-				assert.NoError(t, err)
-			} else {
-				assert.EqualError(t, err, tt.want)
-			}
-		})
-	}
-}
-
-// inspectRun fakes the devbox's inspect: its labels and env — a devbox booted by
-// this ccbox's env unless the case says otherwise
-func inspectRun(labels map[string]string, env ...string) *container.InspectResponse {
-	return &container.InspectResponse{
-		Config: &container.Config{
-			Labels: labels,
-			Env:    slices.Concat(env, []string{pkginfo.EnvVar + "=" + freshPkgInfo, pkginfo.RunConfigEnvVar + "=" + freshRunConfig}),
-		},
-	}
-}
-
-func labeledRun(hasProxy bool, env ...string) *container.InspectResponse {
-	labels := map[string]string{ccboxProjectLabelKey: "/host/proj"}
-	if hasProxy {
-		labels[ccboxHasProxyLabelKey] = trueVolValue
-	}
-	return inspectRun(labels, env...)
-}
-
-func conflict(divergences string) string {
-	return "devbox ccbox-proj is already running for this project, " + divergences + " — exit its session or `docker rm -f ccbox-proj`"
-}
-
-// withPorts aims o's run at the given published ports, in its config too
-func withPorts(o RunOptions, ports []string) RunOptions {
-	o.PortBindingsTCP = ports
-	return withRunConfig(o, boundBody(ports))
-}
-
-// withHostGateway aims o's run at the given host-gateway ports, in its config too
-func withHostGateway(o RunOptions, ports []string) RunOptions {
-	o.HasHostGateway = len(ports) > 0
-	return withRunConfig(o, runConfigBody(pkginfo.LatestVersion, ports))
-}
-
-// withCLIEnv aims o's run at the given cli and version, in its config too
-func withCLIEnv(o RunOptions, name, version string) RunOptions {
-	o = withRunConfig(o, runConfigBody(version, nil))
-	o.Env[pkginfo.EnvVar] = cliBody(name)
-	return o
-}
-
-// withGUIAppEnv aims o's run at the given gui app and version, in its config too —
-// a nil version names none
-func withGUIAppEnv(o RunOptions, name string, version *string) RunOptions {
-	for _, entry := range guiAppEnv(name, version) {
-		key, value, _ := strings.Cut(entry, "=")
-		o.Env[key] = value
-	}
-	return o
-}
-
-// cliBody renders a CLI_PKGINFO env body in the host's shape
-func cliBody(name string) string {
-	return body(pkginfo.PkgInfo{Name: name, Npm: &pkginfo.Npm{Package: "a"}})
-}
-
-// vncBody renders a VNC_CONFIG env body in the host's shape — "{}" names no gui app
-func vncBody(name string) string {
-	var info pkginfo.VNCInfo
-	if name != "" {
-		info.GUIApp = &pkginfo.GUIPkgInfo{PkgInfo: pkginfo.PkgInfo{Name: name, Npm: &pkginfo.Npm{Package: "a"}}}
-	}
-	return body(info)
-}
-
-// guiAppEnv is the env entries naming the gui app at version over the latest cli —
-// a nil version names none
-func guiAppEnv(name string, version *string) []string {
-	return []string{pkginfo.VNCConfigEnvVar + "=" + vncBody(name), pkginfo.RunConfigEnvVar + "=" + guiAppRunConfigBody(version)}
-}
-
-// guiAppRunConfigBody renders a CCBOX_CONFIG env body over the latest cli, naming
-// the gui app's version
-func guiAppRunConfigBody(version *string) string {
-	return body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, GUIAppVersion: version})
-}
-
-// body renders a pkginfo env body in the host's shape
-func body[T any](v T) string { return string(must.Get(json.Marshal(v))) }
-
-// the env a devbox booted by this ccbox carries: a latest pi, no ports
-var (
-	freshPkgInfo   = cliBody("pi")
-	freshRunConfig = runConfigBody(pkginfo.LatestVersion, nil)
-)
-
-// runConfigBody renders a CCBOX_CONFIG env body in the host's shape
-func runConfigBody(version string, gateway []string) string {
-	return body(pkginfo.RunConfig{CLIVersion: version, HostGatewayTCP: gateway})
-}
-
-// boundBody renders a CCBOX_CONFIG env body over the latest cli, binding the ports
-func boundBody(ports []string) string {
-	return body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, PortBindingsTCP: ports})
-}
-
-// withRunConfig aims o's run at a CCBOX_CONFIG env body
-func withRunConfig(o RunOptions, body string) RunOptions {
-	o.Env[pkginfo.RunConfigEnvVar] = body
-	return o
 }
 
 func TestForegroundWait_Stop_Concurrent(t *testing.T) {
@@ -359,10 +66,10 @@ func TestRunOptions_StreamOptions(t *testing.T) {
 		name string
 		o    RunOptions
 	}{
-		{name: "PlainHolders", o: withForeground(plainRun())},
-		{name: "WalledHolders", o: withForeground(proxyRun())},
-		{name: "WalledSession", o: proxyRun()},
-		{name: "PlainSession", o: plainRun()},
+		{name: "PlainHolders", o: withForeground(RunOptions{})},
+		{name: "WalledHolders", o: withForeground(RunOptions{Proxy: &ProxyOptions{}})},
+		{name: "WalledSession", o: RunOptions{Proxy: &ProxyOptions{}}},
+		{name: "PlainSession", o: RunOptions{}},
 	}
 
 	for _, tt := range tests {
@@ -682,18 +389,4 @@ func TestRunHostConfig_HostGateway(t *testing.T) {
 			assert.Equal(t, tt.want, hostConfig.ExtraHosts)
 		})
 	}
-}
-
-func plainRun() RunOptions {
-	return RunOptions{
-		RunHostOptions: RunHostOptions{ProjectDir: "/host/proj"},
-		Name:           "ccbox-proj",
-		Env:            map[string]string{pkginfo.EnvVar: freshPkgInfo, pkginfo.RunConfigEnvVar: freshRunConfig},
-	}
-}
-
-func proxyRun() RunOptions {
-	o := plainRun()
-	o.Proxy = &ProxyOptions{}
-	return o
 }

@@ -36,12 +36,16 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 
 	name := devboxName(rm.cfg.ProjectDir(), rm.cfg.IsVNC(), isProxied)
 	options := docker.RunOptions{
-		RunHostOptions:  hostOptions,
-		Name:            name,
-		Tag:             docker.ImageTag + tagSuffix(rm.cfg.ProjectDir(), rm.miseIsProjectLevel, rm.cfg.IsVNC()),
-		Env:             env,
-		Proxy:           proxyOptions,
-		ServeVNC:        rm.cfg.IsVNC(),
+		RunHostOptions: hostOptions,
+
+		Name:     name,
+		Tag:      docker.ImageTag + tagSuffix(rm.cfg.ProjectDir(), rm.miseIsProjectLevel, rm.cfg.IsVNC()),
+		Env:      env,
+		Proxy:    proxyOptions,
+		ServeVNC: rm.cfg.IsVNC(),
+
+		ConflictErr: runConflictErr,
+
 		PortBindingsTCP: rm.cfg.PortBindingsTCP(),
 		HasHostGateway:  rm.cfg.HasHostGateway(),
 		HoldersDir:      docker.HoldersDir(name),

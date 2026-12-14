@@ -10,7 +10,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"syscall"
 
@@ -22,7 +21,6 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/tinyproxy"
 	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
-	"github.com/s12chung/ccbox/pkg/util/ptrx"
 	"github.com/s12chung/ccbox/pkg/util/slicex"
 	"github.com/s12chung/ccbox/pkg/util/stream"
 	"github.com/s12chung/ccbox/pkg/util/term"
@@ -47,6 +45,8 @@ type RunOptions struct {
 	Env      map[string]string // container env minus the proxy vars
 	ServeVNC bool
 
+	ConflictErr func(name string, asked, installed RunSpec) error
+
 	// PortBindingsTCP publishes each port on localhost, host port = container port,
 	// beside the desktop's own binding
 	PortBindingsTCP []string
@@ -60,6 +60,13 @@ type RunOptions struct {
 	HoldersDir string      // the host dir of the devbox's holder flock entries
 	LogFile    string      // the host file the devbox's own log lines append to
 	Foreground *Foreground // the run's live view of the devbox's logs; nil for the exec sessions
+}
+
+// RunSpec describes a requested or running devbox for reuse checks.
+type RunSpec struct {
+	ProjectDir string
+	HasProxy   bool
+	Env        []string
 }
 
 // RunHostOptions is everything mounted into the devbox
@@ -316,180 +323,20 @@ func claimDevbox(ctxD *dock.CtxD, o RunOptions) (*container.InspectResponse, err
 		return nil, err
 	}
 	if own != nil {
-		if err = o.conflictErr(own); err != nil {
+		if o.ConflictErr == nil {
+			return nil, errors.New("RunOptions.ConflictErr is required to reuse a running devbox")
+		}
+		asked := RunSpec{ProjectDir: o.ProjectDir, HasProxy: o.Proxy != nil, Env: dock.SortedEnv(o.Env)}
+		installed := RunSpec{
+			ProjectDir: own.Config.Labels[ccboxProjectLabelKey],
+			HasProxy:   own.Config.Labels[ccboxHasProxyLabelKey] == trueVolValue,
+			Env:        own.Config.Env,
+		}
+		if err = o.ConflictErr(o.Name, asked, installed); err != nil {
 			return nil, err
 		}
 	}
 	return own, nil
-}
-
-// conflictErr refuses the run when a devbox under the run's own name is already
-// running off diverging flags + config
-func (o RunOptions) conflictErr(own *container.InspectResponse) error {
-	asked, err := o.asks()
-	if err != nil {
-		return fmt.Errorf("run env: %w", err)
-	}
-	installed, err := installedAsks(own)
-	if err != nil {
-		return fmt.Errorf("devbox env: %w", err)
-	}
-	if divergences := installed.divergencesFrom(asked); len(divergences) > 0 {
-		return fmt.Errorf("devbox %s is already running for this project, %s — exit its session or `docker rm -f %s`",
-			o.Name, strings.Join(divergences, " and "), o.Name)
-	}
-	return nil
-}
-
-// devboxAsks are what a run asks of its devbox, which a running one must match to be reused
-type devboxAsks struct {
-	projectDir string
-	hasProxy   bool
-	env        envAsks
-}
-
-// divergencesFrom names where the devbox's asks differ from the run's, in the run's voice
-func (own devboxAsks) divergencesFrom(asked devboxAsks) []string {
-	var divergences []string
-	if own.projectDir != asked.projectDir {
-		divergences = append(divergences, "not matching the project label")
-	}
-	if own.hasProxy != asked.hasProxy {
-		if asked.hasProxy {
-			divergences = append(divergences, "with the proxy")
-		} else {
-			divergences = append(divergences, "without the proxy")
-		}
-	}
-	return append(divergences, own.env.divergencesFrom(asked.env)...)
-}
-
-// envAsks are the asks carried through the devbox's env entries
-type envAsks struct {
-	boundTCP           []string // sorted: a port list's order carries no meaning
-	gatewayTCP         []string // sorted: a port list's order carries no meaning
-	isClipboardEnabled bool
-	cli                appAsk
-	guiApp             appAsk
-}
-
-// divergencesFrom names where the devbox's env-carried asks differ from the run's, in the run's voice
-func (own envAsks) divergencesFrom(asked envAsks) []string {
-	var divergences []string
-	if !slices.Equal(own.boundTCP, asked.boundTCP) {
-		divergences = append(divergences, fmt.Sprintf("published %s (command asks %s)",
-			portsCSV(own.boundTCP), portsCSV(asked.boundTCP)))
-	}
-	if !slices.Equal(own.gatewayTCP, asked.gatewayTCP) {
-		divergences = append(divergences, fmt.Sprintf("opened host gateway %s (command asks %s)",
-			portsCSV(own.gatewayTCP), portsCSV(asked.gatewayTCP)))
-	}
-	if own.isClipboardEnabled != asked.isClipboardEnabled {
-		if asked.isClipboardEnabled {
-			divergences = append(divergences, "clipboard sharing disabled (command asks enabled)")
-		} else {
-			divergences = append(divergences, "clipboard sharing enabled (command asks disabled)")
-		}
-	}
-	divergences = append(divergences, own.cli.divergencesFrom("cli", asked.cli)...)
-	divergences = append(divergences, own.guiApp.divergencesFrom("gui app", asked.guiApp)...)
-	return divergences
-}
-
-// portsCSV renders the ports ascending — "3000, 5900"; "none" without any
-func portsCSV(ports []string) string {
-	if len(ports) == 0 {
-		return "none"
-	}
-	return strings.Join(slicex.SortNumbers(ports), ", ")
-}
-
-// appAsk is an app's name and version — an empty name asks for none
-type appAsk struct{ name, version string }
-
-// divergencesFrom names where own's app differs from asked's, kind naming the app
-func (a appAsk) divergencesFrom(kind string, asked appAsk) []string {
-	var divergences []string
-	if a.version != asked.version {
-		divergences = append(divergences, fmt.Sprintf("%s version %s (command asks %s)", kind, noneIfEmpty(a.version), noneIfEmpty(asked.version)))
-	}
-	if a.name != asked.name {
-		divergences = append(divergences, fmt.Sprintf("installed %s %s (command asks %s)", kind, noneIfEmpty(a.name), noneIfEmpty(asked.name)))
-	}
-	return divergences
-}
-
-func noneIfEmpty(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
-}
-
-// guiAppAsk reads the GUI app's ask — the name off the VNCConfigEnvVar body, the
-// version off the run config; none without a gui_app
-func guiAppAsk(config pkginfo.RunConfig, vncConfig string) (appAsk, error) {
-	if vncConfig == "" {
-		return appAsk{}, nil
-	}
-	info, err := pkginfo.VNCInfoFromJSON(vncConfig)
-	if err != nil {
-		return appAsk{}, err
-	}
-	if info.GUIApp == nil {
-		return appAsk{}, nil
-	}
-	return appAsk{name: info.GUIApp.Name, version: ptrx.Deref(config.GUIAppVersion)}, nil
-}
-
-// installedAsks reads a running devbox's asks off its inspect
-func installedAsks(own *container.InspectResponse) (devboxAsks, error) {
-	env, err := parseEnvAsks(own.Config.Env)
-	if err != nil {
-		return devboxAsks{}, err
-	}
-	labels := own.Config.Labels
-	return devboxAsks{
-		env:        env,
-		projectDir: labels[ccboxProjectLabelKey],
-		hasProxy:   labels[ccboxHasProxyLabelKey] == trueVolValue,
-	}, nil
-}
-
-// asks renders the run's own asks off its env
-func (o RunOptions) asks() (devboxAsks, error) {
-	env, err := parseEnvAsks(dock.SortedEnv(o.Env))
-	if err != nil {
-		return devboxAsks{}, err
-	}
-	return devboxAsks{
-		env:        env,
-		projectDir: o.ProjectDir,
-		hasProxy:   o.Proxy != nil,
-	}, nil
-}
-
-// parseEnvAsks reads the env-carried asks off a container env's entries
-func parseEnvAsks(env []string) (envAsks, error) {
-	config, err := pkginfo.RunConfigFromJSON(dock.EnvEntry(env, pkginfo.RunConfigEnvVar))
-	if err != nil {
-		return envAsks{}, err
-	}
-	info, err := pkginfo.FromJSON(dock.EnvEntry(env, pkginfo.EnvVar))
-	if err != nil {
-		return envAsks{}, err
-	}
-	guiApp, err := guiAppAsk(config, dock.EnvEntry(env, pkginfo.VNCConfigEnvVar))
-	if err != nil {
-		return envAsks{}, err
-	}
-	return envAsks{
-		boundTCP:           slicex.SortNumbers(config.PortBindingsTCP),
-		gatewayTCP:         slicex.SortNumbers(config.HostGatewayTCP),
-		isClipboardEnabled: config.IsClipboardEnabled,
-		cli:                appAsk{name: info.Name, version: config.CLIVersion},
-		guiApp:             guiApp,
-	}, nil
 }
 
 // startDevbox replaces any stale devbox with a fresh one off the run's options
