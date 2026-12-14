@@ -46,7 +46,7 @@ func StartDetached(ctx context.Context, logPath, bin string, args ...string) (*e
 // Stdio returns bin's long-lived command, wired to this process's stdio — the
 // child speaks through the container's tty and logs.
 func Stdio(ctx context.Context, bin string, args ...string) *exec.Cmd {
-	//nolint:gosec // the caller's own fixed binary and args
+	// #nosec G204 -- the caller's own fixed binary and args
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd
@@ -65,7 +65,7 @@ func (s SyscallCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	//nolint:gosec // the entrypoint's own binaries, argv fixed at the call sites
+	// #nosec G204 -- the entrypoint's own binaries, argv fixed at the call sites
 	return syscall.Exec(path, append([]string{s.Bin}, s.Args...), os.Environ())
 }
 

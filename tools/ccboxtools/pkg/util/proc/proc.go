@@ -127,7 +127,7 @@ func (c CapSet) String() string {
 
 // ReadStatus parses this process's own status — the arrival's ground truth.
 func ReadStatus() (*Status, error) {
-	f, err := os.Open("/proc/self/status") //nolint:gosec // the fixed procfs path
+	f, err := os.Open("/proc/self/status")
 	if err != nil {
 		return nil, err
 	}

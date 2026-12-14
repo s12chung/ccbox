@@ -52,7 +52,7 @@ const (
 var (
 	// runIP execs the build's `ip` rows — a var so tests aim it at a recorder.
 	runIP = func(ctx context.Context, args ...string) error {
-		//nolint:gosec // the build's fixed `ip` rows
+		// #nosec G204 -- the build's fixed `ip` rows
 		out, err := exec.CommandContext(ctx, "ip", args...).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("ip %s: %w\n%s", strings.Join(args, " "), err, out)
@@ -61,7 +61,7 @@ var (
 	}
 	// runIPTables execs the build's `iptables` rows — a var so tests aim it at a recorder.
 	runIPTables = func(ctx context.Context, args ...string) error {
-		//nolint:gosec // the build's fixed iptables rows
+		// #nosec G204 -- the build's fixed iptables rows
 		out, err := exec.CommandContext(ctx, "iptables", args...).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("iptables %s: %w\n%s", strings.Join(args, " "), err, out)
@@ -73,7 +73,7 @@ var (
 
 	// runPin execs the parent-side pin script — a var so tests aim it at a recorder.
 	runPin = func(ctx context.Context, script string) error {
-		//nolint:gosec // the build's fixed pin scripts
+		// #nosec G204 -- the build's fixed pin scripts
 		out, err := exec.CommandContext(ctx, "sh", "-c", script).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("sh -c %s: %w\n%s", script, err, out)
@@ -342,7 +342,7 @@ func (p pin) read(ctx context.Context) ([]byte, error) {
 
 // parentSysctl reads a procfs path from this mount.
 func parentSysctl(_ context.Context, path string) ([]byte, error) {
-	body, err := os.ReadFile(path) //nolint:gosec // the fixed procfs paths
+	body, err := os.ReadFile(path) // #nosec G304 -- the fixed procfs paths
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
@@ -351,7 +351,7 @@ func parentSysctl(_ context.Context, path string) ([]byte, error) {
 
 // childSysctl reads a procfs path from inside the child netns.
 func childSysctl(ctx context.Context, path string) ([]byte, error) {
-	//nolint:gosec // the fixed child read
+	// #nosec G204 -- the fixed child read
 	out, err := exec.CommandContext(ctx, "ip", "netns", "exec", netnsName, "cat", path).CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("ip netns exec %s cat %s: %w\n%s", netnsName, path, err, out)

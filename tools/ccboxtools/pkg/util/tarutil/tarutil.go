@@ -79,12 +79,12 @@ func extractEntry(dir string, header *tar.Header, body io.Reader, modePolicy Mod
 		if err := os.MkdirAll(filepath.Dir(path), modePolicy(fs.ModeDir|0o755)); err != nil { // tarballs don't always carry dir entries
 			return err
 		}
-		//nolint:gosec // path is the extraction dir + a contained tar entry name
+		// #nosec G304 -- path is the extraction dir + a contained tar entry name
 		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 		if err != nil {
 			return err
 		}
-		if _, err := io.Copy(file, body); err != nil { //nolint:gosec // the body's vetting is the caller's concern
+		if _, err := io.Copy(file, body); err != nil {
 			return errors.Join(err, file.Close())
 		}
 		return errors.Join(file.Chmod(mode), file.Close()) // O_CREATE's perm is umask-masked
@@ -92,7 +92,7 @@ func extractEntry(dir string, header *tar.Header, body io.Reader, modePolicy Mod
 		// resolve the target the way the OS will, then require it inside dir
 		target := header.Linkname
 		if !filepath.IsAbs(target) {
-			//nolint:gosec // G305: the join is contained below
+			// #nosec G305 -- the join is contained below
 			target = filepath.Join(dir, filepath.Dir(header.Name), target)
 		}
 		if !strings.HasPrefix(target, dir+string(filepath.Separator)) {

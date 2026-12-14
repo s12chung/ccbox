@@ -85,7 +85,7 @@ func mountPrivateIPC() error {
 	if stats.Bsize <= 0 {
 		return fmt.Errorf("inspect /dev/shm size: invalid block size %d", stats.Bsize)
 	}
-	high, shmSize := bits.Mul64(stats.Blocks, uint64(stats.Bsize)) //nolint:gosec // positivity is checked before converting the kernel value
+	high, shmSize := bits.Mul64(stats.Blocks, uint64(stats.Bsize)) // positivity is checked before converting the kernel value
 	if high != 0 {
 		return errors.New("inspect /dev/shm size: capacity overflows uint64")
 	}

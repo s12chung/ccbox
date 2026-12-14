@@ -54,7 +54,7 @@ func TestDropFilterNames_LoadsAndStacks(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "drop.bpf")
 	require.NoError(t, os.WriteFile(path, prog, 0o400))
 
-	//nolint:gosec // the test's own binary choice of setpriv, sh and the fixed script
+	// #nosec G204 -- the test's own binary choice of setpriv, sh and the fixed script
 	out, err := exec.CommandContext(t.Context(), setpriv, "--no-new-privs", "--seccomp-filter="+path,
 		"--", "sh", "-c", "grep Seccomp /proc/self/status").CombinedOutput()
 

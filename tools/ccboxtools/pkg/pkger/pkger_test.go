@@ -125,7 +125,7 @@ func TestFilePkger_Install(t *testing.T) {
 	require.NoError(t, p.Install(t.Context(), dir, "1.0.5"))
 
 	// the download lands at the dir root, executable
-	//nolint:gosec // test fixture path
+	// #nosec G304 -- test fixture path
 	body, err := os.ReadFile(filepath.Join(dir, "grok"))
 	require.NoError(t, err)
 	assert.Equal(t, "#!/bin/sh\n", string(body))

@@ -36,7 +36,7 @@ func (f *debFixture) pack() {
 		f.t.Skipf("helper: no dpkg-deb: %v", err)
 	}
 	f.debPath = filepath.Join(f.t.TempDir(), "fixture.deb")
-	//nolint:gosec // fixed argv on the test's own fixture tree
+	// #nosec G204 -- fixed argv on the test's own fixture tree
 	out, err := exec.CommandContext(f.t.Context(), "dpkg-deb", "--root-owner-group", "-b", f.root, f.debPath).CombinedOutput()
 	require.NoError(f.t, err, string(out))
 }
@@ -48,7 +48,7 @@ func (f *debFixture) read() []byte {
 
 func readFile(t *testing.T, path string) []byte {
 	t.Helper()
-	body, err := os.ReadFile(path) //nolint:gosec // test fixture path
+	body, err := os.ReadFile(path) // #nosec G304 -- test fixture path
 	require.NoError(t, err)
 	return body
 }

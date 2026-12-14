@@ -230,12 +230,12 @@ const (
 
 func TestMultiFlock_Join_RegistrationError(t *testing.T) {
 	m := newMultiFlock(t)
-	t.Cleanup(func() { require.NoError(t, os.Chmod(m.Dir, tempDirMode)) })
+	t.Cleanup(func() { require.NoError(t, os.Chmod(m.Dir, tempDirMode)) }) // #nosec G302 -- restore temp directory access
 
 	fnRan := false
 	_, err := m.Join(
 		func() error { return nil },
-		func() error { fnRan = true; return os.Chmod(m.Dir, denyWritesMode) }, // denies the entry's create below
+		func() error { fnRan = true; return os.Chmod(m.Dir, denyWritesMode) }, // #nosec G302 -- keep directory traversal but deny creation
 		nil,
 	)
 	require.ErrorContains(t, err, "permission denied", "the entry's create fails on the write-denied dir")
@@ -243,7 +243,7 @@ func TestMultiFlock_Join_RegistrationError(t *testing.T) {
 	assert.Empty(t, entryNames(t, m), "nothing registered: no entry carries the resource's count")
 
 	// the leftover resource is uncounted: the next joiner finds no holder and creates anew
-	require.NoError(t, os.Chmod(m.Dir, tempDirMode))
+	require.NoError(t, os.Chmod(m.Dir, tempDirMode)) // #nosec G302 -- restore temp directory access
 	fnRanAnew, validated := false, false
 	leave, err := m.Join(
 		func() error { validated = true; return nil },

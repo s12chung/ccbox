@@ -63,6 +63,6 @@ func writeChrome(t *testing.T) string {
 	dir := t.TempDir()
 	chrome := filepath.Join(dir, "chromium-1200", "chrome-linux", "chrome")
 	require.NoError(t, os.MkdirAll(filepath.Dir(chrome), execFileMode))
-	require.NoError(t, os.WriteFile(chrome, []byte("#!/bin/sh\n"), execFileMode))
+	require.NoError(t, os.WriteFile(chrome, []byte("#!/bin/sh\n"), execFileMode)) // #nosec G306 -- executable browser fixture
 	return dir
 }

@@ -13,7 +13,7 @@ import (
 )
 
 func TestReapOne(t *testing.T) {
-	cmd := exec.Command("true") //nolint:gosec,noctx // the reaper's throwaway child
+	cmd := exec.Command("true") //nolint:noctx // the reaper's throwaway child
 	require.NoError(t, cmd.Start())
 	pid := cmd.Process.Pid
 

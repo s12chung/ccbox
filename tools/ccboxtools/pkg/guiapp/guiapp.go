@@ -112,7 +112,7 @@ func launch(ctx context.Context, guiApp pkginfo.GUIPkgInfo, wait bool, args []st
 		return err
 	}
 	argv := append([]string{bin}, append(append([]string{}, guiApp.Args...), args...)...)
-	//nolint:gosec // the launcher's job: exec the app the run's env names
+	// #nosec G204 -- the launcher's job: exec the app the run's env names
 	return syscall.Exec(bin, argv, os.Environ())
 }
 

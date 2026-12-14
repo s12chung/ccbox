@@ -35,6 +35,7 @@ func writeDesktopScript(t *testing.T) string {
 	t.Helper()
 	desktopFile := filepath.Join(t.TempDir(), "desktop-started")
 	script := filepath.Join(t.TempDir(), "desktop")
+	// #nosec G306 -- the desktop launcher runs this script
 	require.NoError(t, os.WriteFile(script,
 		[]byte("#!/bin/sh\n: > "+desktopFile+"\n"), installer.ExecFileMode))
 	t.Setenv("PATH", filepath.Dir(script))
@@ -52,7 +53,7 @@ func TestServe_ErrorsWithoutChromium(t *testing.T) {
 	assert.Nil(t, svcs)
 	assert.Contains(t, err.Error(), "no playwright chromium")
 	require.Never(t, func() bool {
-		_, err := os.Stat(desktopFile) //nolint:gosec // test fixture path
+		_, err := os.Stat(desktopFile)
 		return err == nil
 	}, 100*time.Millisecond, 10*time.Millisecond, "the dependency check must run before the desktop starts")
 }

@@ -17,7 +17,7 @@ func TestRawBin_Install(t *testing.T) {
 	require.NoError(t, b.Install(t.Context(), dir, strings.NewReader("#!/bin/sh\n")))
 
 	// the raw binary lands at the dir root, executable
-	//nolint:gosec // test fixture path
+	// #nosec G304 -- test fixture path
 	body, err := os.ReadFile(filepath.Join(dir, "grok"))
 	require.NoError(t, err)
 	assert.Equal(t, "#!/bin/sh\n", string(body))

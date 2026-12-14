@@ -40,7 +40,7 @@ func TestNormalizeTree(t *testing.T) {
 	execPath := filepath.Join(dir, "exec")
 	filePath := filepath.Join(dir, "file")
 	require.NoError(t, os.WriteFile(execPath, nil, 0o600))
-	require.NoError(t, os.Chmod(execPath, 0o700)) //nolint:gosec // executable fixture
+	require.NoError(t, os.Chmod(execPath, 0o700)) // #nosec G302 -- executable fixture
 	require.NoError(t, os.WriteFile(filePath, nil, 0o600))
 	target := filepath.Join(t.TempDir(), "target")
 	require.NoError(t, os.WriteFile(target, nil, 0o600))
@@ -68,7 +68,7 @@ func mode(t *testing.T, path string) os.FileMode {
 func TestSafeMkdir(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "dir")
 	require.NoError(t, os.MkdirAll(p, DirMode))
-	require.NoError(t, os.WriteFile(filepath.Join(p, "stale"), nil, DirMode))
+	require.NoError(t, os.WriteFile(filepath.Join(p, "stale"), nil, DirMode)) // #nosec G306 -- disposable fixture under t.TempDir()
 
 	require.NoError(t, SafeMkdir(p)) // recreated over the existing dir
 
@@ -83,7 +83,7 @@ func TestSafeMv(t *testing.T) {
 	require.NoError(t, os.MkdirAll(src, DirMode))
 	dest := filepath.Join(root, "dest")
 	require.NoError(t, os.MkdirAll(dest, DirMode))
-	require.NoError(t, os.WriteFile(filepath.Join(dest, "stale"), nil, DirMode))
+	require.NoError(t, os.WriteFile(filepath.Join(dest, "stale"), nil, DirMode)) // #nosec G306 -- disposable fixture under t.TempDir()
 
 	require.NoError(t, SafeMv(src, dest))
 

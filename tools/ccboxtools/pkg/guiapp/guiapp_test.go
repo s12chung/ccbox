@@ -117,7 +117,7 @@ func TestWriteDesktopEntry(t *testing.T) {
 		require.NoError(t, WriteDesktopEntry(debInfo))
 
 		path := filepath.Join(home, ".local", "share", "applications", "app.desktop")
-		body, err := os.ReadFile(path) //nolint:gosec // test fixture path
+		body, err := os.ReadFile(path) // #nosec G304 -- test fixture path
 		require.NoError(t, err)
 		assert.Contains(t, string(body), "Name=App")
 		assert.Contains(t, string(body), "Exec=/usr/local/bin/ccboxtools guiapp exec %U")
@@ -131,7 +131,7 @@ func TestWriteDesktopEntry(t *testing.T) {
 
 		require.NoError(t, WriteDesktopEntry(debInfo))
 
-		body, err := os.ReadFile(path) //nolint:gosec // test fixture path
+		body, err := os.ReadFile(path) // #nosec G304 -- test fixture path
 		require.NoError(t, err)
 		assert.NotEqual(t, "stale", string(body))
 	})
@@ -197,7 +197,7 @@ func TestWaitInstalled(t *testing.T) {
 
 	require.NoError(t, waitInstalled(t.Context(), bin, func() {
 		sleeps++
-		require.NoError(t, os.WriteFile(bin, nil, fileMode|0o100))
+		require.NoError(t, os.WriteFile(bin, nil, fileMode|0o100)) // #nosec G306 -- executable app fixture
 	}))
 
 	assert.Equal(t, 1, sleeps)

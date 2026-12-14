@@ -48,7 +48,7 @@ func renderDenyList(auditArch uint32, nrs []int) []byte {
 		prog.denyIfSet(x32SyscallBit)
 	}
 	for _, nr := range nrs {
-		prog.denyIfEqual(uint32(nr)) //nolint:gosec // syscall numbers fit a word
+		prog.denyIfEqual(uint32(nr)) // #nosec G115 -- syscall numbers fit a word
 	}
 	prog.allow()
 	return prog

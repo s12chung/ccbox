@@ -288,7 +288,7 @@ func (f *fakePkger) Install(_ context.Context, dir, version string) error {
 	if err := os.MkdirAll(filepath.Join(dir, "bin"), installutil.DirMode); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "bin", f.name), nil, installutil.DirMode)
+	return os.WriteFile(filepath.Join(dir, "bin", f.name), nil, installutil.DirMode) // #nosec G306 -- executable CLI fixture
 }
 
 func readLink(t *testing.T, path string) string {

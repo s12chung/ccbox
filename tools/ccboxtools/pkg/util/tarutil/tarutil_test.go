@@ -94,7 +94,7 @@ func TestExtract(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, Extract(dir, bytes.NewReader(packTar(t, entries)), modePolicy))
 
-	body, err := os.ReadFile(filepath.Join(dir, "app", "exec")) //nolint:gosec // test fixture path
+	body, err := os.ReadFile(filepath.Join(dir, "app", "exec")) // #nosec G304 -- test fixture path
 	require.NoError(t, err)
 	assert.Equal(t, "exec", string(body))
 	assert.Equal(t, os.FileMode(0o640), stat(t, filepath.Join(dir, "app", "exec")).Mode().Perm())

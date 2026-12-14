@@ -88,7 +88,7 @@ type Child struct {
 
 // ForChild recovers the signal from this process's fd table.
 func ForChild() *Child {
-	return &Child{readyW: os.NewFile(readyFd, "ready")} //nolint:gosec // the parent's pinned pipe fd
+	return &Child{readyW: os.NewFile(readyFd, "ready")} // the parent's pinned pipe fd
 }
 
 // SendReady pings the parent: this side is proven.

@@ -58,7 +58,7 @@ func cloneUserNS() (bool, error) {
 func clone3UserNS() (bool, error) {
 	var args [8]uint64 // struct clone_args: the flags lead, the rest zero
 	args[0] = unix.CLONE_NEWUSER
-	//nolint:gosec // the syscall ABI: a pointer sized for the kernel's read
+	// #nosec G103 -- the syscall ABI: a pointer sized for the kernel's read
 	_, _, errno := unix.RawSyscall(unix.SYS_CLONE3, uintptr(unsafe.Pointer(&args[0])), uintptr(len(args))*8, 0)
 	switch errno {
 	case 0:
@@ -72,7 +72,7 @@ func clone3UserNS() (bool, error) {
 
 func ioUringSetup() (bool, error) {
 	var params [16]uint64 // struct io_uring_params, written on success
-	//nolint:gosec // the syscall ABI: a pointer sized for the kernel's write
+	// #nosec G103 -- the syscall ABI: a pointer sized for the kernel's write
 	r1, _, errno := unix.RawSyscall(unix.SYS_IO_URING_SETUP, 1, uintptr(unsafe.Pointer(&params[0])), 0)
 	switch errno {
 	case 0:

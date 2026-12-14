@@ -22,7 +22,7 @@ func isReadOnly(path string) (bool, error) {
 	}
 	target = filepath.Clean(target)
 
-	f, err := os.Open(mountInfoPath) //nolint:gosec // fixed procfs path, replaced only by tests
+	f, err := os.Open(mountInfoPath) // fixed procfs path, replaced only by tests
 	if err != nil {
 		return false, fmt.Errorf("open mount info: %w", err)
 	}

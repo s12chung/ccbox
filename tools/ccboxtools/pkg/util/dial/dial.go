@@ -79,7 +79,7 @@ func listening(pid, port int) bool {
 		pid = os.Getpid()
 	}
 	for _, name := range []string{"tcp", "tcp6"} {
-		body, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/net/" + name) //nolint:gosec // the fixed procfs path
+		body, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/net/" + name) // #nosec G304 -- the fixed procfs path
 		if err != nil {
 			continue // a missing table holds no listener
 		}

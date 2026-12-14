@@ -386,7 +386,7 @@ vnc:
 	require.NoError(t, err)
 	vncInfo, err := rm.cfg.VNC.InfoJSON()
 	require.NoError(t, err)
-	//nolint:gosec // the map carries env var names, not credentials
+	// #nosec G101 -- the map carries env var names, not credentials
 	assert.Equal(t, map[string]string{
 		"PI_SKIP_VERSION_CHECK":        "0", // shared from the host, overrides CLI.yaml's value
 		"TERM":                         "xterm-256color",

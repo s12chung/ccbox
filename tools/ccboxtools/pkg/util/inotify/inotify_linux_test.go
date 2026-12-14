@@ -88,9 +88,9 @@ func TestEventNames(t *testing.T) {
 func eventBytes(name string) []byte {
 	nameLen := (len(name) + 1 + 3) &^ 3 // nul plus the kernel's 4-byte alignment
 	buf := make([]byte, syscall.SizeofInotifyEvent+nameLen)
-	ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[0])) //nolint:gosec // the kernel's own fixed-layout event
+	ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[0])) // #nosec G103 -- the kernel's own fixed-layout event
 	ev.Mask = writeMask
-	ev.Len = uint32(nameLen) //nolint:gosec // G115: a test-built name, far under 2^32
+	ev.Len = uint32(nameLen) // #nosec G115 -- a test-built name, far under 2^32
 	copy(buf[syscall.SizeofInotifyEvent:], name+"\x00")
 	return buf
 }

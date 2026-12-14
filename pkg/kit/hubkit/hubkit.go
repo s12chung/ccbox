@@ -14,7 +14,7 @@ import (
 
 var (
 	// tokenURLFormat and listURLFormat are indirected so tests can point at a fixture server
-	tokenURLFormat = "https://auth.docker.io/token?service=registry.docker.io&scope=repository:%s:pull" //nolint:gosec // no credential, the endpoint
+	tokenURLFormat = "https://auth.docker.io/token?service=registry.docker.io&scope=repository:%s:pull" // #nosec G101 -- endpoint, not a credential
 	listURLFormat  = "https://registry-1.docker.io/v2/%s/tags/list"
 	client         = &http.Client{Timeout: 30 * time.Second}
 )

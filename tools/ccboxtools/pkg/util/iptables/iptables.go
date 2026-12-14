@@ -23,7 +23,7 @@ type Chain struct {
 
 // readFilterOutput is a var so tests can stub the iptables command.
 var readFilterOutput = func(ctx context.Context) ([]byte, error) {
-	return exec.CommandContext(ctx, "iptables", "-S").CombinedOutput() //nolint:gosec // fixed command
+	return exec.CommandContext(ctx, "iptables", "-S").CombinedOutput()
 }
 
 // ReadFilter reads the current network namespace's filter table.

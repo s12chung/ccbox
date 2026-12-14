@@ -68,7 +68,7 @@ func readLoop(ctx context.Context, dir string, fd int, changed func(fileName str
 func eventNames(buf []byte) []string {
 	var names []string
 	for len(buf) >= syscall.SizeofInotifyEvent {
-		ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[0])) //nolint:gosec // the kernel's own fixed-layout event
+		ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[0])) // #nosec G103 -- the kernel's own fixed-layout event
 		end := syscall.SizeofInotifyEvent + int(ev.Len)
 		if len(buf) < end {
 			break

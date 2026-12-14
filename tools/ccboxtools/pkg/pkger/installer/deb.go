@@ -27,7 +27,7 @@ func (d Deb) Install(ctx context.Context, dir string, deb io.Reader) error {
 	// dot-prefixed temp: SafeMv renames dir itself onto the version path, so the temp
 	// must not leak into the extracted tree's listing
 	path := filepath.Join(dir, "."+filepath.Base(d.relBin)+".deb")
-	//nolint:gosec // path is the staging dir's own temp file
+	// #nosec G304 -- path is the staging dir's own temp file
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -40,7 +40,7 @@ func (d Deb) Install(ctx context.Context, dir string, deb io.Reader) error {
 		return err
 	}
 
-	//nolint:gosec // fixed argv on a deb from the firm-validated URL
+	// #nosec G204 -- fixed argv on a deb from the firm-validated URL
 	out, err := exec.CommandContext(ctx, "dpkg-deb", "-x", path, dir).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("extract deb: %w: %s", err, out)

@@ -150,6 +150,12 @@ linters:
       replace-local: true
       replace-allow-list:
         - github.com/s12chung/ccbox/tools/ccboxtools
+    gosec:
+      # Match osutil.Dir and osutil.File.
+      config:
+        G301: "0755"
+        G302: "0644"
+        G306: "0644"
     nestif:
       # Default: 5
       min-complexity: 6

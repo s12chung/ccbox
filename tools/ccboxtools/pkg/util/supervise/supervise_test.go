@@ -76,7 +76,7 @@ func TestRun_NonRestartingServiceExitFailsRun(t *testing.T) {
 		Restart: false,
 		CmdToStart: func(context.Context) (*exec.Cmd, error) {
 			spawns.Add(1)
-			return exec.Command("false"), nil //nolint:gosec,noctx // exercise a failing child
+			return exec.Command("false"), nil //nolint:noctx // exercise a failing child
 		},
 	}
 
@@ -212,12 +212,12 @@ func TestService_Reap_RetriesFailedReady(t *testing.T) {
 
 // startTrue constructs the tests' throwaway child — Start forks it.
 func startTrue(_ context.Context) (*exec.Cmd, error) {
-	return exec.Command("true"), nil //nolint:gosec,noctx // the tests' throwaway child
+	return exec.Command("true"), nil //nolint:noctx // the tests' throwaway child
 }
 
 // startSleep constructs the tests' throwaway child that lives — Start forks it.
 func startSleep(_ context.Context) (*exec.Cmd, error) {
-	return exec.Command("sleep", "30"), nil //nolint:gosec,noctx // the tests' throwaway child
+	return exec.Command("sleep", "30"), nil //nolint:noctx // the tests' throwaway child
 }
 
 // pidOf is the service's child's pid, 0 when it isn't running — the tests'
