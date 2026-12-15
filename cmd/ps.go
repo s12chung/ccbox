@@ -29,7 +29,7 @@ var psCmd = &cobra.Command{
 // printDevboxStatuses prints the statuses as a docker ps-style table
 func printDevboxStatuses(statuses []docker.DevboxStatus) error {
 	if len(statuses) == 0 {
-		log.Info("no devboxes for this project — boot one with `ccbox proxy` or `ccbox exec`")
+		log.Info("no devboxes for this project — boot one with `ccbox run` or `ccbox exec`")
 		return nil
 	}
 

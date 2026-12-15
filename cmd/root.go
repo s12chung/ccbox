@@ -86,8 +86,7 @@ var rootCmd = &cobra.Command{
 			VNC:             flags.VNC,
 			PortBindingsTCP: flags.PortBindingsTCP,
 			HostGatewayTCP:  flags.HostGatewayTCP,
-			NoProxy:         flags.NoProxy || cmd == runCmd,
-			ProxyCmd:        cobrakit.WithinCmd(cmd, proxyCmd),
+			NoProxy:         flags.NoProxy,
 		})
 		if err != nil {
 			return err
@@ -109,7 +108,7 @@ func Execute(buildContext embed.FS, version string) error {
 }
 
 func init() {
-	// see exec.go's init for more flags set for rootCmd
+	// see run.go's init for more flags set for rootCmd
 	pf := rootCmd.PersistentFlags()
 	pf.Var(flagptr.String(&flags.CLI), "cli", "override the harness CLI set in .ccbox.yaml: name alone means latest, or name@version")
 	pf.Var(flagptr.String(&flags.PortBindingsTCP), "port-bindings-tcp", "bind the devbox's tcp ports on localhost at the same port (comma-separated)")
@@ -123,7 +122,7 @@ func init() {
 	// remove "help" command to avoid confusion with --help: https://github.com/spf13/cobra/issues/587
 	rootCmd.SetHelpCommand(&cobra.Command{Hidden: true})
 	cobrakit.AddGroupedCommands(rootCmd, []cobrakit.Group{
-		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, proxyCmd, runCmd, psCmd}},
+		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, runCmd, psCmd, proxyCmd}},
 		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, cleanCmd}},
 		{ID: "config", Title: "Config:", Cmds: []*cobra.Command{configCmd, miseCmd}},
 		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd, clipboardServerCmd}},

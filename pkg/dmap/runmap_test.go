@@ -107,8 +107,8 @@ func TestRunMap_RunOptions_VNC_Proxied(t *testing.T) {
 	testutil.Home(t)
 	require.NoError(t, share.SafeSeedAgentsMd()) // AgentsMd assumes the shared template doc is seeded
 
-	// the --vnc flag on a config without a vnc section, as `ccbox proxy --vnc` arrives
-	config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\n"), cfg.Flags{VNC: true, ProxyCmd: true})
+	// the --vnc flag on a config without a vnc section, as `ccbox run --vnc` arrives
+	config, err := cfg.Load(writeConfigYaml(t, "cli: pi@latest\nproxy:\n  enabled: true\n"), cfg.Flags{VNC: true})
 	require.NoError(t, err)
 
 	options, clean, err := NewRunMap(config, runtime.AllCacheVolumes(), false).RunOptions(NewProxyMap(config).Options(func(string) {}))

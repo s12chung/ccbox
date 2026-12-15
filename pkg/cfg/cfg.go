@@ -331,8 +331,7 @@ func initConfig(path string, c config) error {
 type Flags struct {
 	CLI             *string // --cli: the coding CLI to install + launch
 	VNC             bool    // --vnc: serve the desktop session
-	NoProxy         bool    // --no-proxy: run without the egress wall — `ccbox run`'s own ask
-	ProxyCmd        bool    // the proxy command's ask: the egress wall forced on
+	NoProxy         bool    // --no-proxy: run without the egress wall
 	PortBindingsTCP *string // --port-bindings-tcp: bind tcp ports on any variant ask
 	HostGatewayTCP  *string // --host-gateway-tcp: host ports the devbox may reach, on any ask
 }
@@ -346,9 +345,7 @@ func (f Flags) toLayer() config {
 		}
 		c.CLIRef = new(ref)
 	}
-	if f.ProxyCmd {
-		c.Proxy = &proxy{Enabled: new(true)}
-	} else if f.NoProxy {
+	if f.NoProxy {
 		c.Proxy = &proxy{Enabled: new(false)}
 	}
 	if f.VNC {

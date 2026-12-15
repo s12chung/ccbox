@@ -41,7 +41,7 @@ This is the onboarding [Terminal UI][tui]. `ccbox --help` lists available comman
 
 `ccbox`/`ccbox exec` create one container per project per variant (like proxy/no-proxy). Repeated calls `docker exec` inside. When the last `ccbox` process disconnects, the container is deleted.
 
-Container creation can be foregrounded via `ccbox proxy`/`ccbox run`, streaming its logs.
+Container creation can be foregrounded via `ccbox run`, streaming its logs.
 
 The host can access container ports via `port_bindings`. The container can access host ports via `host_gateway`. Conflicts error out.
 
@@ -55,7 +55,7 @@ We lock down as much as possible, but trust anything you mount/share and your eg
 
 Execs run in a netns through [tinyproxy][tinyproxy], which forwards only to an allowlist of domains. Runtimes, providers, and harnesses have allowlists too, which are accessible via `ccbox-*` aliases. `ccbox config aliases` prints expansions for these aliases.
 
-To disable the proxy, use `ccbox run`, `--no-proxy`, or set the config. The proxy is reloadable via `ccbox proxy reload`.
+To disable the proxy, flag with `--no-proxy` or set the config. The proxy is reloadable via `ccbox proxy reload`.
 
 ## Configuration
 

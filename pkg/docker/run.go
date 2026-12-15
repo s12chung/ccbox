@@ -227,7 +227,7 @@ func holdDevbox(ctxD *dock.CtxD, o RunOptions) (_ func() error, err error) {
 			return nil, err
 		}
 	}
-	if !created { // handles case for `ccbox/ccbox exec` then get foreground via. ccbox proxy/run
+	if !created { // handles case for `ccbox/ccbox exec` then get foregrounded via. ccbox run
 		if err = streamLogs(ctxD, o.Name, o.Foreground); err != nil {
 			return nil, err
 		}

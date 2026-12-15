@@ -13,10 +13,7 @@ import (
 
 var proxyCmd = &cobra.Command{
 	Use:   "proxy",
-	Short: "Boot the devbox with the egress wall on and stream its logs until Ctrl-C",
-	RunE: func(cmd *cobra.Command, _ []string) error {
-		return run(cmd.Context(), dmap.NewProxyMap(config).Options(reportReload))
-	},
+	Short: "Manage the devbox's egress wall",
 }
 
 var proxyReloadCmd = &cobra.Command{
@@ -24,12 +21,15 @@ var proxyReloadCmd = &cobra.Command{
 	Short: "Reload the egress wall's allowlist on the running proxied devbox",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if config.Proxy == nil { // disabled in config -> never able to enable proxy, so there is never an allowlist
+			return errors.New("cannot reload the allowlist: proxy disabled in config")
+		}
 		running, err := docker.IsAnyDevboxRunning(dock.MustNewCtxD(cmd.Context()), dmap.ProxiedDevboxNames(config.ProjectDir()))
 		if err != nil {
 			return err
 		}
 		if !running {
-			return errors.New("no proxied devbox running; boot one with `ccbox proxy` or `ccbox exec`")
+			return errors.New("no proxied devbox running; boot one with `ccbox run` or `ccbox exec`")
 		}
 		changed, err := dmap.NewProxyMap(config).Refresh()
 		if err != nil {

@@ -20,7 +20,7 @@ func TestPrintDevboxStatuses(t *testing.T) {
 		{
 			name:     "None",
 			statuses: nil,
-			want:     "no devboxes for this project — boot one with `ccbox proxy` or `ccbox exec`\n",
+			want:     "no devboxes for this project — boot one with `ccbox run` or `ccbox exec`\n",
 		},
 		{
 			name: "Rows",

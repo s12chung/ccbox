@@ -26,14 +26,13 @@ var execCmd = &cobra.Command{
 	},
 }
 
+// stop parsing flags at the first positional argument
+func init() { execCmd.Flags().SetInterspersed(false) }
+
 // execSession boots the devbox if it isn't up, then execs the session in it — the
 // egress wall per the config and --no-proxy
 func execSession(ctx context.Context, mode dmap.ExecMode) error {
-	var proxyOptions *docker.ProxyOptions
-	if config.Proxy != nil {
-		proxyOptions = dmap.NewProxyMap(config).Options(reportReload)
-	}
-	runOptions, clean, err := prepareRun(proxyOptions)
+	runOptions, clean, err := prepareRun()
 	if err != nil {
 		return err
 	}
@@ -54,12 +53,4 @@ func execSession(ctx context.Context, mode dmap.ExecMode) error {
 	}
 	//nolint:contextcheck // ctxD carries ctx; docker derives its signal-aware child
 	return docker.Exec(ctxD, dmap.NewExecMap(config.CLI()).Options(runOptions, mode))
-}
-
-func init() {
-	for _, c := range []*cobra.Command{rootCmd, execCmd} {
-		rf := c.Flags()
-		rf.BoolVar(&flags.NoProxy, "no-proxy", false, "run without the egress wall: direct network access")
-	}
-	execCmd.Flags().SetInterspersed(false)
 }

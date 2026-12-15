@@ -603,16 +603,12 @@ func TestLoad_Proxy(t *testing.T) {
 		}, c.Proxy)
 	})
 
-	t.Run("the --no-proxy flag drops the section, the proxy command's re-add wins over it", func(t *testing.T) {
+	t.Run("the --no-proxy flag drops the section", func(t *testing.T) {
 		dir := t.TempDir() // TestMain's seed is the user layer: the section stands
 
 		c, err := Load(dir, Flags{NoProxy: true})
 		require.NoError(t, err)
 		assert.Nil(t, c.Proxy)
-
-		c, err = Load(dir, Flags{NoProxy: true, ProxyCmd: true})
-		require.NoError(t, err)
-		assert.NotNil(t, c.Proxy)
 	})
 
 	t.Run("an absent enabled is off", func(t *testing.T) {
@@ -625,14 +621,14 @@ func TestLoad_Proxy(t *testing.T) {
 		assert.Nil(t, c.Proxy)
 	})
 
-	t.Run("the proxy command adds the section", func(t *testing.T) {
+	t.Run("an absent proxy section is off", func(t *testing.T) {
 		useHome(t) // no user file: no section anywhere
 		dir := t.TempDir()
 		writeConfig(t, dir, projectConfigFileName, "cli: pi@latest\n"+imagesYAML)
 
-		c, err := Load(dir, Flags{ProxyCmd: true})
+		c, err := Load(dir, Flags{})
 		require.NoError(t, err)
-		assert.Equal(t, &Proxy{}, c.Proxy)
+		assert.Nil(t, c.Proxy)
 	})
 }
 
@@ -801,18 +797,12 @@ func TestLoad_PortBindingsTCP(t *testing.T) {
 		assert.Equal(t, []string{"8080"}, c.DefaultVariant.PortBindings.TCP)
 	})
 
-	// the proxy command forces the egress wall on: on a proxy-less config, its ask boots
-	// another devbox — a plain run's does not
-	t.Run("the proxy command's forced ask on a proxy-less config boots another devbox", func(t *testing.T) {
+	t.Run("--no-proxy preserves configured port bindings when the proxy is already disabled", func(t *testing.T) {
 		useHome(t) // no user file: no section anywhere
 		dir := t.TempDir()
 		writeConfig(t, dir, projectConfigFileName, "cli: pi@latest\n"+imagesYAML+portsYAML)
 
-		c, err := Load(dir, Flags{ProxyCmd: true})
-		require.NoError(t, err)
-		assert.Nil(t, c.DefaultVariant)
-
-		c, err = Load(dir, Flags{NoProxy: true})
+		c, err := Load(dir, Flags{NoProxy: true})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"3000", "7200"}, c.DefaultVariant.PortBindings.TCP)
 	})

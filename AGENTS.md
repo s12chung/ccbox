@@ -6,9 +6,9 @@ You run inside the container defined at `Dockerfile`, and we often swap containe
 
 ### Key components
 The devbox lifecycle is driven by the **`ccbox`** Go CLI (cobra) where golang files map to `cmd/`, which talks to the Docker Engine SDK in-process. Commands:
-- `ccbox run/proxy` — boots the devbox in the foreground, streaming its logs; `ccbox proxy` boots with the tinyproxy egress wall on. Each variant ask (`--vnc`, `--no-proxy`) gets its own devbox, named per variant at `pkg/dmap/variants.go`. The devbox runs no workload — sessions arrive via `ccbox exec`.
+- `ccbox run` — boots the devbox in the foreground, streaming its logs. Each variant ask (`--vnc`, `--no-proxy`) gets its own devbox, named per variant at `pkg/dmap/variants.go`. The devbox runs no workload — sessions arrive via `ccbox exec`.
 - `ccbox exec` — execs into the devbox variant its flags and settings specify, creating that variant if not there. `ccbox exec [command...]` for a one-off command, bare for a plain shell. The container user is root, so the wrapper chain drops the session to the unprivileged user.
-- `ccbox` (no subcommand) — essentially `ccbox proxy` followed by `ccbox exec` that launches the configured CLI
+- `ccbox` (no subcommand) — `ccbox exec`, but launches the configured CLI
 - `ccbox config` — prints the effective .ccbox.yaml
 
 This curated directory will help you discover common patterns (`pkg/util` and `pkg/kit`) and navigate the project:

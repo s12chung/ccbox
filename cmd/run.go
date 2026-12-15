@@ -24,31 +24,28 @@ import (
 // runCmd boots the devbox container and streams its logs to the foreground
 var runCmd = &cobra.Command{
 	Use:                   "run",
-	Short:                 "Boot the devbox without the egress wall and stream its logs until Ctrl-C",
+	Short:                 "Boot the devbox and stream its logs until Ctrl-C",
 	Args:                  cobra.NoArgs,
 	DisableFlagsInUseLine: true,
-	RunE: func(cmd *cobra.Command, _ []string) error {
-		return run(cmd.Context(), nil)
-	},
+	RunE:                  func(cmd *cobra.Command, _ []string) error { return run(cmd.Context()) },
 }
 
 func init() {
 	for _, c := range []*cobra.Command{rootCmd, runCmd, execCmd} {
 		rf := c.Flags()
+		rf.BoolVar(&flags.NoProxy, "no-proxy", false, "run without the egress wall: direct network access")
 		rf.BoolVar(&flags.VNC, "vnc", false, "serve the devbox's desktop over VNC at localhost:5900 (experimental)")
 	}
 }
 
-// run builds the image, then boots the devbox streaming its logs to the foreground —
-// run and proxy both land here
-func run(ctx context.Context, proxyOptions *docker.ProxyOptions) error {
+func run(ctx context.Context) error {
 	if err := prompt.ConfirmRun(miseState.isUserLevelSeeded); err != nil {
 		return err
 	}
 	if err := build(ctx, config.IsVNC()); err != nil {
 		return err
 	}
-	options, clean, err := prepareRun(proxyOptions)
+	options, clean, err := prepareRun()
 	if err != nil {
 		return err
 	}
@@ -60,13 +57,17 @@ func run(ctx context.Context, proxyOptions *docker.ProxyOptions) error {
 }
 
 // prepareRun renders the run's options and seeds its mounts — run and exec both start here
-func prepareRun(proxyOptions *docker.ProxyOptions) (docker.RunOptions, func() error, error) {
+func prepareRun() (docker.RunOptions, func() error, error) {
 	defer printPresentGuardMounts()
 
 	presentMasksSnapshot := append(config.TmpfsMasksPresent(), config.VolumeMasksPresent()...)
 	presentPathsSnapshot := config.ReadOnlyPathsPresent()
 	defer warnCreatedGuardMounts(presentMasksSnapshot, presentPathsSnapshot) // warns against these pre-run snapshots
 
+	var proxyOptions *docker.ProxyOptions
+	if config.Proxy != nil {
+		proxyOptions = dmap.NewProxyMap(config).Options(reportReload)
+	}
 	if err := seedRunMounts(userdir.Dir(), proxyOptions != nil); err != nil {
 		return docker.RunOptions{}, nil, err
 	}
