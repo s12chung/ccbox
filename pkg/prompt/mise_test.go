@@ -100,7 +100,7 @@ func TestMiseTools(t *testing.T) {
 				PostInstallCmdTmpl: `python -m pip install --no-cache-dir{{range .}} {{.Name}}=={{.Version}}{{end}}`,
 				PostInstallTools:   []mise.Tool{{Name: "pypi:setuptools"}},
 			},
-			{Name: "aqua:astral-sh/ruff"},
+			{Name: "aqua:astral-sh/ruff", Hint: "Linter and formatter"},
 			{Name: "ripgrep"},
 			{Name: "shellcheck", Hint: "shell linter"},
 			{Name: "jq"},
@@ -221,7 +221,8 @@ func TestRuntimeItems(t *testing.T) {
 	assert.True(t, node.RevealUnchecked, "the optionals start unchecked")
 	assert.Equal(t, []string{"npm:oxlint", "npm:oxfmt"}, childNames(node), "the node-only linters as children")
 	assert.Equal(t, []string{"golangci-lint"}, childNames(goItem), "the optionals listed as children")
-	assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv", "pypi:setuptools"}, childNames(python),
+	pythonChildren := []string{"aqua:astral-sh/ruff", "aqua:astral-sh/ty", "aqua:astral-sh/uv", "pypi:setuptools"}
+	assert.Equal(t, pythonChildren, childNames(python),
 		"the optional tools precede the postinstall package")
 
 	t.Run("the written postinstall pins the packages — the inheritance hinted instead", func(t *testing.T) {
@@ -230,7 +231,7 @@ func TestRuntimeItems(t *testing.T) {
 		python := runtimeItem(t, state, "python")
 
 		assert.Equal(t, "inherit existing postinstall", python.Model.Tool.Hint)
-		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv"}, childNames(python),
+		assert.Equal(t, pythonChildren[:3], childNames(python),
 			"only the optionals — the packages never re-fetch, never re-render")
 	})
 
@@ -239,7 +240,7 @@ func TestRuntimeItems(t *testing.T) {
 
 		python := runtimeItem(t, state, "python")
 
-		assert.Equal(t, []string{"aqua:astral-sh/ruff", "aqua:astral-sh/uv", "pypi:setuptools"}, childNames(python))
+		assert.Equal(t, pythonChildren, childNames(python))
 	})
 }
 

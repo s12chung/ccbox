@@ -128,10 +128,14 @@ var builtinRuntimes = []Runtime{
 	},
 	// Python: the package index and its file host
 	{
-		Name:              "python",
-		Domains:           []string{"pypi.org", "pythonhosted.org"},
-		MiseTool:          mise.Tool{Name: "python"},
-		MiseToolsOptional: []mise.Tool{{Name: "aqua:astral-sh/ruff"}, {Name: "aqua:astral-sh/uv"}},
+		Name:     "python",
+		Domains:  []string{"pypi.org", "pythonhosted.org"},
+		MiseTool: mise.Tool{Name: "python"},
+		MiseToolsOptional: []mise.Tool{
+			{Name: "aqua:astral-sh/ruff", Hint: "Linter and formatter"},
+			{Name: "aqua:astral-sh/ty", Hint: "Type checker"},
+			{Name: "aqua:astral-sh/uv", Hint: "Package manager"},
+		},
 	},
 	// Rust: rustup-init + the toolchain dists it installs, the crates index and its downloads
 	{
