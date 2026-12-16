@@ -291,7 +291,7 @@ read_only_binds:
 	// config's masks and per-app binds, then the shared agents doc's scratch bind
 	assert.Equal(t, []docker.Mount{
 		docker.NewBind(projectDir, workspace),
-		docker.NewBind(filepath.Join(home, ".ccbox", "pi"), "/home/ccbox/.pi/agent"),
+		docker.NewBind(filepath.Join(home, ".ccbox", "harness-config", "pi"), "/home/ccbox/.pi/agent"),
 		docker.NewBind(filepath.Join(home, ".ccbox", "tmp", "persist", s), "/home/ccbox/.ccbox/persist"),
 		docker.NewBind(filepath.Join(home, ".ccbox", "skills"), "/home/ccbox/.pi/agent/skills"),
 		docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly(),

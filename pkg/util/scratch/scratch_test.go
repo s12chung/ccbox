@@ -35,8 +35,8 @@ func fileShare(source func() ([]byte, error)) Share {
 // sharedSource is the fixed body the file bind holds, as a seeded doc would
 func sharedSource() ([]byte, error) { return []byte("shared"), nil }
 
-// realFile is the file share's persistent path: ~/.ccbox/pi/doc.md
-func realFile() string { return filepath.Join(userdir.Dir(), "pi", "doc.md") }
+// realFile is the file share's persistent path: ~/.ccbox/harness-config/pi/doc.md
+func realFile() string { return filepath.Join(userdir.HarnessConfig(), "pi", "doc.md") }
 
 // bindFile is the file bound while realFile is missing
 func bindFile() string { return filepath.Join(userdir.Tmp(), "agents", "pi", "doc.md") }

@@ -3,7 +3,7 @@
 // clis naming, on two axes:
 //   - source: "embed" (compile-time) or "user" (host, under userdir.Dir())
 //   - target: "CLI templates" — the clis tree: <root>/clis/<name>/CLI.yaml plus <root>/clis/<name>/config/
-//     "CLI config" — the CLI's live config: ~/.ccbox/<cli_name>
+//     "CLI config" — the CLI's live config: ~/.ccbox/harness-config/<cli_name>
 //
 // Seeding seeds the CLI config with the template.
 package clitmpl

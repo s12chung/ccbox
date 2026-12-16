@@ -15,6 +15,9 @@ func Dir() string { return filepath.Join(MustHome(), ".ccbox") }
 // ConfigDir is ccbox's per-user config directory: ~/.ccbox/config
 func ConfigDir() string { return path.Join(Dir(), "config") }
 
+// HarnessConfig is the parent directory for native harness configs: ~/.ccbox/harness-config
+func HarnessConfig() string { return filepath.Join(Dir(), "harness-config") }
+
 // Logs is ccbox's per-user log directory: ~/.ccbox/logs
 func Logs() string { return filepath.Join(Dir(), "logs") }
 

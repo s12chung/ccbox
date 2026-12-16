@@ -39,7 +39,7 @@ This is the onboarding [Terminal UI][tui]. `ccbox --help` lists available comman
 
 ## Devboxes
 
-`ccbox`/`ccbox exec` create one container per project per variant (like proxy/no-proxy). Repeated calls `docker exec` inside. When the last `ccbox` process disconnects, the container is deleted.
+`ccbox`/`ccbox exec` create one container per project, per variant (like proxy/no-proxy) and `docker exec` inside. Repeated calls will only `docker exec`. When the last `ccbox` process disconnects, the container is deleted.
 
 Container creation can be foregrounded via `ccbox run`, streaming its logs.
 
@@ -64,7 +64,7 @@ ccbox's user dir is `~/.ccbox`, where you can control:
 - The user level [mise.toml][mise_config] and its lock file, which are overridden by the project level ones
 - The [config file][config], which is merged with the project level config
 - Global [LLM harness CLIs][cli_skill], [model providers][provider_skill], and [runtimes][runtime_skill] -- just read or use the skills in the links
-- Each CLI's native config dir, `~/.ccbox/<cli>`, bind-mounted to the harness's `~/<config_dir>`
+- Each CLI's native config dir, `~/.ccbox/harness-config/<cli>`, bind-mounted to the harness's `~/<config_dir>`
 - `AGENTS.md` and `skills` shared with each CLI if none exist in the CLI's native harness config directory
 
 By default, a dynamic `AGENTS.tmpl.md` is provided, which renders to `AGENTS.md` if none exist. CLI `AGENTS.md` always takes precedence.

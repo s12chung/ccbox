@@ -52,9 +52,9 @@ func All() []CLI {
 // Names lists every supported CLI's name, sorted by name.
 func Names() []string { return slices.Sorted(maps.Keys(all)) }
 
-// UserConfigDir is the CLI's user config dir: ~/.ccbox/<cli_name>.
+// UserConfigDir is the CLI's user config dir: ~/.ccbox/harness-config/<cli_name>.
 func UserConfigDir(cliName string) string {
-	return filepath.Join(userdir.Dir(), MustFor(cliName).Name)
+	return filepath.Join(userdir.HarnessConfig(), MustFor(cliName).Name)
 }
 
 // mustLoadAll parses the embedded clis, then merges user-defined ones over
@@ -106,7 +106,7 @@ type CLI struct {
 	isUserDefined bool
 
 	// ConfigDir is the CLI's native config dir under the container's $HOME,
-	// where the host CLI config dir (~/.ccbox/<name>) is bind-mounted
+	// where the host CLI config dir (~/.ccbox/harness-config/<name>) is bind-mounted
 	ConfigDir string `yaml:"config_dir"`
 
 	// Cmd is the launch argv prefix

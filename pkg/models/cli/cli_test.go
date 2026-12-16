@@ -37,8 +37,13 @@ func TestNames(t *testing.T) {
 }
 
 func TestUserConfigDir(t *testing.T) {
+	dir := resetAll(t)
 	testutil.FakeHome(t, "/home/me")
-	assert.Equal(t, "/home/me/.ccbox/claude", UserConfigDir("claude"))
+	assert.Equal(t, "/home/me/.ccbox/harness-config/claude", UserConfigDir("claude"))
+
+	writeUserCli(t, dir, "mycli", userCliYAML, nil)
+	all = mustLoadAll()
+	assert.Equal(t, "/home/me/.ccbox/harness-config/mycli", UserConfigDir("mycli"))
 }
 
 // resetAll redirects the user clis tree to a fresh temp dir, restoring the swapped

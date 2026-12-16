@@ -17,11 +17,10 @@ import (
 // lands on. The sharing itself is tested in pkg/util/scratch.
 
 // resetUserDir points userdir at a fresh temp tree with the shared AGENTS docs seeded
-func resetUserDir(t *testing.T) string {
+func resetUserDir(t *testing.T) {
 	t.Helper()
 	testutil.Home(t)
 	require.NoError(t, SafeSeedAgentsMd())
-	return userdir.Dir()
 }
 
 // piMount is the scratch file's container path, as AgentsMd wires it
@@ -41,21 +40,10 @@ func piShareBegin(t *testing.T, isProxied bool, body func(scratchFile string)) {
 	require.NoError(t, cleanup())
 }
 
-func piCliFile(userDir string) string { return filepath.Join(userDir, "pi", agentsMdFileName) }
-
-func piTmplMd(userDir string) string {
-	return filepath.Join(userDir, "pi", agentsTmplMdFileName)
-}
-
-func userAgentsTmplMd(userDir string) string {
-	return filepath.Join(userDir, agentsTmplMdFileName)
-}
-
-func piScratch(userDir string) string {
-	return filepath.Join(userDir, "tmp", "agents", "pi", agentsMdFileName)
-}
-
-func piBase(userDir string) string { return piScratch(userDir) + ".orig" }
+func piCliFile() string { return filepath.Join(userdir.HarnessConfig(), "pi", agentsMdFileName) }
+func piTmplMd() string  { return filepath.Join(userdir.HarnessConfig(), "pi", agentsTmplMdFileName) }
+func piScratch() string { return filepath.Join(userdir.Tmp(), "agents", "pi", agentsMdFileName) }
+func piBase() string    { return piScratch() + ".orig" }
 
 func renderTmpl(t *testing.T, ctx agentsTmplCtx, body string) string {
 	t.Helper()
@@ -105,8 +93,8 @@ func assertSymlinked(t *testing.T, cliFile string) {
 func TestSafeSeedAgentsMd(t *testing.T) {
 	for _, tc := range []struct {
 		caseName string
-		setup    func(t *testing.T, userDir string) // written before the seed
-		tmpl     *string                            // the template's body after the seed; nil when gone
+		setup    func(t *testing.T) // written before the seed
+		tmpl     *string            // the template's body after the seed; nil when gone
 	}{
 		{
 			caseName: "LaysDefault",
@@ -114,25 +102,24 @@ func TestSafeSeedAgentsMd(t *testing.T) {
 		},
 		{
 			caseName: "SkipsExistingTmpl",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, userAgentsTmplMd(userDir), "kept")
+			setup: func(t *testing.T) {
+				writeFile(t, userAgentsTmplMdPath(), "kept")
 			},
 			tmpl: new("kept"),
 		},
 	} {
 		t.Run(tc.caseName, func(t *testing.T) {
 			testutil.Home(t)
-			userDir := userdir.Dir()
 			if tc.setup != nil {
-				tc.setup(t, userDir)
+				tc.setup(t)
 			}
 
 			require.NoError(t, SafeSeedAgentsMd())
 
 			if tc.tmpl == nil {
-				assert.True(t, gone(t, userAgentsTmplMd(userDir)), "the template is not seeded")
+				assert.True(t, gone(t, userAgentsTmplMdPath()), "the template is not seeded")
 			} else {
-				assert.Equal(t, *tc.tmpl, readFile(t, userAgentsTmplMd(userDir)))
+				assert.Equal(t, *tc.tmpl, readFile(t, userAgentsTmplMdPath()))
 			}
 		})
 	}
@@ -143,30 +130,30 @@ func TestSafeSeedAgentsMd(t *testing.T) {
 func TestAgentsMd_PromotesRendered(t *testing.T) {
 	for _, tc := range []struct {
 		caseName string
-		doc      func(string) string // the template the source resolves to
-		body     string              // the template's body
+		doc      func() string // the template the source resolves to
+		body     string        // the template's body
 	}{
-		{caseName: "SharedTmpl", doc: userAgentsTmplMd, body: "<!--{{ adminSection }}-->\nadmin rules"},
+		{caseName: "SharedTmpl", doc: userAgentsTmplMdPath, body: "<!--{{ adminSection }}-->\nadmin rules"},
 		{caseName: "CliTmpl", doc: piTmplMd, body: "<!--{{ sharedAgentsMd }}-->\ncli rules"},
 	} {
 		t.Run(tc.caseName, func(t *testing.T) {
-			userDir := resetUserDir(t)
-			writeFile(t, tc.doc(userDir), tc.body)
+			resetUserDir(t)
+			writeFile(t, tc.doc(), tc.body)
 			rendered := renderTmpl(t, agentsTmplCtx{isProxied: true}, tc.body)
 
 			piShareBegin(t, true, func(string) {
-				writeFile(t, piScratch(userDir), rendered+", edited")
+				writeFile(t, piScratch(), rendered+", edited")
 			})
 
-			assert.Equal(t, rendered+", edited", readFile(t, piCliFile(userDir)))
+			assert.Equal(t, rendered+", edited", readFile(t, piCliFile()))
 		})
 	}
 }
 
 func TestAgentsMd_ComposesSharedAgentsMd(t *testing.T) {
-	userDir := resetUserDir(t)
-	writeFile(t, userAgentsTmplMd(userDir), "<!--{{ if IsProxied }}-->shared proxied<!--{{ else }}-->shared plain<!--{{ end }}-->")
-	writeFile(t, piTmplMd(userDir), "<!--{{ sharedAgentsMd }}-->\ncli rules")
+	resetUserDir(t)
+	writeFile(t, userAgentsTmplMdPath(), "<!--{{ if IsProxied }}-->shared proxied<!--{{ else }}-->shared plain<!--{{ end }}-->")
+	writeFile(t, piTmplMd(), "<!--{{ sharedAgentsMd }}-->\ncli rules")
 
 	piShareBegin(t, true, func(scratchFile string) {
 		assert.Equal(t, "shared proxied\ncli rules", readFile(t, scratchFile), "the shared doc's rendered body precedes the CLI body")
@@ -203,15 +190,15 @@ func TestAdminMd(t *testing.T) {
 func TestAgentsMd_Begin(t *testing.T) {
 	for _, tc := range []struct {
 		caseName string
-		setup    func(t *testing.T, userDir string) // written before the share
-		binds    bool                               // whether the share binds a scratch
-		err      bool                               // whether the share errors; no scratch is written
-		body     func(t *testing.T) string          // the bound scratch's body; unset when !binds
+		setup    func(t *testing.T)        // written before the share
+		binds    bool                      // whether the share binds a scratch
+		err      bool                      // whether the share errors; no scratch is written
+		body     func(t *testing.T) string // the bound scratch's body; unset when !binds
 	}{
 		{
 			caseName: "PlainUserTmpl",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, userAgentsTmplMd(userDir), "shared")
+			setup: func(t *testing.T) {
+				writeFile(t, userAgentsTmplMdPath(), "shared")
 			},
 			binds: true,
 			body:  func(*testing.T) string { return "shared" },
@@ -223,9 +210,9 @@ func TestAgentsMd_Begin(t *testing.T) {
 		},
 		{
 			caseName: "CliTmplOverridesShared",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, userAgentsTmplMd(userDir), "shared")
-				writeFile(t, piTmplMd(userDir), "<!--{{ adminSection }}-->\ncli rules")
+			setup: func(t *testing.T) {
+				writeFile(t, userAgentsTmplMdPath(), "shared")
+				writeFile(t, piTmplMd(), "<!--{{ adminSection }}-->\ncli rules")
 			},
 			binds: true,
 			body: func(t *testing.T) string {
@@ -234,79 +221,79 @@ func TestAgentsMd_Begin(t *testing.T) {
 		},
 		{
 			caseName: "SkipsWhenCliFileExists",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, piCliFile(userDir), "cli")
+			setup: func(t *testing.T) {
+				writeFile(t, piCliFile(), "cli")
 			},
 		},
 		{
 			caseName: "ErrorsWhenNoSourceDoc",
-			setup: func(t *testing.T, userDir string) {
-				require.NoError(t, os.Remove(userAgentsTmplMd(userDir)))
+			setup: func(t *testing.T) {
+				require.NoError(t, os.Remove(userAgentsTmplMdPath()))
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenCliTmplIsSymlink",
-			setup: func(t *testing.T, userDir string) {
+			setup: func(t *testing.T) {
 				outside := filepath.Join(t.TempDir(), "outside")
 				writeFile(t, outside, "outside")
-				require.NoError(t, os.MkdirAll(filepath.Dir(piTmplMd(userDir)), osutil.Dir))
-				require.NoError(t, os.Symlink(outside, piTmplMd(userDir)))
+				require.NoError(t, os.MkdirAll(filepath.Dir(piTmplMd()), osutil.Dir))
+				require.NoError(t, os.Symlink(outside, piTmplMd()))
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenSharedTmplIsSymlink",
-			setup: func(t *testing.T, userDir string) {
+			setup: func(t *testing.T) {
 				outside := filepath.Join(t.TempDir(), "outside")
 				writeFile(t, outside, "outside")
-				require.NoError(t, os.Remove(userAgentsTmplMd(userDir)))
-				require.NoError(t, os.Symlink(outside, userAgentsTmplMd(userDir)))
+				require.NoError(t, os.Remove(userAgentsTmplMdPath()))
+				require.NoError(t, os.Symlink(outside, userAgentsTmplMdPath()))
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenCliTmplIsDirectory",
-			setup: func(t *testing.T, userDir string) {
-				require.NoError(t, os.MkdirAll(piTmplMd(userDir), osutil.Dir))
+			setup: func(t *testing.T) {
+				require.NoError(t, os.MkdirAll(piTmplMd(), osutil.Dir))
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenSharedTmplIsDirectory",
-			setup: func(t *testing.T, userDir string) {
-				require.NoError(t, os.Remove(userAgentsTmplMd(userDir)))
-				require.NoError(t, os.Mkdir(userAgentsTmplMd(userDir), osutil.Dir))
+			setup: func(t *testing.T) {
+				require.NoError(t, os.Remove(userAgentsTmplMdPath()))
+				require.NoError(t, os.Mkdir(userAgentsTmplMdPath(), osutil.Dir))
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenTmplInvalid",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, userAgentsTmplMd(userDir), "<!--{{ nope }}-->")
+			setup: func(t *testing.T) {
+				writeFile(t, userAgentsTmplMdPath(), "<!--{{ nope }}-->")
 			},
 			err: true,
 		},
 		{
 			caseName: "ErrorsWhenSharedAgentsMdRecurses",
-			setup: func(t *testing.T, userDir string) {
-				writeFile(t, userAgentsTmplMd(userDir), "<!--{{ sharedAgentsMd }}-->")
+			setup: func(t *testing.T) {
+				writeFile(t, userAgentsTmplMdPath(), "<!--{{ sharedAgentsMd }}-->")
 			},
 			err: true,
 		},
 	} {
 		t.Run(tc.caseName, func(t *testing.T) {
-			userDir := resetUserDir(t)
+			resetUserDir(t)
 			if tc.setup != nil {
-				tc.setup(t, userDir)
+				tc.setup(t)
 			}
 
 			if tc.err {
 				bind, cleanup, err := AgentsMd("pi", true).Begin()
 				require.Error(t, err)
 				assert.Empty(t, bind.HostPath)
-				assert.True(t, gone(t, piScratch(userDir)), "no scratch written")
-				assert.True(t, gone(t, piBase(userDir)), "no baseline written")
+				assert.True(t, gone(t, piScratch()), "no scratch written")
+				assert.True(t, gone(t, piBase()), "no baseline written")
 				require.NoError(t, cleanup())
 				return
 			}
@@ -314,17 +301,17 @@ func TestAgentsMd_Begin(t *testing.T) {
 			piShareBegin(t, true, func(scratchFile string) {
 				if !tc.binds {
 					assert.Empty(t, scratchFile)
-					assert.True(t, gone(t, piScratch(userDir)), "no scratch written")
-					assert.True(t, gone(t, piBase(userDir)), "no baseline written")
+					assert.True(t, gone(t, piScratch()), "no scratch written")
+					assert.True(t, gone(t, piBase()), "no baseline written")
 					return
 				}
-				assert.Equal(t, piScratch(userDir), scratchFile)
-				assert.Equal(t, tc.body(t), readFile(t, piScratch(userDir)), "the bound scratch's body")
-				assert.Equal(t, tc.body(t), readFile(t, piBase(userDir)), "the written baseline's body")
-				assertSymlinked(t, piCliFile(userDir))
+				assert.Equal(t, piScratch(), scratchFile)
+				assert.Equal(t, tc.body(t), readFile(t, piScratch()), "the bound scratch's body")
+				assert.Equal(t, tc.body(t), readFile(t, piBase()), "the written baseline's body")
+				assertSymlinked(t, piCliFile())
 			})
-			assert.True(t, gone(t, piScratch(userDir)), "the cleanup drops the share")
-			assert.True(t, gone(t, piBase(userDir)), "the cleanup drops the baseline")
+			assert.True(t, gone(t, piScratch()), "the cleanup drops the share")
+			assert.True(t, gone(t, piBase()), "the cleanup drops the baseline")
 		})
 	}
 }
