@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "bash \"$CLAUDE_CONFIG_DIR/statusline.sh\""
+    "command": "bash \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline.sh\""
   },
   "permissions": {
     "allow": [
@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_CONFIG_DIR/hooks/secret-tripwire.sh\""
+            "command": "bash \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/secret-tripwire.sh\""
           }
         ]
       }
