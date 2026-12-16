@@ -1,0 +1,13 @@
+# Codex (OpenAI)
+npm:
+  package: "@openai/codex"
+
+config_dir: ".codex"
+
+# Use ccbox for isolation. Also, bubblewrap requires unprivileged user namespaces, which ccbox blocks
+cmd: "codex --sandbox danger-full-access"
+
+setup:
+  proxied:
+    allow_domains:
+      - ccbox-openai-provider

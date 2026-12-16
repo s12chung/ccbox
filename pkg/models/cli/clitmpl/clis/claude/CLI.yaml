@@ -7,7 +7,7 @@ npm:
 # The CLI's config dir relative to $HOME in the container
 config_dir: ".claude"
 
-# The command name. May require passing flags to skip the sandbox, as bubblewrap is buggy without root access
+# The command name. May require passing flags (ex. bubblewrap requires unprivileged user namespaces, which ccbox blocks)
 cmd: "claude"
 
 setup:

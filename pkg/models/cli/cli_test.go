@@ -32,8 +32,10 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+var builtInNames = []string{"antigravity", "claude", "codex", "opencode", "pi"}
+
 func TestNames(t *testing.T) {
-	assert.Equal(t, []string{"antigravity", "claude", "opencode", "pi"}, Names())
+	assert.Equal(t, builtInNames, Names())
 }
 
 func TestUserConfigDir(t *testing.T) {
@@ -83,7 +85,7 @@ func TestLoadUser(t *testing.T) {
 		writeUserCli(t, dir, "mycli", userCliYAML, nil)
 		all = mustLoadAll()
 
-		assert.Equal(t, []string{"antigravity", "claude", "mycli", "opencode", "pi"}, Names())
+		assert.Equal(t, []string{"antigravity", "claude", "codex", "mycli", "opencode", "pi"}, Names())
 
 		c, ok := lookup("mycli")
 		require.True(t, ok)
@@ -96,7 +98,7 @@ func TestLoadUser(t *testing.T) {
 	t.Run("missing dir loads nothing", func(t *testing.T) {
 		resetAll(t)
 		all = mustLoadAll()
-		assert.Len(t, all, 4)
+		assert.Equal(t, builtInNames, Names())
 	})
 
 	t.Run("skips bad clis with a warning", func(t *testing.T) {
@@ -145,8 +147,7 @@ func TestLoadUser_OverridesEmbedded(t *testing.T) {
 	all = mustLoadAll()
 
 	// map keys are unique: the user cli replaces the embedded one, not appends to it
-	assert.Len(t, all, 4)
-	assert.Contains(t, Names(), "pi")
+	assert.Equal(t, builtInNames, Names())
 
 	got, ok := lookup("pi")
 	require.True(t, ok)
@@ -165,10 +166,9 @@ func testLoadUserSkips(t *testing.T, name, body string, configs map[string]strin
 	switch name {
 	case "mycli":
 		assert.Contains(t, Names(), "mycli")
-		assert.Len(t, all, 5)
+		assert.Len(t, all, len(builtInNames)+1)
 	default: // skip cases
-		assert.NotContains(t, Names(), name)
-		assert.Len(t, all, 4)
+		assert.Equal(t, builtInNames, Names())
 	}
 }
 
@@ -371,6 +371,7 @@ func TestEnv(t *testing.T) {
 
 	assert.Equal(t, map[string]string{"OPENCODE_DISABLE_AUTOUPDATE": "1"}, MustFor("opencode").Setup.Env)
 
+	assert.Empty(t, MustFor("codex").Setup.Env)
 	assert.Empty(t, MustFor("antigravity").Setup.Env)
 	assert.Equal(t, ".gemini", MustFor("antigravity").ConfigDir)
 }
@@ -381,7 +382,7 @@ func TestCLI_CLIDataBinds(t *testing.T) {
 		map[string]*string{".local/share/opencode/auth.json": &authJSON},
 		MustFor("opencode").Setup.DataBinds)
 
-	for _, name := range []string{"antigravity", "claude", "pi"} {
+	for _, name := range []string{"antigravity", "claude", "codex", "pi"} {
 		assert.Emptyf(t, MustFor(name).Setup.DataBinds, "%s has no data binds", name)
 	}
 }

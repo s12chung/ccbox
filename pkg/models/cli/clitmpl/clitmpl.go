@@ -2,7 +2,7 @@
 //
 // clis naming, on two axes:
 //   - source: "embed" (compile-time) or "user" (host, under userdir.Dir())
-//   - target: "CLI templates" — the clis tree: <root>/clis/<name>/CLI.yaml plus <root>/clis/<name>/config/
+//   - target: "CLI templates" — the clis tree: <root>/clis/<name>/CLI.yaml plus optional <root>/clis/<name>/config/
 //     "CLI config" — the CLI's live config: ~/.ccbox/harness-config/<cli_name>
 //
 // Seeding seeds the CLI config with the template.
@@ -108,12 +108,11 @@ func (t Tree) loadCLI(p string) (string, []byte, error) {
 	return name, body, err
 }
 
-// validateConfigDir checks <cli dir>/config: for user trees it may be absent, but must not be a file;
-// embed trees also require existence — their contents are compile-time constants.
+// validateConfigDir checks <cli dir>/config: it may be absent, but must not be a file
 func (t Tree) validateConfigDir(dir string) error {
 	info, err := fs.Stat(t.fsys, path.Join(dir, seedTemplateConfigDir))
 	switch {
-	case t.isUserDefined && errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist):
 		return nil // seeded fresh by UserCLIConfigSeedFS
 	case err != nil:
 		return err
@@ -129,11 +128,12 @@ func UserCLIConfigSeedFS(cliName string, isUserDefined bool) fs.FS {
 	fsTemplateConfigPath := path.Join(clisDir, cliName, seedTemplateConfigDir)
 	fsys := fs.FS(embedFS)
 	if isUserDefined {
-		// mergedFS.MkdirAll ensures fsTemplateConfigPath exists for the caller, so the fs.Sub()
-		// below doesn't panic: Load skips user clis whose clis/<cliName>/config is a file
-		mergedFS := mfs.MustNewFS(userFS())
-		must.Do(mergedFS.MkdirAll(fsTemplateConfigPath))
-		fsys = mergedFS
+		fsys = userFS()
 	}
-	return must.Get(fs.Sub(fsys, fsTemplateConfigPath))
+	mergedFS := mfs.MustNewFS(fsys)
+
+	// mergedFS.MkdirAll ensures fsTemplateConfigPath exists for the caller, so the fs.Sub()
+	// below doesn't panic: Load skips user clis whose clis/<cliName>/config is a file
+	must.Do(mergedFS.MkdirAll(fsTemplateConfigPath))
+	return must.Get(fs.Sub(mergedFS, fsTemplateConfigPath))
 }

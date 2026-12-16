@@ -128,7 +128,7 @@ func TestLoad_Walk(t *testing.T) {
 			names = append(names, c.name)
 			assert.False(t, c.isUserDefined)
 		}
-		assert.Equal(t, []string{"antigravity", "claude", "opencode", "pi"}, names)
+		assert.Equal(t, []string{"antigravity", "claude", "codex", "opencode", "pi"}, names)
 	})
 
 	t.Run("embed tree cli errors are fatal", func(t *testing.T) {
@@ -181,16 +181,25 @@ func TestLoad_ValidateConfigDir(t *testing.T) {
 		require.ErrorContains(t, warns[0], "not a directory")
 	})
 
-	t.Run("embed tree config must exist", func(t *testing.T) {
+	t.Run("embed tree config may be absent", func(t *testing.T) {
 		dir := t.TempDir()
 		writeCli(t, dir, "bare", "ok\n", nil)
 		tree := Tree{fsys: os.DirFS(dir)} // an embed-like tree: isUserDefined false
 
-		_, _, err := Load(tree, parseDummy)
+		clis, warns, err := Load(tree, parseDummy)
 
-		require.Error(t, err)
-		require.ErrorContains(t, err, "bare: ")
-		assert.ErrorContains(t, err, "clis/bare/config")
+		require.NoError(t, err)
+		assert.Empty(t, warns)
+		require.Len(t, clis, 1)
+	})
+
+	t.Run("embed tree config as a file is fatal", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCli(t, dir, "filecfg", "ok\n", map[string]string{"config": "junk"})
+
+		_, _, err := Load(Tree{fsys: os.DirFS(dir)}, parseDummy)
+
+		require.ErrorContains(t, err, "clis/filecfg/config: not a directory")
 	})
 }
 
@@ -205,6 +214,10 @@ func TestUserCLIConfigSeedFS(t *testing.T) {
 		claudeFS := UserCLIConfigSeedFS("claude", false) // per-CLI tree rooted at its config dir
 		want := []string{"hooks/secret-tripwire.sh", "settings.json", "statusline.sh"}
 		assert.Equal(t, want, seedPaths(t, claudeFS))
+	})
+
+	t.Run("embed tree without config seeds an empty one", func(t *testing.T) {
+		assert.Empty(t, seedPaths(t, UserCLIConfigSeedFS("codex", false)))
 	})
 
 	t.Run("user tree seeds the user's config only", func(t *testing.T) {

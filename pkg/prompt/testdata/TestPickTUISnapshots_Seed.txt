@@ -4,6 +4,7 @@
 
   ❯ ○ antigravity
     ○ claude
+    ○ codex
     ○ opencode
     ○ pi
 
