@@ -28,6 +28,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestRootExecute_CompletionScriptIsHeadless(t *testing.T) {
+	t.Cleanup(removeCompletionCmd)
 	var out bytes.Buffer
 	rootCmd.SetOut(&out)
 	rootCmd.SetArgs([]string{"completion", "bash"})
@@ -41,6 +42,7 @@ func TestRootExecute_CompletionScriptIsHeadless(t *testing.T) {
 }
 
 func TestExecute_ChosenExitIsNil(t *testing.T) {
+	t.Cleanup(removeCompletionCmd)
 	persistentPreRunE := rootCmd.PersistentPreRunE
 	t.Cleanup(func() { rootCmd.PersistentPreRunE = persistentPreRunE })
 
@@ -66,5 +68,15 @@ func TestExecute_ChosenExitIsNil(t *testing.T) {
 				require.ErrorIs(t, err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// Cobra's generated completion command captures the output writer on first execution.
+func removeCompletionCmd() {
+	for _, cmd := range rootCmd.Commands() {
+		if cmd.Name() == "completion" {
+			rootCmd.RemoveCommand(cmd)
+			return
+		}
 	}
 }
