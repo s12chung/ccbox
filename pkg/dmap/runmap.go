@@ -4,8 +4,8 @@ import (
 	"os"
 
 	"github.com/s12chung/ccbox/pkg/cfg"
-	"github.com/s12chung/ccbox/pkg/clipboard"
 	"github.com/s12chung/ccbox/pkg/docker"
+	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
 	"github.com/s12chung/ccbox/pkg/util/mergeempty"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )

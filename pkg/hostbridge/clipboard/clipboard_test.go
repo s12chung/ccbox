@@ -42,7 +42,7 @@ func TestRoutes_SharedLimit(t *testing.T) {
 	})
 }
 
-// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestFixture$' -timeout 0 -v ./pkg/clipboard.
+// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestFixture$' -timeout 0 -v ./pkg/hostbridge/clipboard.
 func TestFixture(t *testing.T) {
 	var f fixture
 	switch os.Getenv("CCBOX_CLIPBOARD_FIXTURE") {

@@ -3,7 +3,7 @@ package cmd
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/s12chung/ccbox/pkg/clipboard"
+	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
 )
 
 var clipboardServerCmd = &cobra.Command{
