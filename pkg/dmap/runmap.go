@@ -5,7 +5,7 @@ import (
 
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/docker"
-	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
+	"github.com/s12chung/ccbox/pkg/hostbridge"
 	"github.com/s12chung/ccbox/pkg/util/mergeempty"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
@@ -52,8 +52,8 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 		LogFile:         devboxLogPath(rm.cfg.ProjectDir(), rm.cfg.IsVNC(), isProxied),
 	}
 	if rm.cfg.Share.Clipboard {
-		options.HoldHost = clipboard.Join
-		options.Mounts = append(options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+		options.HoldHost = hostbridge.Join
+		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
 	}
 	return options, clean, nil
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/cfg"
 	"github.com/s12chung/ccbox/pkg/dmap/share"
 	"github.com/s12chung/ccbox/pkg/docker"
-	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
+	"github.com/s12chung/ccbox/pkg/hostbridge"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
@@ -56,7 +56,7 @@ func TestRunMap_RunOptions(t *testing.T) {
 	assert.False(t, options.ServeVNC)
 	assert.False(t, options.HasHostGateway)
 	assert.Nil(t, options.HoldHost)
-	assert.NotContains(t, options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	assert.NotContains(t, options.Mounts, docker.NewBind(hostbridge.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
 	assert.Nil(t, options.Foreground, "the foreground view is the command's, not the map's")
 	require.NotNil(t, options.Proxy)
 	assert.NotNil(t, options.Proxy.BeforeStart)
@@ -224,7 +224,7 @@ func TestRunMap_RunOptions_Clipboard(t *testing.T) {
 
 	assert.True(t, options.HasHostGateway)
 	assert.NotNil(t, options.HoldHost)
-	assert.Contains(t, options.Mounts, docker.NewBind(clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	assert.Contains(t, options.Mounts, docker.NewBind(hostbridge.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
 
 	runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
 	require.NoError(t, err)

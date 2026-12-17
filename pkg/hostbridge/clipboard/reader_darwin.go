@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"strconv"
+	"time"
 )
 
 //go:embed pasteboard.js
@@ -29,7 +30,7 @@ func (p pasteboard) readPNG(ctx context.Context) ([]byte, error) {
 }
 
 func runJXA(ctx context.Context, script string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	args = append([]string{"-l", "JavaScript", "-e", script}, args...)
 	return run(ctx, "/usr/bin/osascript", args...)

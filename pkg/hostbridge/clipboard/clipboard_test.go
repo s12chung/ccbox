@@ -4,43 +4,17 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
-	"testing/synctest"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/sync/errgroup"
 
-	"github.com/s12chung/ccbox/pkg/kit/dock"
-	"github.com/s12chung/ccbox/pkg/util/pidfile"
-	"github.com/s12chung/ccbox/pkg/util/tokenfile"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/pkg/hostbridge"
 )
-
-func TestRoutes_SharedLimit(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		started := make(chan string, 8)
-		release := make(chan struct{})
-		h := newRoutes(fixture{onCall: func(_ context.Context, method string) {
-			started <- method
-			<-release
-		}}, "fixture").router()
-		for _, method := range []string{"HEAD", "GET"} {
-			for range 4 {
-				go h.ServeHTTP(httptest.NewRecorder(), authorizedRequest(t, method))
-			}
-		}
-		synctest.Wait()
-		assert.Len(t, started, 4)
-		close(release)
-		synctest.Wait()
-		assert.Len(t, started, 8)
-	})
-}
 
 // Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestFixture$' -timeout 0 -v ./pkg/hostbridge/clipboard.
 func TestFixture(t *testing.T) {
@@ -56,12 +30,7 @@ func TestFixture(t *testing.T) {
 	default:
 		t.Fatal("expected png, empty or error")
 	}
-	pid, err := pidfile.Hold(serverPIDFile())
-	require.NoError(t, err)
-	defer func() { require.NoError(t, pid.Close()) }()
-	listeners, err := dock.ListenHost(t.Context(), pkginfo.ClipboardPort)
-	require.NoError(t, err)
-	f.serve(t, listeners...)
+	require.NoError(t, hostbridge.Serve(t.Context(), Routes{reader: f}.SetRoutes))
 }
 
 const fixedPNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -73,28 +42,10 @@ func fixedPNG(t *testing.T) []byte {
 	return data
 }
 
-func fixtureToken(t *testing.T) string {
-	t.Helper()
-	token, lock, err := tokenfile.Hold(TokenPath())
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, lock.Release()) })
-	return token
-}
-
 type fixture struct {
 	data   []byte
 	err    error
 	onCall func(context.Context, string)
-}
-
-func (f fixture) serve(t *testing.T, listeners ...net.Listener) {
-	t.Helper()
-	server := &http.Server{Handler: newRoutes(f, fixtureToken(t)).router(), ReadHeaderTimeout: readTimeout}
-	var group errgroup.Group
-	for _, listener := range listeners {
-		group.Go(func() error { return server.Serve(listener) })
-	}
-	require.NoError(t, group.Wait())
 }
 
 func (f fixture) HasImage(ctx context.Context) (bool, error) {
@@ -109,4 +60,39 @@ func (f fixture) ReadPNG(ctx context.Context) ([]byte, error) {
 		f.onCall(ctx, "ReadPNG")
 	}
 	return f.data, f.err
+}
+
+func TestRoutes_Image(t *testing.T) {
+	png := fixedPNG(t)
+	failure := errors.New("reader failure")
+	for _, tc := range []struct {
+		name, method string
+		reader       fixture
+		status       int
+		call         string
+		body         []byte
+	}{
+		{"read", "GET", fixture{data: png}, 200, "ReadPNG", png},
+		{"empty read", "GET", fixture{}, 204, "ReadPNG", nil},
+		{"failed read", "GET", fixture{err: failure}, 500, "ReadPNG", nil},
+		{"probe", "HEAD", fixture{data: png}, 200, "HasImage", nil},
+		{"empty probe", "HEAD", fixture{}, 204, "HasImage", nil},
+		{"failed probe", "HEAD", fixture{err: failure}, 500, "HasImage", nil},
+		{"unsupported", "POST", fixture{}, 405, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls string
+			tc.reader.onCall = func(_ context.Context, method string) { calls += method }
+			mux := chi.NewRouter()
+			Routes{reader: tc.reader}.SetRoutes(mux)
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tc.method, "/clipboard", nil))
+			assert.Equal(t, tc.call, calls)
+			assert.Equal(t, tc.status, w.Code)
+			assert.Equal(t, tc.body, w.Body.Bytes())
+			if tc.status == http.StatusOK {
+				assert.Equal(t, "image/png", w.Header().Get("Content-Type"))
+			}
+		})
+	}
 }

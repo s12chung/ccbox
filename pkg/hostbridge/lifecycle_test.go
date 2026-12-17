@@ -1,4 +1,4 @@
-package clipboard
+package hostbridge
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/util/fcntl"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/pidfile"
+	"github.com/s12chung/ccbox/pkg/util/tokenfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
@@ -28,7 +29,7 @@ const (
 	serviceMode = "CCBOX_TEST_CLIPBOARD_MODE"
 )
 
-// Join runs `clipboard.test clipboard-server` to start the server because os.Executable() returns the test binary.
+// Join runs `hostbridge.test clipboard-server` to start the server because os.Executable() returns the test binary.
 func TestMain(m *testing.M) {
 	if len(os.Args) == 2 && os.Args[1] == "clipboard-server" {
 		os.Args[1] = "-test.run=^TestClipboardServerSubprocess$"
@@ -52,7 +53,12 @@ func TestClipboardServerSubprocess(t *testing.T) {
 
 		listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp4", testAddr)
 		require.NoError(t, err)
-		fixture{data: fixedPNG(t)}.serve(t, listener)
+		routes := fakeRoutes(func(w http.ResponseWriter, _ *http.Request) {
+			_, err := w.Write([]byte("clipboard"))
+			assert.NoError(t, err)
+		})
+		srv := &http.Server{Handler: newRouteGroup(routes, fixtureToken(t)).router(), ReadHeaderTimeout: readTimeout}
+		require.NoError(t, srv.Serve(listener))
 	default:
 		t.Skip("subprocess only")
 	}
@@ -70,7 +76,7 @@ func TestJoin_OutlivesContext(t *testing.T) {
 	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard",
 		http.Header{"Authorization": {"Bearer " + string(token)}})
 	require.NoError(t, err)
-	assert.Equal(t, fixedPNG(t), body)
+	assert.Equal(t, "clipboard", string(body))
 	require.NoError(t, leave())
 	assertStopped(t)
 }
@@ -210,6 +216,14 @@ func TestCheckReady(t *testing.T) {
 			assert.Equal(t, tt.isReady, checkReadyNoErr(t))
 		})
 	}
+}
+
+func fixtureToken(t *testing.T) string {
+	t.Helper()
+	token, lock, err := tokenfile.Hold(TokenPath())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, lock.Release()) })
+	return token
 }
 
 func setServerEnvironment(t *testing.T) {
