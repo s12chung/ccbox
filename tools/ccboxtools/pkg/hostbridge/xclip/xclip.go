@@ -59,7 +59,7 @@ var client = hostbridge.NewClient("clipboard")
 type listFormatsCmd struct{}
 
 func (listFormatsCmd) Run(ctx context.Context) ([]byte, error) {
-	if _, err := client.Request(ctx, http.MethodHead, "/clipboard", nil, readPNG); err != nil {
+	if _, err := client.Request(ctx, http.MethodHead, "/image", nil, readPNG); err != nil {
 		return nil, err
 	}
 	return []byte(pngFormat + "\n"), nil
@@ -68,7 +68,7 @@ func (listFormatsCmd) Run(ctx context.Context) ([]byte, error) {
 type readPNGCmd struct{}
 
 func (readPNGCmd) Run(ctx context.Context) ([]byte, error) {
-	data, err := client.Request(ctx, http.MethodGet, "/clipboard", nil, readPNG)
+	data, err := client.Request(ctx, http.MethodGet, "/image", nil, readPNG)
 	if err != nil {
 		return nil, err
 	}

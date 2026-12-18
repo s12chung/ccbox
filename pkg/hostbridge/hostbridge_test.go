@@ -21,12 +21,17 @@ func fakeRoutes(path string, handler http.HandlerFunc) func(chi.Router) {
 	}
 }
 
-func fakeGroup(path, token string, handler http.HandlerFunc) routeGroup {
-	return routeGroup{setRoutes: fakeRoutes(path, handler), slots: make(chan struct{}, 4), authorization: []byte("Bearer " + token)}
+func fakeGroup(c capability, token string, handler http.HandlerFunc) routeGroup {
+	return routeGroup{
+		capability:    c,
+		setRoutes:     fakeRoutes("/probe", handler),
+		slots:         make(chan struct{}, 4),
+		authorization: []byte("Bearer " + token),
+	}
 }
 
 func TestRouter_Healthz(t *testing.T) {
-	h := router(fakeGroup("/test", "fixture", func(http.ResponseWriter, *http.Request) {
+	h := router(fakeGroup("test", "fixture", func(http.ResponseWriter, *http.Request) {
 		t.Error("unexpected capability access")
 	}))
 	for _, tc := range []struct {
@@ -38,6 +43,7 @@ func TestRouter_Healthz(t *testing.T) {
 		{"ready", "GET", "/healthz", 200, "ccbox-hostbridge-ready"},
 		{"wrong method", "HEAD", "/healthz", 405, ""},
 		{"unknown", "GET", "/other", 404, ""},
+		{"unprefixed", "GET", "/probe", 404, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
@@ -51,11 +57,11 @@ func TestRouter_Healthz(t *testing.T) {
 
 func TestRouter_Unauthorized(t *testing.T) {
 	unexpected := func(http.ResponseWriter, *http.Request) { t.Error("unauthorized capability access") }
-	h := router(fakeGroup("/test", "fixture", unexpected), fakeGroup("/other", "other", unexpected))
+	h := router(fakeGroup("test", "fixture", unexpected), fakeGroup("other", "other", unexpected))
 
 	for _, method := range []string{"HEAD", "GET"} {
 		for _, headers := range [][]string{nil, {"Bearer invalid"}, {"Bearer other"}, {"Basic fixture"}, {"Bearer fixture", "Bearer fixture"}} {
-			r := httptest.NewRequestWithContext(t.Context(), method, "/test", nil)
+			r := httptest.NewRequestWithContext(t.Context(), method, "/test/probe", nil)
 			r.Header["Authorization"] = headers
 
 			w := httptest.NewRecorder()
@@ -70,7 +76,7 @@ func TestRouter_Unauthorized(t *testing.T) {
 
 func authorizedRequest(t *testing.T, method string) *http.Request {
 	t.Helper()
-	r := httptest.NewRequestWithContext(t.Context(), method, "/test", nil)
+	r := httptest.NewRequestWithContext(t.Context(), method, "/test/probe", nil)
 	r.Header.Set("Authorization", "Bearer fixture")
 	return r
 }
@@ -79,7 +85,7 @@ func TestRouter_SharedLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		started := make(chan string, 8)
 		release := make(chan struct{})
-		h := router(fakeGroup("/test", "fixture", func(_ http.ResponseWriter, r *http.Request) {
+		h := router(fakeGroup("test", "fixture", func(_ http.ResponseWriter, r *http.Request) {
 			_, ok := r.Context().Deadline()
 			assert.True(t, ok)
 			started <- r.Method
@@ -101,15 +107,15 @@ func TestRouter_SharedLimit(t *testing.T) {
 func TestRouter_Timeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
-		group := fakeGroup("/test", "fixture", ok)
+		group := fakeGroup("test", "fixture", ok)
 
-		h := router(group, fakeGroup("/other", "other", ok))
+		h := router(group, fakeGroup("other", "other", ok))
 		for range 4 {
 			group.slots <- struct{}{}
 		}
 
 		w := httptest.NewRecorder()
-		r := httptest.NewRequestWithContext(t.Context(), "GET", "/other", nil)
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/other/probe", nil)
 		r.Header.Set("Authorization", "Bearer other")
 		h.ServeHTTP(w, r)
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -145,7 +151,7 @@ func TestClipboardFixture(t *testing.T) {
 	}
 	original := allCapMap[Clipboard]
 	t.Cleanup(func() { allCapMap[Clipboard] = original })
-	allCapMap[Clipboard] = fakeRoutes("/clipboard", handler)
+	allCapMap[Clipboard] = fakeRoutes("/image", handler)
 	require.NoError(t, Serve(t.Context()))
 }
 

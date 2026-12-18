@@ -38,6 +38,7 @@ var allCapMap = capabilityMap{
 }
 
 type routeGroup struct {
+	capability    capability
 	setRoutes     func(chi.Router)
 	slots         chan struct{}
 	authorization []byte
@@ -49,6 +50,7 @@ func newRouteGroup(c capability, setRoutes func(chi.Router)) (routeGroup, func()
 		return routeGroup{}, nil, fmt.Errorf("prepare %s token: %w", c, err)
 	}
 	return routeGroup{
+		capability:    c,
 		setRoutes:     setRoutes,
 		slots:         make(chan struct{}, 4),
 		authorization: []byte("Bearer " + token),
@@ -95,7 +97,10 @@ func router(groups ...routeGroup) http.Handler {
 	mux.Use(middleware.SetHeader("Cache-Control", "no-store"))
 	mux.Get("/healthz", healthz)
 	for _, g := range groups {
-		g.setRoutes(mux.With(g.authenticate, g.limitRequests))
+		mux.Route("/"+string(g.capability), func(r chi.Router) {
+			r.Use(g.authenticate, g.limitRequests)
+			g.setRoutes(r)
+		})
 	}
 
 	mux.NotFound(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })

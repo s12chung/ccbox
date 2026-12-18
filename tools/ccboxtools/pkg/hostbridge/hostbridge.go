@@ -36,7 +36,8 @@ func NewClient(capability string) *Client {
 	}
 }
 
-// Request calls f on HTTP 200 and closes the response after f returns.
+// Request sends a slash-prefixed path relative to the capability.
+// It calls f on HTTP 200 and closes the response after f returns.
 // Pass nil for f when only the status matters.
 func (c *Client) Request(ctx context.Context, method, path string, body io.Reader, f func(*http.Response) ([]byte, error)) ([]byte, error) {
 	tokenPath := filepath.Join(c.Mount, c.Capability, pkginfo.HostBridgeTokenFile)
@@ -45,7 +46,7 @@ func (c *Client) Request(ctx context.Context, method, path string, body io.Reade
 		return nil, err
 	}
 	headers := http.Header{"Authorization": {"Bearer " + string(token)}}
-	resp, err := httputil.RequestOK(ctx, &httpClient, method, c.BaseURL+path, headers, body)
+	resp, err := httputil.RequestOK(ctx, &httpClient, method, c.BaseURL+"/"+c.Capability+path, headers, body)
 	if err != nil {
 		return nil, err
 	}

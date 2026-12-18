@@ -66,7 +66,7 @@ func TestRoutes_Image(t *testing.T) {
 			mux := chi.NewRouter()
 			Routes{reader: tc.reader}.SetRoutes(mux)
 			w := httptest.NewRecorder()
-			mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tc.method, "/clipboard", nil))
+			mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), tc.method, "/image", nil))
 			assert.Equal(t, tc.call, calls)
 			assert.Equal(t, tc.status, w.Code)
 			assert.Equal(t, tc.body, w.Body.Bytes())

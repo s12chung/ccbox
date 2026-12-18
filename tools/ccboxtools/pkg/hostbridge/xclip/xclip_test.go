@@ -122,7 +122,7 @@ func serveClipboardFixture(t *testing.T, method string, status int, mime string,
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, method, r.Method)
 		assert.Equal(t, "Bearer fixture", r.Header.Get("Authorization"))
-		assert.Equal(t, "/clipboard", r.URL.Path)
+		assert.Equal(t, "/clipboard/image", r.URL.Path)
 		if status == http.StatusFound {
 			w.Header().Set("Location", "/redirect")
 		}

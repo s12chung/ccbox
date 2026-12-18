@@ -81,7 +81,7 @@ func TestJoin_OutlivesContext(t *testing.T) {
 
 	token, err := os.ReadFile(Clipboard.tokenPath())
 	require.NoError(t, err)
-	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard",
+	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard/image",
 		http.Header{"Authorization": {"Bearer " + string(token)}})
 	require.NoError(t, err)
 	assert.Equal(t, "clipboard", string(body))
@@ -272,7 +272,7 @@ func useFakeRoutes(t *testing.T) {
 	t.Cleanup(func() { allCapMap = original })
 	allCapMap = capabilityMap{}
 	for _, name := range []capability{Clipboard, "second"} {
-		allCapMap[name] = fakeRoutes("/"+string(name), func(w http.ResponseWriter, _ *http.Request) {
+		allCapMap[name] = fakeRoutes("/image", func(w http.ResponseWriter, _ *http.Request) {
 			_, err := w.Write([]byte(name))
 			assert.NoError(t, err)
 		})

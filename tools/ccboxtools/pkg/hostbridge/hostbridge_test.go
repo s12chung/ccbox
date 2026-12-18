@@ -17,7 +17,7 @@ import (
 func TestClient_Request_Post(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)
-		assert.Equal(t, "/submit", r.URL.Path)
+		assert.Equal(t, "/fixture/submit", r.URL.Path)
 		body, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		assert.Equal(t, "Bearer "+string(body), r.Header.Get("Authorization"))

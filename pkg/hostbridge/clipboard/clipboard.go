@@ -26,8 +26,8 @@ func NewRoutes() Routes { return Routes{reader: toolReader{toolForOS()}} }
 
 // SetRoutes registers the clipboard endpoints.
 func (rs Routes) SetRoutes(r chi.Router) {
-	r.Get("/clipboard", rs.getClipboard)
-	r.Head("/clipboard", rs.headClipboard)
+	r.Get("/image", rs.getClipboard)
+	r.Head("/image", rs.headClipboard)
 }
 
 func (rs Routes) getClipboard(w http.ResponseWriter, r *http.Request) {
