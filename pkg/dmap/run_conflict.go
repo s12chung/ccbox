@@ -55,11 +55,12 @@ func (own devboxAsks) divergencesFrom(asked devboxAsks) []string {
 
 // envAsks are the asks carried through the devbox's env entries
 type envAsks struct {
-	boundTCP           []string // sorted: a port list's order carries no meaning
-	gatewayTCP         []string // sorted: a port list's order carries no meaning
-	isClipboardEnabled bool
-	cli                appAsk
-	guiApp             appAsk
+	boundTCP             []string // sorted: a port list's order carries no meaning
+	gatewayTCP           []string // sorted: a port list's order carries no meaning
+	isClipboardEnabled   bool
+	isURIHandlingEnabled bool
+	cli                  appAsk
+	guiApp               appAsk
 }
 
 // divergencesFrom names where the devbox's env-carried asks differ from the run's, in the run's voice
@@ -74,15 +75,21 @@ func (own envAsks) divergencesFrom(asked envAsks) []string {
 			portsCSV(own.gatewayTCP), portsCSV(asked.gatewayTCP)))
 	}
 	if own.isClipboardEnabled != asked.isClipboardEnabled {
-		if asked.isClipboardEnabled {
-			divergences = append(divergences, "clipboard sharing disabled (command asks enabled)")
-		} else {
-			divergences = append(divergences, "clipboard sharing enabled (command asks disabled)")
-		}
+		divergences = append(divergences, sharingConflict("clipboard sharing", asked.isClipboardEnabled))
+	}
+	if own.isURIHandlingEnabled != asked.isURIHandlingEnabled {
+		divergences = append(divergences, sharingConflict("URI handling", asked.isURIHandlingEnabled))
 	}
 	divergences = append(divergences, own.cli.divergencesFrom("cli", asked.cli)...)
 	divergences = append(divergences, own.guiApp.divergencesFrom("gui app", asked.guiApp)...)
 	return divergences
+}
+
+func sharingConflict(name string, isEnabled bool) string {
+	if isEnabled {
+		return name + " disabled (command asks enabled)"
+	}
+	return name + " enabled (command asks disabled)"
 }
 
 // portsCSV renders the ports ascending — "3000, 5900"; "none" without any
@@ -138,11 +145,12 @@ func parseEnvAsks(env []string) (envAsks, error) {
 		return envAsks{}, err
 	}
 	return envAsks{
-		boundTCP:           slicex.SortNumbers(config.PortBindingsTCP),
-		gatewayTCP:         slicex.SortNumbers(config.HostGatewayTCP),
-		isClipboardEnabled: config.IsClipboardEnabled,
-		cli:                appAsk{name: info.Name, version: config.CLIVersion},
-		guiApp:             guiApp,
+		boundTCP:             slicex.SortNumbers(config.PortBindingsTCP),
+		gatewayTCP:           slicex.SortNumbers(config.HostGatewayTCP),
+		isClipboardEnabled:   config.IsClipboardEnabled,
+		isURIHandlingEnabled: config.IsURIHandlingEnabled,
+		cli:                  appAsk{name: info.Name, version: config.CLIVersion},
+		guiApp:               guiApp,
 	}, nil
 }
 

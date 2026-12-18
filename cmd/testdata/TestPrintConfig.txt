@@ -23,6 +23,7 @@ share:
     env:
         - TERM
     clipboard: false
+    uri_handling: false
 proxy:
     enabled: true
     allowlist:

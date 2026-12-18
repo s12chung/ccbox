@@ -51,9 +51,14 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 		HoldersDir:      docker.HoldersDir(name),
 		LogFile:         devboxLogPath(rm.cfg.ProjectDir(), rm.cfg.IsVNC(), isProxied),
 	}
-	if rm.cfg.Share.Clipboard {
+	if rm.cfg.Share.HasHostBridge() {
 		options.HoldHost = hostbridge.Join
+	}
+	if rm.cfg.Share.Clipboard {
 		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	}
+	if rm.cfg.Share.URIHandling {
+		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.URIHandling.TokenDir(), pkginfo.URIHandlingMount).ReadOnly())
 	}
 	return options, clean, nil
 }

@@ -47,9 +47,13 @@ type Config struct {
 
 // Share selects host resources available to every session in the devbox.
 type Share struct {
-	Env       []string
-	Clipboard bool
+	Env         []string
+	Clipboard   bool
+	URIHandling bool
 }
+
+// HasHostBridge reports whether any shared resource needs the host bridge.
+func (s Share) HasHostBridge() bool { return s.Clipboard || s.URIHandling }
 
 // VNC is the desktop's session: the GUI app it installs and launches. A nil VNC
 // runs headless — the GUI app resolvers panic unless Config.HasGUIApp.
@@ -183,7 +187,7 @@ func (c *Config) HostGatewayTCP() []string {
 }
 
 // HasHostGateway reports whether the devbox needs host.docker.internal
-func (c *Config) HasHostGateway() bool { return len(c.HostGatewayTCP()) > 0 || c.Share.Clipboard }
+func (c *Config) HasHostGateway() bool { return len(c.HostGatewayTCP()) > 0 || c.Share.HasHostBridge() }
 
 // TmpfsMasksPresent filters TmpfsMasks to the paths present in the project
 func (c *Config) TmpfsMasksPresent() []string { return osutil.PathsPresent(c.projectDir, c.TmpfsMasks) }
@@ -326,7 +330,11 @@ func (c *Config) MarshalYAML() (any, error) {
 		VolumeMasks:    new(c.VolumeMasksPresent()),
 		ReadOnlyGlobs:  new(c.ReadOnlyPathsPresent()),
 		ReadOnlyBinds:  new(c.ReadOnlyBindsPresent()),
-		Share:          &share{Env: new(c.Share.Env), Clipboard: new(c.Share.Clipboard)},
+		Share: &share{
+			Env:         new(c.Share.Env),
+			Clipboard:   new(c.Share.Clipboard),
+			URIHandling: new(c.Share.URIHandling),
+		},
 	}
 	if c.IsVNC() {
 		out.VNC = &vnc{Enabled: new(true), GUIAppRef: c.VNC.GUIAppRef}
@@ -361,11 +369,12 @@ func (c *Config) RunConfigJSON() (string, error) {
 		guiAppVersion = c.VNC.GUIAppVersion()
 	}
 	body, err := json.Marshal(pkginfo.RunConfig{
-		CLIVersion:         c.CLIVersion(),
-		GUIAppVersion:      guiAppVersion,
-		PortBindingsTCP:    c.PortBindingsTCP(),
-		HostGatewayTCP:     c.HostGatewayTCP(),
-		IsClipboardEnabled: c.Share.Clipboard,
+		CLIVersion:           c.CLIVersion(),
+		GUIAppVersion:        guiAppVersion,
+		PortBindingsTCP:      c.PortBindingsTCP(),
+		HostGatewayTCP:       c.HostGatewayTCP(),
+		IsClipboardEnabled:   c.Share.Clipboard,
+		IsURIHandlingEnabled: c.Share.URIHandling,
 	})
 	if err != nil {
 		return "", fmt.Errorf("run config: %w", err)

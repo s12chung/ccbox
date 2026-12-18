@@ -103,12 +103,31 @@ func TestJoin_Concurrent(t *testing.T) {
 	require.NoError(t, group.Wait())
 
 	pid := serverPID(t)
+	tokens := bridgeTokens(t)
+	assert.NotEqual(t, tokens[Clipboard], tokens[URIHandling], "each capability must have its own token")
+
+	leaveLate, err := Join(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, tokens, bridgeTokens(t), "joining a running bridge must not rotate existing tokens")
+	require.NoError(t, leaveLate())
+
 	for i, leave := range leaves {
+		assert.Equal(t, len(leaves)-i, holderCount(t))
+		assert.Equal(t, tokens, bridgeTokens(t), "leaving a running bridge must not rotate existing tokens")
 		require.Equal(t, pid, serverPID(t))
 		require.True(t, checkReadyNoErr(t))
 		require.NoError(t, leave(), "holder %d", i)
 	}
 	assertStopped(t)
+}
+
+func holderCount(t *testing.T) int {
+	t.Helper()
+	holders := flock.MultiFlock{Dir: filepath.Join(userdir.Tmp(), holdersDir)}
+	unlock, count, err := holders.Clean()
+	require.NoError(t, err)
+	require.NoError(t, unlock())
+	return count
 }
 
 func TestJoin_HealsDeadServer(t *testing.T) {
@@ -128,14 +147,15 @@ func TestJoin_HealsDeadServer(t *testing.T) {
 
 func TestJoin_ImmediateRejoin(t *testing.T) {
 	setServerEnvironment(t)
-	var previous []byte
+	var previous map[capability]string
 	for range 2 {
 		leave, err := Join(t.Context())
 		require.NoError(t, err)
-		token, err := os.ReadFile(Clipboard.tokenPath())
-		require.NoError(t, err)
-		assert.NotEqual(t, previous, token)
-		previous = token
+		tokens := bridgeTokens(t)
+		for name, token := range tokens {
+			assert.NotEqual(t, previous[name], token, "restarting the bridge must rotate the %s token", name)
+		}
+		previous = tokens
 		require.NoError(t, leave())
 	}
 	assertStopped(t)
@@ -261,9 +281,21 @@ func TestCheckReady(t *testing.T) {
 	}
 }
 
-func TestCapability_TokenPath_Clipboard(t *testing.T) {
+func TestCapability_TokenPath(t *testing.T) {
 	testutil.Home(t)
 	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "clipboard", "token"), Clipboard.tokenPath())
+	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "uri-handling", "token"), URIHandling.tokenPath())
+}
+
+func bridgeTokens(t *testing.T) map[capability]string {
+	t.Helper()
+	tokens := map[capability]string{}
+	for name := range allCapMap {
+		body, err := os.ReadFile(name.tokenPath())
+		require.NoError(t, err)
+		tokens[name] = string(body)
+	}
+	return tokens
 }
 
 func useFakeRoutes(t *testing.T) {
@@ -271,7 +303,7 @@ func useFakeRoutes(t *testing.T) {
 	original := allCapMap
 	t.Cleanup(func() { allCapMap = original })
 	allCapMap = capabilityMap{}
-	for _, name := range []capability{Clipboard, "second"} {
+	for _, name := range []capability{Clipboard, URIHandling} {
 		allCapMap[name] = fakeRoutes("/image", func(w http.ResponseWriter, _ *http.Request) {
 			_, err := w.Write([]byte(name))
 			assert.NoError(t, err)

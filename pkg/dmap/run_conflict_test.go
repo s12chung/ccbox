@@ -47,9 +47,16 @@ func TestConflictErr(t *testing.T) {
 }
 
 func TestConflictErr_EnvAsks(t *testing.T) {
-	gateway := []string{pkginfo.HostBridgePort}
-	clipboard := plainRun().withRunConfig(body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: gateway, IsClipboardEnabled: true}))
-	const legacyBody = `{"cli_version":"latest","host_gateway_tcp":["22269"]}`
+	hostbridgePorts := []string{pkginfo.HostBridgePort}
+	shareClipboard := plainRun().withRunConfig(body(pkginfo.RunConfig{
+		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsClipboardEnabled: true,
+	}))
+	shareURI := plainRun().withRunConfig(body(pkginfo.RunConfig{
+		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsURIHandlingEnabled: true,
+	}))
+	shareBoth := plainRun().withRunConfig(body(pkginfo.RunConfig{
+		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsClipboardEnabled: true, IsURIHandlingEnabled: true,
+	}))
 
 	tests := []struct {
 		name string
@@ -89,22 +96,36 @@ func TestConflictErr_EnvAsks(t *testing.T) {
 			c:    plainRun().withHostGateway("5432", "6379"),
 			want: conflict("opened host gateway 5432, 6379 (command asks 3306)"),
 		},
-		{
-			name: "ClipboardEnabled",
-			o:    clipboard,
-			c:    clipboard,
-		},
+		{name: "ClipboardEnabled", o: shareClipboard, c: shareClipboard},
 		{
 			name: "ClipboardAgainstManualGateway",
-			o:    clipboard,
-			c:    plainRun().withRunConfig(legacyBody),
+			o:    shareClipboard,
+			c:    plainRun().withHostGateway(hostbridgePorts...),
 			want: conflict("clipboard sharing disabled (command asks enabled)"),
 		},
 		{
 			name: "ManualGatewayAgainstClipboard",
-			o:    plainRun().withHostGateway(gateway...),
-			c:    clipboard,
+			o:    plainRun().withHostGateway(hostbridgePorts...),
+			c:    shareClipboard,
 			want: conflict("clipboard sharing enabled (command asks disabled)"),
+		},
+		{name: "URIHandlingEnabled", o: shareURI, c: shareURI},
+		{name: "BothEnabled", o: shareBoth, c: shareBoth},
+		{
+			name: "EnableURIHandling", o: shareBoth, c: shareClipboard,
+			want: conflict("URI handling disabled (command asks enabled)"),
+		},
+		{
+			name: "DisableURIHandling", o: shareClipboard, c: shareBoth,
+			want: conflict("URI handling enabled (command asks disabled)"),
+		},
+		{
+			name: "ClipboardAgainstURIHandling", o: shareClipboard, c: shareURI,
+			want: conflict("clipboard sharing disabled (command asks enabled) and URI handling enabled (command asks disabled)"),
+		},
+		{
+			name: "URIHandlingAgainstClipboard", o: shareURI, c: shareClipboard,
+			want: conflict("clipboard sharing enabled (command asks disabled) and URI handling disabled (command asks enabled)"),
 		},
 		{
 			name: "CLI",

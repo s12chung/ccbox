@@ -243,6 +243,7 @@ func docsConfig() *config {
 	c.DefaultVariant = &defaultVariant{PortBindings: &portBindings{TCP: "3000,8000,5173"}}
 	c.HostGateway = &hostGateway{TCP: "5432"}
 	c.Share.Clipboard = new(false)
+	c.Share.URIHandling = new(false)
 	return c
 }
 
@@ -436,7 +437,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 	bodies := map[string]string{    // one entry per configFiles term
 		"user": "cli: pi@0.9.2\n" + imagesYAML + "tmpfs_masks:\n  - .idea\n  - dist\n" +
 			"read_only_binds:\n  ~/.config/git: ~/.config/git\n  ~/fonts: /home/ccbox/fonts\n" +
-			"share:\n  env: [FOO, BAR]\n  clipboard: true\n" +
+			"share:\n  env: [FOO, BAR]\n  clipboard: true\n  uri_handling: true\n" +
 			"vnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
 		"project": "cli: pi@latest\n" + imagesYAML + "tmpfs_masks:\n  - build\n" +
 			"read_only_binds:\n  ~/fonts: /mnt/fonts\n  ~/certs: /home/ccbox/certs\n" +
@@ -458,6 +459,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 
 	assert.Equal(t, []string{"FOO", "BAR", "FOO", "BAZ"}, c.Share.Env)
 	assert.False(t, c.Share.Clipboard, "the project explicitly disables the user's clipboard sharing")
+	assert.True(t, c.Share.URIHandling, "the project inherits URI handling independently")
 
 	// binds merge per key, the later layer's entry wins
 	assert.Equal(t, map[string]string{

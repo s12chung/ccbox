@@ -74,6 +74,7 @@ share:
     # - GH_TOKEN
 {{- with .Share}}
   {{with .Clipboard}}clipboard: {{.}}{{else}}# clipboard: true{{end}} # Share images from host clipboard, image paste is Ctrl+V on macOS
+  {{with .URIHandling}}uri_handling: {{.}}{{else}}# uri_handling: true{{end}} # Share the host’s non-file URI handler with the devbox through xdg-open (like opening the web browser)
 {{- end}}
 
 proxy: ## Section applies only when proxy is on

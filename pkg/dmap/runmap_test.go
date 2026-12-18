@@ -3,6 +3,7 @@ package dmap
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,6 +16,7 @@ import (
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
 	"github.com/s12chung/ccbox/pkg/models/runtime"
+	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/slug"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/install"
@@ -215,21 +217,43 @@ func TestRunMap_RunOptions_HostGateway(t *testing.T) {
 		"the egress wall's boot forwards each onto the host")
 }
 
-func TestRunMap_RunOptions_Clipboard(t *testing.T) {
-	rm := testRunMap(t, "share:\n  clipboard: true\n")
-	require.NoError(t, share.SafeSeedAgentsMd())
-	options, clean, err := rm.RunOptions(nil)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, clean()) }()
+func TestRunMap_RunOptions_HostBridge(t *testing.T) {
+	for _, tt := range []struct {
+		name, config                             string
+		isClipboardEnabled, isURIHandlingEnabled bool
+	}{
+		{"Neither", "", false, false},
+		{"Clipboard", "share:\n  clipboard: true\n", true, false},
+		{"URIHandling", "share:\n  uri_handling: true\n", false, true},
+		{"BothWithVNC", "share:\n  clipboard: true\n  uri_handling: true\nvnc:\n  enabled: true\n", true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rm := testRunMap(t, tt.config)
+			require.NoError(t, share.SafeSeedAgentsMd())
+			options, clean, err := rm.RunOptions(nil)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, clean()) }()
 
-	assert.True(t, options.HasHostGateway)
-	assert.NotNil(t, options.HoldHost)
-	assert.Contains(t, options.Mounts, docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+			hasBridge := tt.isClipboardEnabled || tt.isURIHandlingEnabled
+			assert.Equal(t, hasBridge, options.HasHostGateway)
+			assert.Equal(t, hasBridge, options.HoldHost != nil)
 
-	runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
-	require.NoError(t, err)
-	assert.True(t, runConfig.IsClipboardEnabled)
-	assert.Nil(t, runConfig.HostGatewayTCP)
+			clipboard := docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly()
+			assert.Equal(t, tt.isClipboardEnabled, slices.Contains(options.Mounts, docker.Mount(clipboard)))
+			uri := docker.NewBind(hostbridge.URIHandling.TokenDir(), pkginfo.URIHandlingMount).ReadOnly()
+			assert.Equal(t, tt.isURIHandlingEnabled, slices.Contains(options.Mounts, docker.Mount(uri)))
+
+			parent := docker.NewBind(filepath.Join(userdir.Tmp(), "hostbridge"), pkginfo.HostBridgeMount)
+			assert.NotContains(t, options.Mounts, parent)
+			assert.NotContains(t, options.Mounts, parent.ReadOnly())
+
+			runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
+			require.NoError(t, err)
+			assert.Equal(t, tt.isClipboardEnabled, runConfig.IsClipboardEnabled)
+			assert.Equal(t, tt.isURIHandlingEnabled, runConfig.IsURIHandlingEnabled)
+			assert.Nil(t, runConfig.HostGatewayTCP)
+		})
+	}
 }
 
 func TestRunMap_RunOptions_TagByProject(t *testing.T) {
