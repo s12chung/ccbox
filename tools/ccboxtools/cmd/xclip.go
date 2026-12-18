@@ -16,7 +16,7 @@ var xclipCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		data, err := command.Run(cmd.Context(), xclip.URL, xclip.TokenPath)
+		data, err := command.Run(cmd.Context())
 		if err != nil {
 			return err
 		}

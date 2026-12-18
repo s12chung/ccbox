@@ -36,12 +36,12 @@ func (e *StatusError) Error() string { return fmt.Sprintf("%s: %s", e.URL, e.Sta
 // GetOK GETs the url through the client — nil is the default — failing on
 // non-200; the caller closes the body
 func GetOK(ctx context.Context, client *http.Client, url string, headers http.Header) (*http.Response, error) {
-	return RequestOK(ctx, client, http.MethodGet, url, headers)
+	return RequestOK(ctx, client, http.MethodGet, url, headers, nil)
 }
 
-// RequestOK sends a bodyless request, failing on non-200. The caller closes the body
-func RequestOK(ctx context.Context, client *http.Client, method, url string, headers http.Header) (*http.Response, error) {
-	resp, err := request(ctx, client, method, url, headers)
+// RequestOK fails on non-200. The caller closes the response body.
+func RequestOK(ctx context.Context, client *http.Client, method, url string, headers http.Header, body io.Reader) (*http.Response, error) {
+	resp, err := request(ctx, client, method, url, headers, body)
 	if err != nil {
 		return nil, err
 	}
@@ -57,11 +57,11 @@ func RequestOK(ctx context.Context, client *http.Client, method, url string, hea
 	return resp, nil
 }
 
-func request(ctx context.Context, client *http.Client, method, url string, headers http.Header) (*http.Response, error) {
+func request(ctx context.Context, client *http.Client, method, url string, headers http.Header, body io.Reader) (*http.Response, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	req, err := http.NewRequestWithContext(ctx, method, url, nil)
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
 		return nil, err
 	}

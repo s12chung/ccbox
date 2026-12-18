@@ -126,10 +126,25 @@ func TestRequestOK_Head(t *testing.T) {
 	defer srv.Close()
 
 	headers := http.Header{"Accept": {"image/png"}}
-	resp, err := RequestOK(t.Context(), srv.Client(), http.MethodHead, srv.URL, headers)
+	resp, err := RequestOK(t.Context(), srv.Client(), http.MethodHead, srv.URL, headers, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
 	assert.Equal(t, "image/png", resp.Header.Get("Content-Type"))
+}
+
+func TestRequestOK_PostBody(t *testing.T) {
+	const payload = "a+b%20c\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.Equal(t, payload, string(body))
+	}))
+	defer srv.Close()
+
+	resp, err := RequestOK(t.Context(), srv.Client(), http.MethodPost, srv.URL, nil, strings.NewReader(payload))
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
 }
 
 func TestBody(t *testing.T) {

@@ -7,21 +7,14 @@ import (
 	"flag"
 	"io"
 	"net/http"
-	"os"
-	"time"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/installutil"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/pngutil"
 )
 
 const (
-	// URL is the devbox's clipboard endpoint on the host gateway.
-	URL = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.HostBridgePort + "/clipboard"
-	// TokenPath is the bearer token in the read-only clipboard bind.
-	TokenPath   = pkginfo.ClipboardMount + "/" + pkginfo.HostBridgeTokenFile
 	pngFormat   = "image/png"
 	maxPNGBytes = 20 << 20
 )
@@ -33,7 +26,7 @@ func InstallShim() error {
 
 // Command returns the complete stdout for a clipboard read.
 type Command interface {
-	Run(ctx context.Context, url, tokenPath string) ([]byte, error)
+	Run(ctx context.Context) ([]byte, error)
 }
 
 // Parse maps xclip arguments to a format probe or a PNG read.
@@ -61,10 +54,12 @@ func Parse(args []string) (Command, error) {
 	}
 }
 
+var client = hostbridge.NewClient("clipboard")
+
 type listFormatsCmd struct{}
 
-func (listFormatsCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, error) {
-	if _, err := requestPNG(ctx, http.MethodHead, url, tokenPath); err != nil {
+func (listFormatsCmd) Run(ctx context.Context) ([]byte, error) {
+	if _, err := client.Request(ctx, http.MethodHead, "/clipboard", nil, readPNG); err != nil {
 		return nil, err
 	}
 	return []byte(pngFormat + "\n"), nil
@@ -72,8 +67,8 @@ func (listFormatsCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, e
 
 type readPNGCmd struct{}
 
-func (readPNGCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, error) {
-	data, err := requestPNG(ctx, http.MethodGet, url, tokenPath)
+func (readPNGCmd) Run(ctx context.Context) ([]byte, error) {
+	data, err := client.Request(ctx, http.MethodGet, "/clipboard", nil, readPNG)
 	if err != nil {
 		return nil, err
 	}
@@ -83,25 +78,9 @@ func (readPNGCmd) Run(ctx context.Context, url, tokenPath string) ([]byte, error
 	return data, nil
 }
 
-var bridgeClient = http.Client{
-	Transport:     &http.Transport{DisableCompression: true, MaxResponseHeaderBytes: 16 << 10},
-	Timeout:       5 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-}
-
-func requestPNG(ctx context.Context, method, url, tokenPath string) ([]byte, error) {
-	token, err := os.ReadFile(tokenPath) // #nosec G304 -- fixed read-only bind
-	if err != nil {
-		return nil, err
-	}
-	headers := http.Header{"Authorization": {"Bearer " + string(token)}}
-	resp, err := httputil.RequestOK(ctx, &bridgeClient, method, url, headers)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { log.WarnErr("close clipboard response", resp.Body.Close()) }()
-	if resp.Header.Get("Content-Type") != pngFormat {
+func readPNG(r *http.Response) ([]byte, error) {
+	if r.Header.Get("Content-Type") != pngFormat {
 		return nil, errors.New("no clipboard PNG")
 	}
-	return httputil.ReadBodyLimit(resp.Body, maxPNGBytes)
+	return httputil.ReadBodyLimit(r.Body, maxPNGBytes)
 }
