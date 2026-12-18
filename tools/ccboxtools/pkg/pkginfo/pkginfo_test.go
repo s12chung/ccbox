@@ -67,7 +67,7 @@ func TestNpm_Validate(t *testing.T) {
 	}
 }
 
-func TestPkgInfoFromJSON(t *testing.T) {
+func TestFromJSON(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		p, err := FromJSON(`{"name":"claude","npm":{"package":"@anthropic-ai/claude-code"}}`)
 		require.NoError(t, err)

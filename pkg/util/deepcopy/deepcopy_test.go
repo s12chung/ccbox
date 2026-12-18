@@ -14,7 +14,7 @@ type sample struct {
 	P    *int
 }
 
-func TestOfIsIndependent(t *testing.T) {
+func TestOf_IsIndependent(t *testing.T) {
 	n := 1
 	src := sample{List: []string{"a"}, M: map[string]int{"k": 1}, P: &n}
 	cp := Of(src)
@@ -30,14 +30,14 @@ func TestOfIsIndependent(t *testing.T) {
 	assert.Equal(t, 1, n)
 }
 
-func TestOfPreservesNil(t *testing.T) {
+func TestOf_PreservesNil(t *testing.T) {
 	cp := Of(sample{}) // nil slice/map/pointer stay nil, not empty
 	assert.Nil(t, cp.List)
 	assert.Nil(t, cp.M)
 	assert.Nil(t, cp.P)
 }
 
-func TestValueIsIndependent(t *testing.T) {
+func TestValue_IsIndependent(t *testing.T) {
 	n := 1
 	src := sample{List: []string{"a"}, M: map[string]int{"k": 1}, P: &n}
 	cp, ok := reflect.TypeAssert[sample](Value(reflect.ValueOf(src)))

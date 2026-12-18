@@ -25,7 +25,7 @@ func TestMapFS(t *testing.T) {
 	}
 }
 
-func TestMapFSChmodDot(t *testing.T) {
+func TestMapFS_ChmodDot(t *testing.T) {
 	m := MapFS{
 		"a/b.txt": &MapFile{Mode: 0o666},
 		".":       &MapFile{Mode: 0o777 | fs.ModeDir},
@@ -53,7 +53,7 @@ a/b.txt: -rw-rw-rw-
 	}
 }
 
-func TestMapFSFileInfoName(t *testing.T) {
+func TestMapFS_FileInfoName(t *testing.T) {
 	m := MapFS{
 		"path/to/b.txt": &MapFile{},
 	}
@@ -66,7 +66,7 @@ func TestMapFSFileInfoName(t *testing.T) {
 }
 
 //nolint:cyclop // verbatim from Go's fstest tests
-func TestMapFSSymlink(t *testing.T) {
+func TestMapFS_Symlink(t *testing.T) {
 	const fileContent = "If a program is too slow, it must have a loop.\n"
 	m := MapFS{
 		"fortune/k/ken.txt": {Data: []byte(fileContent)},

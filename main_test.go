@@ -20,9 +20,9 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
 )
 
-// TestBuildContextHasCopySources guards the context/Dockerfile coupling: every
+// TestBuildContext_HasCopySources guards the context/Dockerfile coupling: every
 // path the Dockerfile COPYs from the context must be in it
-func TestBuildContextHasCopySources(t *testing.T) {
+func TestBuildContext_HasCopySources(t *testing.T) {
 	src := composedContext(t)
 
 	f, err := src.Open("Dockerfile")

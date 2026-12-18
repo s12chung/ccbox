@@ -431,7 +431,7 @@ func TestFS_Sub_Errors(t *testing.T) {
 	}
 }
 
-func TestNewFSError(t *testing.T) {
+func TestNewFS_Error(t *testing.T) {
 	fsys, err := NewFS(errFS{})
 	require.Error(t, err)
 	assert.Nil(t, fsys)
