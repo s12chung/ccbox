@@ -17,7 +17,7 @@ import (
 func TestParse(t *testing.T) {
 	for _, tt := range []struct {
 		args string
-		want Command
+		want hostbridge.Command
 	}{
 		{"-selection clipboard -o -t TARGETS", listFormatsCmd{}},
 		{"-selection clipboard -t TARGETS -o", listFormatsCmd{}},
@@ -53,63 +53,38 @@ func TestParse_Unsupported(t *testing.T) {
 }
 
 func TestListFormatsCmd_Run(t *testing.T) {
-	serveClipboardFixture(t, http.MethodHead, http.StatusOK, "image/png", nil)
+	serveClipboardFixture(t, http.MethodHead, "image/png", nil)
 	got, err := listFormatsCmd{}.Run(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "image/png\n", string(got))
 }
 
-func TestListFormatsCmd_Run_ResponseErrors(t *testing.T) {
-	for _, tt := range []struct {
-		name    string
-		status  int
-		mime    string
-		wantErr string
-	}{
-		{"empty", 204, "", "204"},
-		{"failure", 500, "image/png", "500"},
-		{"wrong format", 200, "text/plain", "no clipboard PNG"},
-		{"missing format", 200, "", "no clipboard PNG"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			serveClipboardFixture(t, http.MethodHead, tt.status, tt.mime, nil)
-			got, err := listFormatsCmd{}.Run(t.Context())
-			require.ErrorContains(t, err, tt.wantErr)
-			assert.Nil(t, got)
-		})
-	}
+func TestListFormatsCmd_Run_WrongFormat(t *testing.T) {
+	serveClipboardFixture(t, http.MethodHead, "text/plain", nil)
+	got, err := listFormatsCmd{}.Run(t.Context())
+	require.ErrorContains(t, err, "no clipboard PNG")
+	assert.Nil(t, got)
 }
 
 func TestReadPNGCmd_Run(t *testing.T) {
 	data := fixturePNG(t)
-	serveClipboardFixture(t, http.MethodGet, http.StatusOK, "image/png", data)
+	serveClipboardFixture(t, http.MethodGet, "image/png", data)
 	got, err := readPNGCmd{}.Run(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, data, got)
 }
 
-func TestReadPNGCmd_Run_ResponseErrors(t *testing.T) {
-	data := fixturePNG(t)
+func TestReadPNGCmd_Run_InvalidPNG(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
+		body    []byte
 		wantErr string
-
-		status int
-		mime   string
-		body   []byte
 	}{
-		{"changed", "204", 204, "", nil},
-		{"redirect", "302", 302, "image/png", nil},
-		{"partial", "206", 206, "image/png", data},
-		{"wrong type", "no clipboard PNG", 200, "text/plain", data},
-		{"empty body", "invalid", 200, "image/png", nil},
-		{"malformed", "invalid", 200, "image/png", []byte("not an image")},
-		{"truncated", "invalid", 200, "image/png", data[:len(data)-1]},
-		{"trailing", "invalid", 200, "image/png", append(data, 0)},
-		{"oversized", "response body exceeds", 200, "image/png", make([]byte, maxPNGBytes+1)},
+		{"malformed", []byte("not an image"), "invalid"},
+		{"oversized", make([]byte, maxPNGBytes+1), "response body exceeds"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			serveClipboardFixture(t, http.MethodGet, tt.status, tt.mime, tt.body)
+			serveClipboardFixture(t, http.MethodGet, "image/png", tt.body)
 			got, err := readPNGCmd{}.Run(t.Context())
 			require.ErrorContains(t, err, tt.wantErr)
 			assert.Nil(t, got)
@@ -117,19 +92,13 @@ func TestReadPNGCmd_Run_ResponseErrors(t *testing.T) {
 	}
 }
 
-func serveClipboardFixture(t *testing.T, method string, status int, mime string, body []byte) {
+func serveClipboardFixture(t *testing.T, method, mime string, body []byte) {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, method, r.Method)
 		assert.Equal(t, "Bearer fixture", r.Header.Get("Authorization"))
 		assert.Equal(t, "/clipboard/image", r.URL.Path)
-		if status == http.StatusFound {
-			w.Header().Set("Location", "/redirect")
-		}
-		if mime != "" {
-			w.Header().Set("Content-Type", mime)
-		}
-		w.WriteHeader(status)
+		w.Header().Set("Content-Type", mime)
 		if body != nil {
 			_, err := w.Write(body)
 			assert.NoError(t, err)

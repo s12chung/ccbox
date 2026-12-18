@@ -21,13 +21,8 @@ const (
 // InstallShim exposes xclip on this devbox's PATH.
 func InstallShim() error { return hostbridge.InstallShim("xclip") }
 
-// Command returns the complete stdout for a clipboard read.
-type Command interface {
-	Run(ctx context.Context) ([]byte, error)
-}
-
 // Parse maps xclip arguments to a format probe or a PNG read.
-func Parse(args []string) (Command, error) {
+func Parse(args []string) (hostbridge.Command, error) {
 	fs := flag.NewFlagSet("xclip", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	selection := fs.String("selection", "", "")

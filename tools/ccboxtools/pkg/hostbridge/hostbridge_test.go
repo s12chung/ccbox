@@ -1,6 +1,7 @@
 package hostbridge
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -13,6 +14,33 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestParser_Run(t *testing.T) {
+	var stdout bytes.Buffer
+	parse := Parser(func(args []string) (Command, error) {
+		if len(args) == 0 {
+			return nil, io.ErrUnexpectedEOF
+		}
+		return echoCmd(args[0]), nil
+	})
+	require.ErrorIs(t, parse.Run(t.Context(), nil, &stdout), io.ErrUnexpectedEOF)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, parse.Run(ctx, []string{"partial"}, &stdout), context.Canceled)
+
+	require.NoError(t, parse.Run(t.Context(), []string{"output"}, &stdout))
+	assert.Equal(t, "output", stdout.String())
+
+	reader, broken := io.Pipe()
+	require.NoError(t, reader.Close())
+	require.NoError(t, parse.Run(t.Context(), []string{""}, broken))
+	require.ErrorIs(t, parse.Run(t.Context(), []string{"output"}, broken), io.ErrClosedPipe)
+}
+
+type echoCmd string
+
+func (c echoCmd) Run(ctx context.Context) ([]byte, error) { return []byte(c), ctx.Err() }
 
 func TestClient_Request_Post(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -31,6 +59,18 @@ func TestClient_Request_Post(t *testing.T) {
 		_, err := client.Request(t.Context(), http.MethodPost, "/submit", strings.NewReader(token), nil)
 		require.NoError(t, err)
 	}
+}
+
+func TestClient_Request_RejectsRedirect(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/fixture/probe", r.URL.Path)
+		http.Redirect(w, r, "/redirect", http.StatusFound)
+	}))
+	defer s.Close()
+
+	client := fixtureClient(t, s.URL)
+	_, err := client.Request(t.Context(), http.MethodGet, "/probe", nil, nil)
+	require.ErrorContains(t, err, "302")
 }
 
 func TestClient_Request_MissingToken(t *testing.T) {

@@ -20,6 +20,28 @@ func InstallShim(name string) error {
 	return installutil.ReplaceSymlink("/opt/ccbox/shims/"+name, "/opt/ccbox/bin/"+name)
 }
 
+// Command returns the shim's complete stdout, or nil for silent success.
+type Command interface {
+	Run(ctx context.Context) ([]byte, error)
+}
+
+// Parser maps a shim's arguments to a command.
+type Parser func(args []string) (Command, error)
+
+// Run writes output only after the command succeeds.
+func (p Parser) Run(ctx context.Context, args []string, stdout io.Writer) error {
+	command, err := p(args)
+	if err != nil {
+		return err
+	}
+	data, err := command.Run(ctx)
+	if err != nil || len(data) == 0 {
+		return err
+	}
+	_, err = stdout.Write(data)
+	return err
+}
+
 var httpClient = http.Client{
 	Transport:     &http.Transport{DisableCompression: true, MaxResponseHeaderBytes: 16 << 10},
 	Timeout:       5 * time.Second,

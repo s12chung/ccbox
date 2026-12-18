@@ -17,7 +17,7 @@ generate.check: generate
 lint: generate lint.terms
 	hadolint pkg/dockerfile/testdata/TestRender.Dockerfile
 	find pkg/hostbridge/clipboard -name '*.js' -print0 | xargs -0 -n 1 node --check
-	shellcheck docker/desktop.sh docker/web-browser docker/xclip pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats e2e/manual/*.bats
+	shellcheck docker/desktop.sh docker/web-browser docker/shims/* pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats e2e/manual/*.bats
 	find pkg/models/cli/clitmpl/clis -name '*.json' -exec jq empty {} +
 	find pkg/cfg/testdata docs -name '*.yaml' -exec yq '.' {} + > /dev/null
 

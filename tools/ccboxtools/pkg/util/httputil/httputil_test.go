@@ -82,15 +82,19 @@ func TestGetOK(t *testing.T) {
 		assert.Equal(t, "1.0.5", string(body))
 	})
 
-	t.Run("non-200", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusNotFound)
-		}))
-		defer srv.Close()
+	for _, status := range []int{http.StatusNoContent, http.StatusPartialContent, http.StatusNotFound} {
+		t.Run("non-200/"+http.StatusText(status), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(status)
+			}))
+			defer srv.Close()
 
-		_, err := GetOK(t.Context(), nil, srv.URL, nil) //nolint:bodyclose // the error path closes it
-		assert.ErrorContains(t, err, "404 Not Found")
-	})
+			_, err := GetOK(t.Context(), nil, srv.URL, nil) //nolint:bodyclose // the error path closes it
+			var statusErr *StatusError
+			require.ErrorAs(t, err, &statusErr)
+			assert.Equal(t, status, statusErr.StatusCode)
+		})
+	}
 
 	t.Run("transport error", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))

@@ -126,7 +126,8 @@ docker/desktop/share/xfce4/helpers/web-browser.desktop
 docker/desktop.sh
 docker/mise/config.toml
 docker/mise/mise.lock
+docker/shims/xclip
+docker/shims/xdg-open
 docker/tinyproxy.conf
 docker/web-browser
-docker/xclip
 `
