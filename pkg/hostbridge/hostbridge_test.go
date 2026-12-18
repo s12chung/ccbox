@@ -1,35 +1,41 @@
 package hostbridge
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func fakeRoutes(handler http.HandlerFunc) func(chi.Router) {
+func fakeRoutes(path string, handler http.HandlerFunc) func(chi.Router) {
 	return func(r chi.Router) {
-		r.Get("/clipboard", handler)
-		r.Head("/clipboard", handler)
+		r.Get(path, handler)
+		r.Head(path, handler)
 	}
 }
 
-func TestRoutes_Healthz(t *testing.T) {
-	group := newRouteGroup(fakeRoutes(func(http.ResponseWriter, *http.Request) {
-		t.Error("unexpected clipboard access")
-	}), "fixture")
-	h := group.router()
+func fakeGroup(path, token string, handler http.HandlerFunc) routeGroup {
+	return routeGroup{setRoutes: fakeRoutes(path, handler), slots: make(chan struct{}, 4), authorization: []byte("Bearer " + token)}
+}
+
+func TestRouter_Healthz(t *testing.T) {
+	h := router(fakeGroup("/test", "fixture", func(http.ResponseWriter, *http.Request) {
+		t.Error("unexpected capability access")
+	}))
 	for _, tc := range []struct {
 		name         string
 		method, path string
 		status       int
 		body         string
 	}{
-		{"ready", "GET", "/healthz", 200, "ccbox-clipboard-ready"},
+		{"ready", "GET", "/healthz", 200, "ccbox-hostbridge-ready"},
 		{"wrong method", "HEAD", "/healthz", 405, ""},
 		{"unknown", "GET", "/other", 404, ""},
 	} {
@@ -43,14 +49,13 @@ func TestRoutes_Healthz(t *testing.T) {
 	}
 }
 
-func TestRoutes_Unauthorized(t *testing.T) {
-	h := newRouteGroup(fakeRoutes(func(http.ResponseWriter, *http.Request) {
-		t.Error("unauthorized clipboard access")
-	}), "fixture").router()
+func TestRouter_Unauthorized(t *testing.T) {
+	unexpected := func(http.ResponseWriter, *http.Request) { t.Error("unauthorized capability access") }
+	h := router(fakeGroup("/test", "fixture", unexpected), fakeGroup("/other", "other", unexpected))
 
 	for _, method := range []string{"HEAD", "GET"} {
-		for _, headers := range [][]string{nil, {"Bearer invalid"}, {"Basic fixture"}, {"Bearer fixture", "Bearer invalid"}} {
-			r := httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil)
+		for _, headers := range [][]string{nil, {"Bearer invalid"}, {"Bearer other"}, {"Basic fixture"}, {"Bearer fixture", "Bearer fixture"}} {
+			r := httptest.NewRequestWithContext(t.Context(), method, "/test", nil)
 			r.Header["Authorization"] = headers
 
 			w := httptest.NewRecorder()
@@ -58,27 +63,28 @@ func TestRoutes_Unauthorized(t *testing.T) {
 			assert.Equal(t, http.StatusUnauthorized, w.Code)
 			assert.Equal(t, "Bearer", w.Header().Get("WWW-Authenticate"))
 			assert.Empty(t, w.Body.Bytes())
+			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		}
 	}
 }
 
 func authorizedRequest(t *testing.T, method string) *http.Request {
 	t.Helper()
-	r := httptest.NewRequestWithContext(t.Context(), method, "/clipboard", nil)
+	r := httptest.NewRequestWithContext(t.Context(), method, "/test", nil)
 	r.Header.Set("Authorization", "Bearer fixture")
 	return r
 }
 
-func TestRoutes_SharedLimit(t *testing.T) {
+func TestRouter_SharedLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		started := make(chan string, 8)
 		release := make(chan struct{})
-		h := newRouteGroup(fakeRoutes(func(_ http.ResponseWriter, r *http.Request) {
+		h := router(fakeGroup("/test", "fixture", func(_ http.ResponseWriter, r *http.Request) {
 			_, ok := r.Context().Deadline()
 			assert.True(t, ok)
 			started <- r.Method
 			<-release
-		}), "fixture").router()
+		}))
 		for _, method := range []string{"HEAD", "GET"} {
 			for range 4 {
 				go h.ServeHTTP(httptest.NewRecorder(), authorizedRequest(t, method))
@@ -92,18 +98,60 @@ func TestRoutes_SharedLimit(t *testing.T) {
 	})
 }
 
-func TestRoutes_Timeout(t *testing.T) {
+func TestRouter_Timeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		group := newRouteGroup(fakeRoutes(func(http.ResponseWriter, *http.Request) {
-			t.Error("unexpected clipboard access")
-		}), "fixture")
+		ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
+		group := fakeGroup("/test", "fixture", ok)
+
+		h := router(group, fakeGroup("/other", "other", ok))
 		for range 4 {
 			group.slots <- struct{}{}
 		}
+
 		w := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/other", nil)
+		r.Header.Set("Authorization", "Bearer other")
+		h.ServeHTTP(w, r)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+
+		w = httptest.NewRecorder()
 		start := time.Now()
-		group.router().ServeHTTP(w, authorizedRequest(t, "GET"))
+		h.ServeHTTP(w, authorizedRequest(t, "GET"))
 		assert.Equal(t, 5*time.Second, time.Since(start))
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
+}
+
+// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestClipboardFixture$' -timeout 0 -v ./pkg/hostbridge.
+func TestClipboardFixture(t *testing.T) {
+	var handler http.HandlerFunc
+	switch os.Getenv("CCBOX_CLIPBOARD_FIXTURE") {
+	case "":
+		t.Skip("manual foreground server")
+	case "png":
+		handler = func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "image/png")
+			if r.Method == http.MethodGet {
+				_, err := w.Write(fixedPNG(t))
+				assert.NoError(t, err)
+			}
+		}
+	case "empty":
+		handler = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
+	case "error":
+		handler = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }
+	default:
+		t.Fatal("expected png, empty or error")
+	}
+	original := allCapMap[Clipboard]
+	t.Cleanup(func() { allCapMap[Clipboard] = original })
+	allCapMap[Clipboard] = fakeRoutes("/clipboard", handler)
+	require.NoError(t, Serve(t.Context()))
+}
+
+func fixedPNG(t *testing.T) []byte {
+	t.Helper()
+	data, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+	require.NoError(t, err)
+	return data
 }

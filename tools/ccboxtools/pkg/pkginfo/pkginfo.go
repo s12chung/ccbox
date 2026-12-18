@@ -38,12 +38,14 @@ const (
 	// ProxyMuxName is tinyproxy's tag in the container's shared log stream.
 	ProxyMuxName = "tinyproxy"
 
-	// ClipboardPort is the host image bridge's TCP port (CLIP on a phone keypad).
-	ClipboardPort = "2547"
-	// ClipboardMount is the read-only directory containing the current server token.
-	ClipboardMount = "/run/ccbox/clipboard"
-	// ClipboardTokenFile is the token filename shared by the host and devbox.
-	ClipboardTokenFile = "token"
+	// HostBridgePort is the host bridge's TCP port (CCBOX on a phone keypad).
+	HostBridgePort = "22269"
+	// HostBridgeTokenFile is the token filename inside each capability bind.
+	HostBridgeTokenFile = "token"
+	// HostBridgeMount groups capability binds. Never bind the parent itself.
+	HostBridgeMount = "/run/ccbox/hostbridge"
+	// ClipboardMount is the read-only directory containing the clipboard token.
+	ClipboardMount = HostBridgeMount + "/clipboard"
 
 	// VNCPort is the desktop's fixed RFB listen — the bare server's start gate.
 	VNCPort = 5900

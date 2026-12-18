@@ -60,7 +60,7 @@ var rootCmd = &cobra.Command{
 		return execSession(cmd.Context(), execMode)
 	},
 	PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-		if cmd == clipboardServerCmd || cobrakit.WithinCmd(cmd, doctorCmd) {
+		if cmd == hostBridgeServerCmd || cobrakit.WithinCmd(cmd, doctorCmd) {
 			return nil // Internal commands skip project config and interactive seeding
 		}
 
@@ -125,7 +125,7 @@ func init() {
 		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, runCmd, psCmd, proxyCmd}},
 		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, cleanCmd}},
 		{ID: "config", Title: "Config:", Cmds: []*cobra.Command{configCmd, miseCmd}},
-		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd, clipboardServerCmd}},
+		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd, hostBridgeServerCmd}},
 	})
 }
 

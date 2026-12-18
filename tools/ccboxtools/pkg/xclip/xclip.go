@@ -19,9 +19,9 @@ import (
 
 const (
 	// URL is the devbox's clipboard endpoint on the host gateway.
-	URL = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.ClipboardPort + "/clipboard"
+	URL = "http://" + pkginfo.HostGatewayHost + ":" + pkginfo.HostBridgePort + "/clipboard"
 	// TokenPath is the bearer token in the read-only clipboard bind.
-	TokenPath   = pkginfo.ClipboardMount + "/" + pkginfo.ClipboardTokenFile
+	TokenPath   = pkginfo.ClipboardMount + "/" + pkginfo.HostBridgeTokenFile
 	pngFormat   = "image/png"
 	maxPNGBytes = 20 << 20
 )

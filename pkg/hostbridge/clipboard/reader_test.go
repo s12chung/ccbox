@@ -100,7 +100,7 @@ func TestRun_PreservesBinaryOutput(t *testing.T) {
 	assert.Equal(t, []byte("\x89PNG\r\n\x1a\n\x00"), data)
 }
 
-func TestRun_Context_Errors(t *testing.T) {
+func TestRun_ContextErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := run(ctx, "/bin/sleep", "30")

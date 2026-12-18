@@ -47,9 +47,9 @@ func TestConflictErr(t *testing.T) {
 }
 
 func TestConflictErr_EnvAsks(t *testing.T) {
-	gateway := []string{pkginfo.ClipboardPort}
+	gateway := []string{pkginfo.HostBridgePort}
 	clipboard := plainRun().withRunConfig(body(pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: gateway, IsClipboardEnabled: true}))
-	const legacyBody = `{"cli_version":"latest","host_gateway_tcp":["2547"]}`
+	const legacyBody = `{"cli_version":"latest","host_gateway_tcp":["22269"]}`
 
 	tests := []struct {
 		name string

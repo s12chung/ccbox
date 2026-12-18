@@ -1,4 +1,4 @@
-// Package hostbridge serves authenticated host routes to devboxes.
+// Package hostbridge serves authenticated host capabilities to devboxes.
 package hostbridge
 
 import (
@@ -12,13 +12,30 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/util/pidfile"
 	"github.com/s12chung/ccbox/pkg/util/tokenfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/flock"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/klean"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
+
+type capabilityMap map[capability]func(chi.Router)
+
+func (m capabilityMap) allTokensHeld() bool {
+	for name := range m {
+		if !flock.Held(name.tokenPath()) {
+			return false
+		}
+	}
+	return true
+}
+
+var allCapMap = capabilityMap{
+	Clipboard: clipboard.NewRoutes().SetRoutes,
+}
 
 type routeGroup struct {
 	setRoutes     func(chi.Router)
@@ -26,15 +43,23 @@ type routeGroup struct {
 	authorization []byte
 }
 
-func newRouteGroup(setRoutes func(chi.Router), token string) routeGroup {
-	return routeGroup{setRoutes: setRoutes, slots: make(chan struct{}, 4), authorization: []byte("Bearer " + token)}
+func newRouteGroup(c capability, setRoutes func(chi.Router)) (routeGroup, func() error, error) {
+	token, lock, err := tokenfile.Hold(c.tokenPath())
+	if err != nil {
+		return routeGroup{}, nil, fmt.Errorf("prepare %s token: %w", c, err)
+	}
+	return routeGroup{
+		setRoutes:     setRoutes,
+		slots:         make(chan struct{}, 4),
+		authorization: []byte("Bearer " + token),
+	}, lock.Release, nil
 }
 
-const healthzReady = "ccbox-clipboard-ready"
+const healthzReady = "ccbox-hostbridge-ready"
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
 	_, err := w.Write([]byte(healthzReady))
-	log.WarnErr("write clipboard health", err)
+	log.WarnErr("write host bridge health", err)
 }
 
 func (g routeGroup) authenticate(next http.Handler) http.Handler {
@@ -49,11 +74,11 @@ func (g routeGroup) authenticate(next http.Handler) http.Handler {
 	})
 }
 
-const readTimeout = 5 * time.Second
+const requestTimeout = 5 * time.Second
 
-func (g routeGroup) limitRead(next http.Handler) http.Handler {
+func (g routeGroup) limitRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), readTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
 		defer cancel()
 		select {
 		case g.slots <- struct{}{}:
@@ -65,43 +90,51 @@ func (g routeGroup) limitRead(next http.Handler) http.Handler {
 	})
 }
 
-func (g routeGroup) router() http.Handler {
+func router(groups ...routeGroup) http.Handler {
 	mux := chi.NewRouter()
 	mux.Use(middleware.SetHeader("Cache-Control", "no-store"))
 	mux.Get("/healthz", healthz)
-	g.setRoutes(mux.With(g.authenticate, g.limitRead))
+	for _, g := range groups {
+		g.setRoutes(mux.With(g.authenticate, g.limitRequests))
+	}
 
 	mux.NotFound(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
 	return mux
 }
 
-// Serve runs the host clipboard server in the foreground.
-func Serve(ctx context.Context, setRoutes func(chi.Router)) error {
+// Serve runs the host bridge in the foreground.
+func Serve(ctx context.Context) error {
 	pid, err := pidfile.Hold(serverPIDFile())
 	if err != nil {
 		return err
 	}
-	defer log.Defer("close clipboard PID file", pid.Close)
+	defer log.Defer("close host bridge PID file", pid.Close)
 
-	token, lock, err := tokenfile.Hold(TokenPath())
-	if err != nil {
-		return fmt.Errorf("prepare clipboard token: %w", err)
+	var clean klean.Joiner
+	defer log.Defer("release host bridge tokens", clean.Run)
+	groups := make([]routeGroup, 0, len(allCapMap))
+	for name, setRoutes := range allCapMap {
+		g, release, err := newRouteGroup(name, setRoutes)
+		if err != nil {
+			return err
+		}
+		clean.Push("release "+string(name)+" token", release)
+		groups = append(groups, g)
 	}
-	defer log.Defer("release clipboard token", lock.Release)
 
 	server := &http.Server{
-		Handler:           newRouteGroup(setRoutes, token).router(),
-		ReadTimeout:       readTimeout,
-		ReadHeaderTimeout: readTimeout,
-		WriteTimeout:      2 * readTimeout,
+		Handler:           router(groups...),
+		ReadTimeout:       requestTimeout,
+		ReadHeaderTimeout: requestTimeout,
+		WriteTimeout:      2 * requestTimeout,
 		IdleTimeout:       30 * time.Second,
 	}
-	listeners, err := dock.ListenHost(ctx, pkginfo.ClipboardPort)
+	listeners, err := dock.ListenHost(ctx, pkginfo.HostBridgePort)
 	if err != nil {
 		return err
 	}
 	group, ctx := errgroup.WithContext(ctx)
-	stop := context.AfterFunc(ctx, func() { log.WarnErr("close clipboard server", server.Close()) })
+	stop := context.AfterFunc(ctx, func() { log.WarnErr("close host bridge", server.Close()) })
 	defer stop()
 	for _, listener := range listeners {
 		group.Go(klean.SwallowErr(func() error { return server.Serve(listener) }, http.ErrServerClosed))

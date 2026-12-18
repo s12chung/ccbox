@@ -6,32 +6,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/s12chung/ccbox/pkg/hostbridge"
 )
-
-// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestFixture$' -timeout 0 -v ./pkg/hostbridge/clipboard.
-func TestFixture(t *testing.T) {
-	var f fixture
-	switch os.Getenv("CCBOX_CLIPBOARD_FIXTURE") {
-	case "":
-		t.Skip("manual foreground server")
-	case "png":
-		f.data = fixedPNG(t)
-	case "empty":
-	case "error":
-		f.err = errors.New("fixture failure")
-	default:
-		t.Fatal("expected png, empty or error")
-	}
-	require.NoError(t, hostbridge.Serve(t.Context(), Routes{reader: f}.SetRoutes))
-}
 
 const fixedPNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 

@@ -7,37 +7,41 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
 
+	"github.com/s12chung/ccbox/pkg/userdir"
 	"github.com/s12chung/ccbox/pkg/util/fcntl"
 	"github.com/s12chung/ccbox/pkg/util/osutil"
 	"github.com/s12chung/ccbox/pkg/util/pidfile"
 	"github.com/s12chung/ccbox/pkg/util/tokenfile"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/flock"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
 )
 
 const (
-	testAddr = "127.0.0.1:" + pkginfo.ClipboardPort
+	testAddr = "127.0.0.1:" + pkginfo.HostBridgePort
 	// Tests use the environment to tell the server subprocess how to behave without adding test flags to start.
-	serviceMode = "CCBOX_TEST_CLIPBOARD_MODE"
+	serviceMode = "CCBOX_TEST_HOSTBRIDGE_MODE"
 )
 
-// Join runs `hostbridge.test clipboard-server` to start the server because os.Executable() returns the test binary.
+// Join runs `hostbridge.test hostbridge-server` to start the server because os.Executable() returns the test binary.
 func TestMain(m *testing.M) {
-	if len(os.Args) == 2 && os.Args[1] == "clipboard-server" {
-		os.Args[1] = "-test.run=^TestClipboardServerSubprocess$"
+	if len(os.Args) == 2 && os.Args[1] == "hostbridge-server" {
+		os.Args[1] = "-test.run=^TestHostBridgeServerSubprocess$"
 	}
 	os.Exit(m.Run())
 }
 
-func TestClipboardServerSubprocess(t *testing.T) {
+func TestHostBridgeServerSubprocess(t *testing.T) {
 	switch mode := os.Getenv(serviceMode); mode {
 	case "fail":
 		_, err := os.Stderr.WriteString("fixture failure")
@@ -51,13 +55,17 @@ func TestClipboardServerSubprocess(t *testing.T) {
 			return
 		}
 
+		useFakeRoutes(t)
+		var groups []routeGroup
+		for name, setRoutes := range allCapMap {
+			g, release, err := newRouteGroup(name, setRoutes)
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, release()) })
+			groups = append(groups, g)
+		}
 		listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp4", testAddr)
 		require.NoError(t, err)
-		routes := fakeRoutes(func(w http.ResponseWriter, _ *http.Request) {
-			_, err := w.Write([]byte("clipboard"))
-			assert.NoError(t, err)
-		})
-		srv := &http.Server{Handler: newRouteGroup(routes, fixtureToken(t)).router(), ReadHeaderTimeout: readTimeout}
+		srv := &http.Server{Handler: router(groups...), ReadHeaderTimeout: requestTimeout}
 		require.NoError(t, srv.Serve(listener))
 	default:
 		t.Skip("subprocess only")
@@ -71,7 +79,7 @@ func TestJoin_OutlivesContext(t *testing.T) {
 	cancel()
 	require.NoError(t, err)
 
-	token, err := os.ReadFile(TokenPath())
+	token, err := os.ReadFile(Clipboard.tokenPath())
 	require.NoError(t, err)
 	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard",
 		http.Header{"Authorization": {"Bearer " + string(token)}})
@@ -81,7 +89,29 @@ func TestJoin_OutlivesContext(t *testing.T) {
 	assertStopped(t)
 }
 
-func TestJoin_Heal(t *testing.T) {
+func TestJoin_Concurrent(t *testing.T) {
+	setServerEnvironment(t)
+	var group errgroup.Group
+	var leaves [4]func() error
+	for i := range leaves {
+		group.Go(func() error {
+			leave, err := Join(t.Context())
+			leaves[i] = leave
+			return err
+		})
+	}
+	require.NoError(t, group.Wait())
+
+	pid := serverPID(t)
+	for i, leave := range leaves {
+		require.Equal(t, pid, serverPID(t))
+		require.True(t, checkReadyNoErr(t))
+		require.NoError(t, leave(), "holder %d", i)
+	}
+	assertStopped(t)
+}
+
+func TestJoin_HealsDeadServer(t *testing.T) {
 	setServerEnvironment(t)
 	leaveOriginal, err := Join(t.Context())
 	require.NoError(t, err)
@@ -98,9 +128,14 @@ func TestJoin_Heal(t *testing.T) {
 
 func TestJoin_ImmediateRejoin(t *testing.T) {
 	setServerEnvironment(t)
+	var previous []byte
 	for range 2 {
 		leave, err := Join(t.Context())
 		require.NoError(t, err)
+		token, err := os.ReadFile(Clipboard.tokenPath())
+		require.NoError(t, err)
+		assert.NotEqual(t, previous, token)
+		previous = token
 		require.NoError(t, leave())
 	}
 	assertStopped(t)
@@ -148,6 +183,9 @@ func TestStart_Failure(t *testing.T) {
 		require.ErrorContains(t, start(t.Context()), "exited before readiness")
 
 		require.NoFileExists(t, serverPIDFile())
+		for name := range allCapMap {
+			assert.False(t, flock.Held(name.tokenPath()))
+		}
 	})
 
 	t.Run("Timeout", func(t *testing.T) {
@@ -195,7 +233,7 @@ func TestCheckReady(t *testing.T) {
 			srv := &httptest.Server{
 				Listener: testListener(t),
 				Config: &http.Server{
-					ReadHeaderTimeout: readTimeout,
+					ReadHeaderTimeout: requestTimeout,
 					Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 						assert.Equal(t, http.MethodGet, r.Method)
 						assert.Equal(t, "/healthz", r.URL.Path)
@@ -211,23 +249,39 @@ func TestCheckReady(t *testing.T) {
 			srv.Start()
 			defer srv.Close()
 			testutil.Home(t)
-			assert.False(t, checkReadyNoErr(t))
-			fixtureToken(t)
+			useFakeRoutes(t)
+			for name := range allCapMap {
+				assert.False(t, checkReadyNoErr(t))
+				_, lock, err := tokenfile.Hold(name.tokenPath())
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, lock.Release()) })
+			}
 			assert.Equal(t, tt.isReady, checkReadyNoErr(t))
 		})
 	}
 }
 
-func fixtureToken(t *testing.T) string {
+func TestCapability_TokenPath_Clipboard(t *testing.T) {
+	testutil.Home(t)
+	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "clipboard", "token"), Clipboard.tokenPath())
+}
+
+func useFakeRoutes(t *testing.T) {
 	t.Helper()
-	token, lock, err := tokenfile.Hold(TokenPath())
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, lock.Release()) })
-	return token
+	original := allCapMap
+	t.Cleanup(func() { allCapMap = original })
+	allCapMap = capabilityMap{}
+	for _, name := range []capability{Clipboard, "second"} {
+		allCapMap[name] = fakeRoutes("/"+string(name), func(w http.ResponseWriter, _ *http.Request) {
+			_, err := w.Write([]byte(name))
+			assert.NoError(t, err)
+		})
+	}
 }
 
 func setServerEnvironment(t *testing.T) {
 	t.Helper()
+	useFakeRoutes(t)
 	require.NoError(t, testListener(t).Close())
 	testutil.Home(t)
 	t.Setenv(serviceMode, "server")
@@ -238,6 +292,9 @@ func setServerEnvironment(t *testing.T) {
 func assertStopped(t *testing.T) {
 	t.Helper()
 	require.NoFileExists(t, serverPIDFile())
+	for name := range allCapMap {
+		assert.False(t, flock.Held(name.tokenPath()))
+	}
 	assert.False(t, checkReadyNoErr(t))
 }
 
@@ -263,7 +320,7 @@ func testListener(t *testing.T) net.Listener {
 	t.Helper()
 	l, err := new(net.ListenConfig).Listen(t.Context(), "tcp4", testAddr)
 	if errors.Is(err, syscall.EADDRINUSE) {
-		t.Skip("clipboard port already in use")
+		t.Skip("host bridge port already in use")
 	}
 	require.NoError(t, err)
 	return l

@@ -52,9 +52,9 @@ func TestPortBindingsAndGateway_Clipboard(t *testing.T) {
 		gateway []string
 		want    []uint16
 	}{
-		{"clipboard only", nil, []uint16{2547}},
-		{"other ports", []string{"5432"}, []uint16{5432, 2547}},
-		{"already configured", []string{"2547", "5432"}, []uint16{2547, 5432}},
+		{"clipboard only", nil, []uint16{22269}},
+		{"other ports", []string{"5432"}, []uint16{5432, 22269}},
+		{"already configured", []string{"22269", "5432"}, []uint16{22269, 5432}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			config := pkginfo.RunConfig{HostGatewayTCP: tt.gateway, IsClipboardEnabled: true}

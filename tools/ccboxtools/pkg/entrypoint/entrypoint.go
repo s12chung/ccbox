@@ -86,8 +86,8 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 	if serveVNC && !slices.Contains(portBindings, pkginfo.VNCPort) {
 		portBindings = append(portBindings, pkginfo.VNCPort)
 	}
-	if config.IsClipboardEnabled && !slices.Contains(config.HostGatewayTCP, pkginfo.ClipboardPort) {
-		config.HostGatewayTCP = append(slices.Clip(config.HostGatewayTCP), pkginfo.ClipboardPort)
+	if config.IsClipboardEnabled && !slices.Contains(config.HostGatewayTCP, pkginfo.HostBridgePort) {
+		config.HostGatewayTCP = append(slices.Clip(config.HostGatewayTCP), pkginfo.HostBridgePort)
 	}
 	gatewayPorts, err := config.GatewayPorts()
 	if err != nil {
