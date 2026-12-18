@@ -33,7 +33,8 @@ ENV PATH=/usr/local/share/mise/shims:$PATH PLAYWRIGHT_BROWSERS_PATH=/opt/ms-play
 #   https://github.com/pypa/pipx/blob/d3ccd9f1d5ed3d506c2472d094baf1539a8e8d80/src/pipx/venv.py#L1347-L1355
 # - $buildDeps stays unquoted for word-splits
 # hadolint ignore=SC2086
-RUN set -eux; \
+RUN --mount=type=cache,id=ccbox-mise,target=/root/.cache/mise/downloads-cas \
+    set -eux; \
     export HOME=/root; \
     apt-get update; \
     mise bootstrap packages apply --yes; \
