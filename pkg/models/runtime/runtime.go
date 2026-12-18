@@ -101,11 +101,12 @@ func init() {
 }
 
 // builtinRuntimes is every built-in runtime, sorted by name.
+// Allow ecosystem-specific parent domains, but only the required subdomains of shared infrastructure.
 var builtinRuntimes = []Runtime{
-	// Go: vanity imports, module proxy, checksum db, toolchain mirror, goreleaser's update feed
+	// Go: module resolution, toolchain downloads, package docs and vulnerability reports
 	{
 		Name:              "go",
-		Domains:           []string{"golang.org", "proxy.golang.org", "sum.golang.org", "dl.google.com", "storage.googleapis.com", "goreleaser.com"},
+		Domains:           []string{"golang.org", "go.dev", "dl.google.com", "storage.googleapis.com", "goreleaser.com"},
 		MiseTool:          mise.Tool{Name: "go"},
 		MiseToolsOptional: []mise.Tool{{Name: "golangci-lint"}},
 		EnvVars:           map[string]string{"GOBIN": "/home/ccbox/go/bin"}, // mise sets its own GOBIN
@@ -115,7 +116,7 @@ var builtinRuntimes = []Runtime{
 	// node is installed by default — the devbox tooling depends on it
 	{
 		Name:              nodeName,
-		Domains:           []string{"registry.npmjs.org", "registry.yarnpkg.com", "nodejs.org"},
+		Domains:           []string{"npmjs.org", "npmjs.com", "yarnpkg.com", "nodejs.org"},
 		MiseTool:          mise.Tool{Name: nodeName, Hint: "required"},
 		MiseToolsOptional: []mise.Tool{{Name: "npm:oxlint"}, {Name: "npm:oxfmt"}},
 		AptPkgs:           []string{"libatomic1"}, // V8 needs libatomic on arm64
@@ -126,10 +127,10 @@ var builtinRuntimes = []Runtime{
 		BinEntries:   []string{"/home/ccbox/.npm-global/bin"},
 		CacheVolumes: []string{"/home/ccbox/.npm", "/home/ccbox/.npm-global"}, // npm download cache; global packages
 	},
-	// Python: the package index and its file host
+	// Python: package index, file host and documentation
 	{
 		Name:     "python",
-		Domains:  []string{"pypi.org", "pythonhosted.org"},
+		Domains:  []string{"pypi.org", "pythonhosted.org", "python.org"},
 		MiseTool: mise.Tool{Name: "python"},
 		MiseToolsOptional: []mise.Tool{
 			{Name: "aqua:astral-sh/ruff", Hint: "Linter and formatter"},
@@ -137,7 +138,7 @@ var builtinRuntimes = []Runtime{
 			{Name: "aqua:astral-sh/uv", Hint: "Package manager"},
 		},
 	},
-	// Zig: toolchain distributions
+	// Zig: toolchain distributions and documentation
 	{
 		Name:     "zig",
 		Domains:  []string{"ziglang.org"},

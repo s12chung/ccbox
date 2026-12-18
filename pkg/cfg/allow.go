@@ -45,6 +45,11 @@ var sharedAllowlistDefaults = []string{
 	"deb.debian.org",
 	"archive.debian.org",
 
+	// Vulnerability databases
+	"osv.dev",
+	"nvd.nist.gov",
+	"www.cve.org",
+
 	// Man pages (canonical man text)
 	"manpages.ubuntu.com",
 	"manpages.debian.org",
