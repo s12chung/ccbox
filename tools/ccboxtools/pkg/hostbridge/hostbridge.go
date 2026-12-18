@@ -11,8 +11,14 @@ import (
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/installutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
+
+// InstallShim exposes a bundled shim on this devbox's PATH, outside the shared CLI volume.
+func InstallShim(name string) error {
+	return installutil.ReplaceSymlink("/opt/ccbox/shims/"+name, "/opt/ccbox/bin/"+name)
+}
 
 var httpClient = http.Client{
 	Transport:     &http.Transport{DisableCompression: true, MaxResponseHeaderBytes: 16 << 10},

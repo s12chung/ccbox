@@ -10,7 +10,6 @@ import (
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/httputil"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/installutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/pngutil"
 )
 
@@ -19,10 +18,8 @@ const (
 	maxPNGBytes = 20 << 20
 )
 
-// InstallShim exposes xclip on this devbox's PATH, outside the shared CLI volume.
-func InstallShim() error {
-	return installutil.ReplaceSymlink("/opt/ccbox/shims/xclip", "/opt/ccbox/bin/xclip")
-}
+// InstallShim exposes xclip on this devbox's PATH.
+func InstallShim() error { return hostbridge.InstallShim("xclip") }
 
 // Command returns the complete stdout for a clipboard read.
 type Command interface {
