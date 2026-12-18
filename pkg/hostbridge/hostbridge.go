@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/s12chung/ccbox/pkg/hostbridge/clipboard"
+	"github.com/s12chung/ccbox/pkg/hostbridge/urihandling"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 	"github.com/s12chung/ccbox/pkg/util/pidfile"
 	"github.com/s12chung/ccbox/pkg/util/tokenfile"
@@ -34,7 +35,8 @@ func (m capabilityMap) allTokensHeld() bool {
 }
 
 var allCapMap = capabilityMap{
-	Clipboard: clipboard.NewRoutes().SetRoutes,
+	Clipboard:   clipboard.NewRoutes().SetRoutes,
+	URIHandling: urihandling.NewRoutes().SetRoutes,
 }
 
 type routeGroup struct {

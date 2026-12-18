@@ -46,6 +46,8 @@ const (
 	HostBridgeMount = "/run/ccbox/hostbridge"
 	// ClipboardMount is the read-only directory containing the clipboard token.
 	ClipboardMount = HostBridgeMount + "/clipboard"
+	// URIHandlingMount is the read-only directory containing the URI handling token.
+	URIHandlingMount = HostBridgeMount + "/uri-handling"
 
 	// VNCPort is the desktop's fixed RFB listen — the bare server's start gate.
 	VNCPort = 5900

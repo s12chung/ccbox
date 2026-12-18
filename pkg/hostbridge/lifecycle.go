@@ -76,8 +76,12 @@ func checkReady(ctx context.Context) (bool, error) {
 
 type capability string
 
-// Clipboard grants access to host clipboard images.
-const Clipboard capability = "clipboard"
+const (
+	// Clipboard grants access to host clipboard images.
+	Clipboard capability = "clipboard"
+	// URIHandling grants access to the host's registered URI handlers.
+	URIHandling capability = "uri-handling"
+)
 
 // TokenDir stays bound across restarts so devboxes see replacement tokens.
 func (c capability) TokenDir() string { return filepath.Join(userdir.Tmp(), "hostbridge", string(c)) }

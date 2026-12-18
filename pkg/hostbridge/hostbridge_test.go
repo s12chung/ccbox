@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/testutil"
 )
 
 func fakeRoutes(path string, handler http.HandlerFunc) func(chi.Router) {
@@ -60,18 +63,54 @@ func TestRouter_Unauthorized(t *testing.T) {
 	h := router(fakeGroup("test", "fixture", unexpected), fakeGroup("other", "other", unexpected))
 
 	for _, method := range []string{"HEAD", "GET"} {
-		for _, headers := range [][]string{nil, {"Bearer invalid"}, {"Bearer other"}, {"Basic fixture"}, {"Bearer fixture", "Bearer fixture"}} {
-			r := httptest.NewRequestWithContext(t.Context(), method, "/test/probe", nil)
+		for _, headers := range [][]string{
+			nil,
+			{"Bearer invalid"},
+			{"Bearer other"},
+			{"Basic fixture"},
+			{"Bearer fixture", "Bearer fixture"},
+			{"Bearer fixture", "Bearer other"},
+			{"Bearer other", "Bearer fixture"},
+		} {
+			body := strings.NewReader("unread")
+			r := httptest.NewRequestWithContext(t.Context(), method, "/test/probe", body)
 			r.Header["Authorization"] = headers
 
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			assert.Equal(t, http.StatusUnauthorized, w.Code)
+			assert.Equal(t, len("unread"), body.Len())
 			assert.Equal(t, "Bearer", w.Header().Get("WWW-Authenticate"))
 			assert.Empty(t, w.Body.Bytes())
 			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		}
 	}
+}
+
+// Expect 400 for an empty URI and 405 for a clipboard POST, not 404 for a missing route.
+func TestRouter_CapabilitiesFound(t *testing.T) {
+	testutil.Home(t)
+	group := func(c capability) routeGroup {
+		t.Helper()
+		g, release, err := newRouteGroup(c, allCapMap[c])
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, release()) })
+		return g
+	}
+
+	clipboard, uri := group(Clipboard), group(URIHandling)
+	r := router(clipboard, uri)
+	status := func(method, path string, auth []byte) int {
+		req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+		req.Header.Set("Authorization", string(auth))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+	assert.Equal(t, http.StatusBadRequest, status("POST", "/uri-handling", uri.authorization))
+	assert.Equal(t, http.StatusMethodNotAllowed, status("POST", "/clipboard/image", clipboard.authorization))
+	assert.Equal(t, http.StatusUnauthorized, status("POST", "/uri-handling", clipboard.authorization))
+	assert.Equal(t, http.StatusUnauthorized, status("GET", "/clipboard/image", uri.authorization))
 }
 
 func authorizedRequest(t *testing.T, method string) *http.Request {

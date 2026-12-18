@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/guiapp"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge/xclip"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge/shims"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/install"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
@@ -37,10 +37,8 @@ func Run(ctx context.Context, vncInfo *pkginfo.VNCInfo) error {
 	if err != nil {
 		return err
 	}
-	if config.IsClipboardEnabled {
-		if err := xclip.InstallShim(); err != nil {
-			return err
-		}
+	if err := shims.Install(config); err != nil {
+		return err
 	}
 
 	forkChild := func() error { return sandbox.ForkChild(ctx) }
@@ -86,7 +84,7 @@ func portBindingsAndGateway(config pkginfo.RunConfig, serveVNC bool) ([]uint16, 
 	if serveVNC && !slices.Contains(portBindings, pkginfo.VNCPort) {
 		portBindings = append(portBindings, pkginfo.VNCPort)
 	}
-	if config.IsClipboardEnabled && !slices.Contains(config.HostGatewayTCP, pkginfo.HostBridgePort) {
+	if config.HasHostBridge() && !slices.Contains(config.HostGatewayTCP, pkginfo.HostBridgePort) {
 		config.HostGatewayTCP = append(slices.Clip(config.HostGatewayTCP), pkginfo.HostBridgePort)
 	}
 	gatewayPorts, err := config.GatewayPorts()

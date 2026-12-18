@@ -46,20 +46,29 @@ func TestHoldForExec(t *testing.T) {
 	assert.Contains(t, err.Error(), "pkginfo: parse")
 }
 
-func TestPortBindingsAndGateway_Clipboard(t *testing.T) {
+func TestPortBindingsAndGateway_HostBridge(t *testing.T) {
 	for _, tt := range []struct {
-		name    string
-		gateway []string
-		want    []uint16
+		name                   string
+		clipboard, uriHandling bool
+		gateway                []string
+		want                   []uint16
 	}{
-		{"clipboard only", nil, []uint16{22269}},
-		{"other ports", []string{"5432"}, []uint16{5432, 22269}},
-		{"already configured", []string{"22269", "5432"}, []uint16{22269, 5432}},
+		{"neither", false, false, []string{"5432"}, []uint16{5432}},
+		{"clipboard only", true, false, nil, []uint16{22269}},
+		{"URI handling only", false, true, nil, []uint16{22269}},
+		{"both", true, true, []string{"5432"}, []uint16{5432, 22269}},
+		{"already configured", true, true, []string{"22269", "5432"}, []uint16{22269, 5432}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			config := pkginfo.RunConfig{HostGatewayTCP: tt.gateway, IsClipboardEnabled: true}
-			_, gateway, err := portBindingsAndGateway(config, false)
+			config := pkginfo.RunConfig{
+				IsClipboardEnabled:   tt.clipboard,
+				IsURIHandlingEnabled: tt.uriHandling,
+				HostGatewayTCP:       tt.gateway,
+			}
+
+			bindings, gateway, err := portBindingsAndGateway(config, true)
 			require.NoError(t, err)
+			assert.Equal(t, []uint16{pkginfo.VNCPort}, bindings)
 			assert.Equal(t, tt.want, gateway)
 		})
 	}

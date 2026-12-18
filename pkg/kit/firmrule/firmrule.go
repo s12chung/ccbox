@@ -39,6 +39,10 @@ var (
 	// a runtime's PATH entry or cache volume mountpoint
 	ContainerPath = rule.Match{Regexp: regexp.MustCompile(
 		`^/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)}
+	// URI leaves scheme-specific syntax to the host's registered handler.
+	URI = rule.Match{Regexp: regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.\-]*:[^\p{Cc}]*$`)}
+	// NonFileURI excludes file URIs from host delegation.
+	NonFileURI = rule.And(URI, rule.Not(rule.Match{Regexp: regexp.MustCompile(`(?i)^file:`)}))
 	// HTTPSURL is an https endpoint; download templates may carry a literal $version
 	HTTPSURL = rule.Match{Regexp: regexp.MustCompile(`^https://\S+$`)}
 	// ImageRef is a docker image ref with its tag

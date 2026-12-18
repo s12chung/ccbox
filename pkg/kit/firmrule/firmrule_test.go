@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMatchRules(t *testing.T) {
+func TestRules(t *testing.T) {
 	tests := []struct {
 		name    string
 		rule    firm.Rule
@@ -60,6 +60,22 @@ func TestMatchRules(t *testing.T) {
 			[]string{"", "Node", "-a", "a_b", "a.b"},
 		},
 		{
+			"URI", URI,
+			[]string{
+				"https://example.org/a%20b?q=x&y=2#frag", "mailto:a@example.org", "urn:isbn:9780140328721",
+				"my.app+test-1:open this", "http://user@host:bad/%zz", "file:///tmp/a", "FiLe:relative",
+			},
+			[]string{
+				"", "/tmp/a", "./a", "//example.org", "--help", "1app:open", "bad_scheme:open",
+				"app:a\x00", "app:a\u0085", "http://host\napp:open",
+			},
+		},
+		{
+			"NonFileURI", NonFileURI,
+			[]string{"https://example.org", "filemanager:open"},
+			[]string{"/tmp/a", "file:///tmp/a", "FILE:/tmp/a", "FiLe:relative"},
+		},
+		{
 			"HTTPSURL", HTTPSURL,
 			[]string{"https://x.ai/cli/stable", "https://x.ai/cli/grok-$version-linux-x86_64"},
 			[]string{"", "http://x", "ftp://x", "https://", "x.ai/cli"},
@@ -77,9 +93,7 @@ func TestMatchRules(t *testing.T) {
 				assert.Nilf(t, v.Validate(s).ToNil(), "want %q valid", s)
 			}
 			for _, s := range tt.invalid {
-				errMap := v.Validate(s)
-				require.NotEmptyf(t, errMap, "want %q invalid", s)
-				assert.Contains(t, errMap.Error(), "Match")
+				assert.NotEmptyf(t, v.Validate(s), "want %q invalid", s)
 			}
 		})
 	}
