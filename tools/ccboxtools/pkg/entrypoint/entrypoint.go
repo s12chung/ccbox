@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/guiapp"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge/xclip"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/install"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/security/identity"
@@ -18,7 +19,6 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/supervise"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/vnc"
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/xclip"
 )
 
 // Run hardens the privileged boot, starts boot work as the workload user, and

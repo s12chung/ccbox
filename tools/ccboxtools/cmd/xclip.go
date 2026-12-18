@@ -3,7 +3,7 @@ package cmd
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/xclip"
+	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/hostbridge/xclip"
 )
 
 var xclipCmd = &cobra.Command{
