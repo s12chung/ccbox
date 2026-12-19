@@ -15,7 +15,7 @@ type shim struct {
 // Install exposes the enabled commands on the devbox's PATH.
 func Install(config pkginfo.RunConfig) error {
 	shims := []shim{
-		{config.IsClipboardEnabled, xclip.InstallShim},
+		{config.IsImageClipboardEnabled, xclip.InstallShim},
 		{config.IsURIHandlingEnabled, xdgopen.InstallShim},
 	}
 	for _, s := range shims {

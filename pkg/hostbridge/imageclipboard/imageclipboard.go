@@ -1,5 +1,5 @@
-// Package clipboard serves on-demand host clipboard images to devboxes.
-package clipboard
+// Package imageclipboard serves on-demand host clipboard images to devboxes.
+package imageclipboard
 
 import (
 	"context"
@@ -26,11 +26,11 @@ func NewRoutes() Routes { return Routes{reader: toolReader{toolForOS()}} }
 
 // SetRoutes registers the clipboard endpoints.
 func (rs Routes) SetRoutes(r chi.Router) {
-	r.Get("/image", rs.getClipboard)
-	r.Head("/image", rs.headClipboard)
+	r.Get("/", rs.getImage)
+	r.Head("/", rs.headImage)
 }
 
-func (rs Routes) getClipboard(w http.ResponseWriter, r *http.Request) {
+func (rs Routes) getImage(w http.ResponseWriter, r *http.Request) {
 	data, err := rs.reader.ReadPNG(r.Context())
 	writeImageHeader(w, data != nil, err)
 	if err == nil && data != nil {
@@ -39,7 +39,7 @@ func (rs Routes) getClipboard(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (rs Routes) headClipboard(w http.ResponseWriter, r *http.Request) {
+func (rs Routes) headImage(w http.ResponseWriter, r *http.Request) {
 	ok, err := rs.reader.HasImage(r.Context())
 	writeImageHeader(w, ok, err)
 }

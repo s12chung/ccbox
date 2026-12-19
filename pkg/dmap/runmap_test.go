@@ -58,7 +58,7 @@ func TestRunMap_RunOptions(t *testing.T) {
 	assert.False(t, options.ServeVNC)
 	assert.False(t, options.HasHostGateway)
 	assert.Nil(t, options.HoldHost)
-	assert.NotContains(t, options.Mounts, docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	assert.NotContains(t, options.Mounts, docker.NewBind(hostbridge.ImageClipboard.TokenDir(), pkginfo.ImageClipboardMount).ReadOnly())
 	assert.Nil(t, options.Foreground, "the foreground view is the command's, not the map's")
 	require.NotNil(t, options.Proxy)
 	assert.NotNil(t, options.Proxy.BeforeStart)
@@ -219,13 +219,13 @@ func TestRunMap_RunOptions_HostGateway(t *testing.T) {
 
 func TestRunMap_RunOptions_HostBridge(t *testing.T) {
 	for _, tt := range []struct {
-		name, config                             string
-		isClipboardEnabled, isURIHandlingEnabled bool
+		name, config                                  string
+		isImageClipboardEnabled, isURIHandlingEnabled bool
 	}{
 		{"Neither", "", false, false},
-		{"Clipboard", "share:\n  clipboard: true\n", true, false},
+		{"ImageClipboard", "share:\n  image_clipboard: true\n", true, false},
 		{"URIHandling", "share:\n  uri_handling: true\n", false, true},
-		{"BothWithVNC", "share:\n  clipboard: true\n  uri_handling: true\nvnc:\n  enabled: true\n", true, true},
+		{"BothWithVNC", "share:\n  image_clipboard: true\n  uri_handling: true\nvnc:\n  enabled: true\n", true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rm := testRunMap(t, tt.config)
@@ -234,12 +234,12 @@ func TestRunMap_RunOptions_HostBridge(t *testing.T) {
 			require.NoError(t, err)
 			defer func() { require.NoError(t, clean()) }()
 
-			hasBridge := tt.isClipboardEnabled || tt.isURIHandlingEnabled
+			hasBridge := tt.isImageClipboardEnabled || tt.isURIHandlingEnabled
 			assert.Equal(t, hasBridge, options.HasHostGateway)
 			assert.Equal(t, hasBridge, options.HoldHost != nil)
 
-			clipboard := docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly()
-			assert.Equal(t, tt.isClipboardEnabled, slices.Contains(options.Mounts, docker.Mount(clipboard)))
+			imageClipboard := docker.NewBind(hostbridge.ImageClipboard.TokenDir(), pkginfo.ImageClipboardMount).ReadOnly()
+			assert.Equal(t, tt.isImageClipboardEnabled, slices.Contains(options.Mounts, docker.Mount(imageClipboard)))
 			uri := docker.NewBind(hostbridge.URIHandling.TokenDir(), pkginfo.URIHandlingMount).ReadOnly()
 			assert.Equal(t, tt.isURIHandlingEnabled, slices.Contains(options.Mounts, docker.Mount(uri)))
 
@@ -249,7 +249,7 @@ func TestRunMap_RunOptions_HostBridge(t *testing.T) {
 
 			runConfig, err := pkginfo.RunConfigFromJSON(options.Env[pkginfo.RunConfigEnvVar])
 			require.NoError(t, err)
-			assert.Equal(t, tt.isClipboardEnabled, runConfig.IsClipboardEnabled)
+			assert.Equal(t, tt.isImageClipboardEnabled, runConfig.IsImageClipboardEnabled)
 			assert.Equal(t, tt.isURIHandlingEnabled, runConfig.IsURIHandlingEnabled)
 			assert.Nil(t, runConfig.HostGatewayTCP)
 		})

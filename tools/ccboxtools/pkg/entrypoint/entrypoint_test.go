@@ -48,22 +48,22 @@ func TestHoldForExec(t *testing.T) {
 
 func TestPortBindingsAndGateway_HostBridge(t *testing.T) {
 	for _, tt := range []struct {
-		name                   string
-		clipboard, uriHandling bool
-		gateway                []string
-		want                   []uint16
+		name                        string
+		imageClipboard, uriHandling bool
+		gateway                     []string
+		want                        []uint16
 	}{
 		{"neither", false, false, []string{"5432"}, []uint16{5432}},
-		{"clipboard only", true, false, nil, []uint16{22269}},
+		{"image clipboard only", true, false, nil, []uint16{22269}},
 		{"URI handling only", false, true, nil, []uint16{22269}},
 		{"both", true, true, []string{"5432"}, []uint16{5432, 22269}},
 		{"already configured", true, true, []string{"22269", "5432"}, []uint16{22269, 5432}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			config := pkginfo.RunConfig{
-				IsClipboardEnabled:   tt.clipboard,
-				IsURIHandlingEnabled: tt.uriHandling,
-				HostGatewayTCP:       tt.gateway,
+				IsImageClipboardEnabled: tt.imageClipboard,
+				IsURIHandlingEnabled:    tt.uriHandling,
+				HostGatewayTCP:          tt.gateway,
 			}
 
 			bindings, gateway, err := portBindingsAndGateway(config, true)

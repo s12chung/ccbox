@@ -87,7 +87,7 @@ func TestRouter_Unauthorized(t *testing.T) {
 	}
 }
 
-// Expect 400 for an empty URI and 405 for a clipboard POST, not 404 for a missing route.
+// Expect 400 for an empty URI and 405 for an image clipboard POST, not 404 for a missing route.
 func TestRouter_CapabilitiesFound(t *testing.T) {
 	testutil.Home(t)
 	group := func(c capability) routeGroup {
@@ -98,8 +98,8 @@ func TestRouter_CapabilitiesFound(t *testing.T) {
 		return g
 	}
 
-	clipboard, uri := group(Clipboard), group(URIHandling)
-	r := router(clipboard, uri)
+	imageClipboard, uri := group(ImageClipboard), group(URIHandling)
+	r := router(imageClipboard, uri)
 	status := func(method, path string, auth []byte) int {
 		req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 		req.Header.Set("Authorization", string(auth))
@@ -108,9 +108,9 @@ func TestRouter_CapabilitiesFound(t *testing.T) {
 		return w.Code
 	}
 	assert.Equal(t, http.StatusBadRequest, status("POST", "/uri-handling", uri.authorization))
-	assert.Equal(t, http.StatusMethodNotAllowed, status("POST", "/clipboard/image", clipboard.authorization))
-	assert.Equal(t, http.StatusUnauthorized, status("POST", "/uri-handling", clipboard.authorization))
-	assert.Equal(t, http.StatusUnauthorized, status("GET", "/clipboard/image", uri.authorization))
+	assert.Equal(t, http.StatusMethodNotAllowed, status("POST", "/image-clipboard", imageClipboard.authorization))
+	assert.Equal(t, http.StatusUnauthorized, status("POST", "/uri-handling", imageClipboard.authorization))
+	assert.Equal(t, http.StatusUnauthorized, status("GET", "/image-clipboard", uri.authorization))
 }
 
 func authorizedRequest(t *testing.T, method string) *http.Request {
@@ -167,10 +167,10 @@ func TestRouter_Timeout(t *testing.T) {
 	})
 }
 
-// Run on the host with CCBOX_CLIPBOARD_FIXTURE=png go test -run '^TestClipboardFixture$' -timeout 0 -v ./pkg/hostbridge.
-func TestClipboardFixture(t *testing.T) {
+// Run on the host with CCBOX_IMAGE_CLIPBOARD_FIXTURE=png go test -run '^TestImageClipboardFixture$' -timeout 0 -v ./pkg/hostbridge.
+func TestImageClipboardFixture(t *testing.T) {
 	var handler http.HandlerFunc
-	switch os.Getenv("CCBOX_CLIPBOARD_FIXTURE") {
+	switch os.Getenv("CCBOX_IMAGE_CLIPBOARD_FIXTURE") {
 	case "":
 		t.Skip("manual foreground server")
 	case "png":
@@ -188,9 +188,9 @@ func TestClipboardFixture(t *testing.T) {
 	default:
 		t.Fatal("expected png, empty or error")
 	}
-	original := allCapMap[Clipboard]
-	t.Cleanup(func() { allCapMap[Clipboard] = original })
-	allCapMap[Clipboard] = fakeRoutes("/image", handler)
+	original := allCapMap[ImageClipboard]
+	t.Cleanup(func() { allCapMap[ImageClipboard] = original })
+	allCapMap[ImageClipboard] = fakeRoutes("/", handler)
 	require.NoError(t, Serve(t.Context()))
 }
 

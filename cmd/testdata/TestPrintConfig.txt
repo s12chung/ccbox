@@ -22,7 +22,7 @@ read_only_binds: {}
 share:
     env:
         - TERM
-    clipboard: false
+    image_clipboard: false
     uri_handling: false
 proxy:
     enabled: true

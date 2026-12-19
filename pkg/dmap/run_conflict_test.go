@@ -48,14 +48,14 @@ func TestConflictErr(t *testing.T) {
 
 func TestConflictErr_EnvAsks(t *testing.T) {
 	hostbridgePorts := []string{pkginfo.HostBridgePort}
-	shareClipboard := plainRun().withRunConfig(body(pkginfo.RunConfig{
-		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsClipboardEnabled: true,
+	shareImageClipboard := plainRun().withRunConfig(body(pkginfo.RunConfig{
+		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsImageClipboardEnabled: true,
 	}))
 	shareURI := plainRun().withRunConfig(body(pkginfo.RunConfig{
 		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsURIHandlingEnabled: true,
 	}))
 	shareBoth := plainRun().withRunConfig(body(pkginfo.RunConfig{
-		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsClipboardEnabled: true, IsURIHandlingEnabled: true,
+		CLIVersion: pkginfo.LatestVersion, HostGatewayTCP: hostbridgePorts, IsImageClipboardEnabled: true, IsURIHandlingEnabled: true,
 	}))
 
 	tests := []struct {
@@ -96,36 +96,36 @@ func TestConflictErr_EnvAsks(t *testing.T) {
 			c:    plainRun().withHostGateway("5432", "6379"),
 			want: conflict("opened host gateway 5432, 6379 (command asks 3306)"),
 		},
-		{name: "ClipboardEnabled", o: shareClipboard, c: shareClipboard},
+		{name: "ImageClipboardEnabled", o: shareImageClipboard, c: shareImageClipboard},
 		{
-			name: "ClipboardAgainstManualGateway",
-			o:    shareClipboard,
+			name: "ImageClipboardAgainstManualGateway",
+			o:    shareImageClipboard,
 			c:    plainRun().withHostGateway(hostbridgePorts...),
-			want: conflict("clipboard sharing disabled (command asks enabled)"),
+			want: conflict("image clipboard sharing disabled (command asks enabled)"),
 		},
 		{
-			name: "ManualGatewayAgainstClipboard",
+			name: "ManualGatewayAgainstImageClipboard",
 			o:    plainRun().withHostGateway(hostbridgePorts...),
-			c:    shareClipboard,
-			want: conflict("clipboard sharing enabled (command asks disabled)"),
+			c:    shareImageClipboard,
+			want: conflict("image clipboard sharing enabled (command asks disabled)"),
 		},
 		{name: "URIHandlingEnabled", o: shareURI, c: shareURI},
 		{name: "BothEnabled", o: shareBoth, c: shareBoth},
 		{
-			name: "EnableURIHandling", o: shareBoth, c: shareClipboard,
+			name: "EnableURIHandling", o: shareBoth, c: shareImageClipboard,
 			want: conflict("URI handling disabled (command asks enabled)"),
 		},
 		{
-			name: "DisableURIHandling", o: shareClipboard, c: shareBoth,
+			name: "DisableURIHandling", o: shareImageClipboard, c: shareBoth,
 			want: conflict("URI handling enabled (command asks disabled)"),
 		},
 		{
-			name: "ClipboardAgainstURIHandling", o: shareClipboard, c: shareURI,
-			want: conflict("clipboard sharing disabled (command asks enabled) and URI handling enabled (command asks disabled)"),
+			name: "ImageClipboardAgainstURIHandling", o: shareImageClipboard, c: shareURI,
+			want: conflict("image clipboard sharing disabled (command asks enabled) and URI handling enabled (command asks disabled)"),
 		},
 		{
-			name: "URIHandlingAgainstClipboard", o: shareURI, c: shareClipboard,
-			want: conflict("clipboard sharing enabled (command asks disabled) and URI handling disabled (command asks enabled)"),
+			name: "URIHandlingAgainstImageClipboard", o: shareURI, c: shareImageClipboard,
+			want: conflict("image clipboard sharing enabled (command asks disabled) and URI handling disabled (command asks enabled)"),
 		},
 		{
 			name: "CLI",

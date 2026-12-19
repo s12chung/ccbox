@@ -54,8 +54,8 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 	if rm.cfg.Share.HasHostBridge() {
 		options.HoldHost = hostbridge.Join
 	}
-	if rm.cfg.Share.Clipboard {
-		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.Clipboard.TokenDir(), pkginfo.ClipboardMount).ReadOnly())
+	if rm.cfg.Share.ImageClipboard {
+		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.ImageClipboard.TokenDir(), pkginfo.ImageClipboardMount).ReadOnly())
 	}
 	if rm.cfg.Share.URIHandling {
 		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.URIHandling.TokenDir(), pkginfo.URIHandlingMount).ReadOnly())

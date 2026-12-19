@@ -73,7 +73,7 @@ share:
   env: ## Share ENV vars from the host{{with .Share}}{{yaml .Env nil | indent 2}}{{end}}
     # - GH_TOKEN
 {{- with .Share}}
-  {{with .Clipboard}}clipboard: {{.}}{{else}}# clipboard: true{{end}} # Share images from host clipboard, image paste is Ctrl+V on macOS
+  {{with .ImageClipboard}}image_clipboard: {{.}}{{else}}# image_clipboard: true{{end}} # Share images from host clipboard, image paste is Ctrl+V on macOS
   {{with .URIHandling}}uri_handling: {{.}}{{else}}# uri_handling: true{{end}} # Share the host’s non-file URI handler with the devbox through xdg-open (like opening the web browser)
 {{- end}}
 

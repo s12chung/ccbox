@@ -82,8 +82,8 @@ func (x *share) toInnerModel() Share {
 	if x.Env != nil {
 		out.Env = *x.Env
 	}
-	if x.Clipboard != nil {
-		out.Clipboard = *x.Clipboard
+	if x.ImageClipboard != nil {
+		out.ImageClipboard = *x.ImageClipboard
 	}
 	if x.URIHandling != nil {
 		out.URIHandling = *x.URIHandling

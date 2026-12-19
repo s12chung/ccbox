@@ -77,8 +77,8 @@ func checkReady(ctx context.Context) (bool, error) {
 type capability string
 
 const (
-	// Clipboard grants access to host clipboard images.
-	Clipboard capability = "clipboard"
+	// ImageClipboard grants access to host clipboard images.
+	ImageClipboard capability = "image-clipboard"
 	// URIHandling grants access to the host's registered URI handlers.
 	URIHandling capability = "uri-handling"
 )

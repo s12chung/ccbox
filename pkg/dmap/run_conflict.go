@@ -55,12 +55,12 @@ func (own devboxAsks) divergencesFrom(asked devboxAsks) []string {
 
 // envAsks are the asks carried through the devbox's env entries
 type envAsks struct {
-	boundTCP             []string // sorted: a port list's order carries no meaning
-	gatewayTCP           []string // sorted: a port list's order carries no meaning
-	isClipboardEnabled   bool
-	isURIHandlingEnabled bool
-	cli                  appAsk
-	guiApp               appAsk
+	boundTCP                []string // sorted: a port list's order carries no meaning
+	gatewayTCP              []string // sorted: a port list's order carries no meaning
+	isImageClipboardEnabled bool
+	isURIHandlingEnabled    bool
+	cli                     appAsk
+	guiApp                  appAsk
 }
 
 // divergencesFrom names where the devbox's env-carried asks differ from the run's, in the run's voice
@@ -74,8 +74,8 @@ func (own envAsks) divergencesFrom(asked envAsks) []string {
 		divergences = append(divergences, fmt.Sprintf("opened host gateway %s (command asks %s)",
 			portsCSV(own.gatewayTCP), portsCSV(asked.gatewayTCP)))
 	}
-	if own.isClipboardEnabled != asked.isClipboardEnabled {
-		divergences = append(divergences, sharingConflict("clipboard sharing", asked.isClipboardEnabled))
+	if own.isImageClipboardEnabled != asked.isImageClipboardEnabled {
+		divergences = append(divergences, sharingConflict("image clipboard sharing", asked.isImageClipboardEnabled))
 	}
 	if own.isURIHandlingEnabled != asked.isURIHandlingEnabled {
 		divergences = append(divergences, sharingConflict("URI handling", asked.isURIHandlingEnabled))
@@ -145,12 +145,12 @@ func parseEnvAsks(env []string) (envAsks, error) {
 		return envAsks{}, err
 	}
 	return envAsks{
-		boundTCP:             slicex.SortNumbers(config.PortBindingsTCP),
-		gatewayTCP:           slicex.SortNumbers(config.HostGatewayTCP),
-		isClipboardEnabled:   config.IsClipboardEnabled,
-		isURIHandlingEnabled: config.IsURIHandlingEnabled,
-		cli:                  appAsk{name: info.Name, version: config.CLIVersion},
-		guiApp:               guiApp,
+		boundTCP:                slicex.SortNumbers(config.PortBindingsTCP),
+		gatewayTCP:              slicex.SortNumbers(config.HostGatewayTCP),
+		isImageClipboardEnabled: config.IsImageClipboardEnabled,
+		isURIHandlingEnabled:    config.IsURIHandlingEnabled,
+		cli:                     appAsk{name: info.Name, version: config.CLIVersion},
+		guiApp:                  guiApp,
 	}, nil
 }
 

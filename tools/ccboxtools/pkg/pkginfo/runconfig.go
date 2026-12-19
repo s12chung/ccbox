@@ -26,8 +26,8 @@ type RunConfig struct {
 	PortBindingsTCP []string `json:"port_bindings_tcp,omitempty"`
 	// HostGatewayTCP are the host gateway's ports; nil names none
 	HostGatewayTCP []string `json:"host_gateway_tcp,omitempty"`
-	// IsClipboardEnabled lets the devbox read images from the host clipboard
-	IsClipboardEnabled bool `json:"clipboard_enabled,omitempty"`
+	// IsImageClipboardEnabled lets the devbox read images from the host clipboard
+	IsImageClipboardEnabled bool `json:"image_clipboard_enabled,omitempty"`
 	// IsURIHandlingEnabled lets the devbox open non-file URIs on the host
 	IsURIHandlingEnabled bool `json:"uri_handling_enabled,omitempty"`
 }
@@ -57,7 +57,7 @@ func RunConfigFromJSON(body string) (RunConfig, error) {
 }
 
 // HasHostBridge reports whether any enabled capability needs the host bridge.
-func (c RunConfig) HasHostBridge() bool { return c.IsClipboardEnabled || c.IsURIHandlingEnabled }
+func (c RunConfig) HasHostBridge() bool { return c.IsImageClipboardEnabled || c.IsURIHandlingEnabled }
 
 // BoundPorts are the port bindings as port numbers.
 func (c RunConfig) BoundPorts() ([]uint16, error) { return ports(c.PortBindingsTCP) }

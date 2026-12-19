@@ -242,7 +242,7 @@ func docsConfig() *config {
 	c := userSeedConfig("pi", testImages)
 	c.DefaultVariant = &defaultVariant{PortBindings: &portBindings{TCP: "3000,8000,5173"}}
 	c.HostGateway = &hostGateway{TCP: "5432"}
-	c.Share.Clipboard = new(false)
+	c.Share.ImageClipboard = new(false)
 	c.Share.URIHandling = new(false)
 	return c
 }
@@ -356,7 +356,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 		VolumeMasks:   new([]string{"target"}),
 		ReadOnlyGlobs: new([]string{".env"}),
 		ReadOnlyBinds: new(map[string]string{"~/.config/git": "~/.config/git", "~/fonts": "/home/ccbox/fonts"}),
-		Share:         &share{Env: new([]string{"FOO", "BAR"}), Clipboard: new(true)},
+		Share:         &share{Env: new([]string{"FOO", "BAR"}), ImageClipboard: new(true)},
 		Proxy: &proxy{
 			Enabled:   new(true),
 			Allowlist: []string{"ccbox-defaults"},
@@ -390,7 +390,7 @@ func TestConfig_mergeOverlays(t *testing.T) {
 			"~/fonts":       "/mnt/fonts",
 			"~/certs":       "/home/ccbox/certs",
 		}),
-		Share: &share{Env: new([]string{"FOO", "BAR", "FOO"}), Clipboard: new(true)},
+		Share: &share{Env: new([]string{"FOO", "BAR", "FOO"}), ImageClipboard: new(true)},
 		Proxy: &proxy{ // both layers set: per field; a nil later layer would keep the whole section
 			Enabled:   new(true),                                 // a nil later field inherits
 			Allowlist: []string{"ccbox-defaults", "example.com"}, // lists append
@@ -437,11 +437,11 @@ func TestLoad_LayersFiles(t *testing.T) {
 	bodies := map[string]string{    // one entry per configFiles term
 		"user": "cli: pi@0.9.2\n" + imagesYAML + "tmpfs_masks:\n  - .idea\n  - dist\n" +
 			"read_only_binds:\n  ~/.config/git: ~/.config/git\n  ~/fonts: /home/ccbox/fonts\n" +
-			"share:\n  env: [FOO, BAR]\n  clipboard: true\n  uri_handling: true\n" +
+			"share:\n  env: [FOO, BAR]\n  image_clipboard: true\n  uri_handling: true\n" +
 			"vnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
 		"project": "cli: pi@latest\n" + imagesYAML + "tmpfs_masks:\n  - build\n" +
 			"read_only_binds:\n  ~/fonts: /mnt/fonts\n  ~/certs: /home/ccbox/certs\n" +
-			"share:\n  env: [FOO, BAZ]\n  clipboard: false\nproxy:\n  allowlist:\n    - ccbox-defaults\n",
+			"share:\n  env: [FOO, BAZ]\n  image_clipboard: false\nproxy:\n  allowlist:\n    - ccbox-defaults\n",
 	}
 	for _, cf := range configFiles {
 		writeConfig(t, dir, cf.name, bodies[cf.term])
@@ -458,7 +458,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 	assert.Equal(t, []string{".idea", "dist", "build"}, c.TmpfsMasks)
 
 	assert.Equal(t, []string{"FOO", "BAR", "FOO", "BAZ"}, c.Share.Env)
-	assert.False(t, c.Share.Clipboard, "the project explicitly disables the user's clipboard sharing")
+	assert.False(t, c.Share.ImageClipboard, "the project explicitly disables the user's image clipboard sharing")
 	assert.True(t, c.Share.URIHandling, "the project inherits URI handling independently")
 
 	// binds merge per key, the later layer's entry wins

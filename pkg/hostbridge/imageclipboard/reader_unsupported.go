@@ -1,6 +1,6 @@
 //go:build !darwin && !linux
 
-package clipboard
+package imageclipboard
 
 import "errors"
 

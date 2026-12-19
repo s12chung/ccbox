@@ -54,7 +54,7 @@ share:
     - TERM
     - COLORTERM
     # - GH_TOKEN
-  clipboard: false # Share images from host clipboard, image paste is Ctrl+V on macOS
+  image_clipboard: false # Share images from host clipboard, image paste is Ctrl+V on macOS
   uri_handling: false # Share the host’s non-file URI handler with the devbox through xdg-open (like opening the web browser)
 
 proxy: # Section applies only when proxy is on

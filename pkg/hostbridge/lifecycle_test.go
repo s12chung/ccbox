@@ -79,12 +79,12 @@ func TestJoin_OutlivesContext(t *testing.T) {
 	cancel()
 	require.NoError(t, err)
 
-	token, err := os.ReadFile(Clipboard.tokenPath())
+	token, err := os.ReadFile(ImageClipboard.tokenPath())
 	require.NoError(t, err)
-	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/clipboard/image",
+	body, err := httputil.Body(t.Context(), &http.Client{Timeout: time.Second}, "http://"+testAddr+"/image-clipboard",
 		http.Header{"Authorization": {"Bearer " + string(token)}})
 	require.NoError(t, err)
-	assert.Equal(t, "clipboard", string(body))
+	assert.Equal(t, "image-clipboard", string(body))
 	require.NoError(t, leave())
 	assertStopped(t)
 }
@@ -104,7 +104,7 @@ func TestJoin_Concurrent(t *testing.T) {
 
 	pid := serverPID(t)
 	tokens := bridgeTokens(t)
-	assert.NotEqual(t, tokens[Clipboard], tokens[URIHandling], "each capability must have its own token")
+	assert.NotEqual(t, tokens[ImageClipboard], tokens[URIHandling], "each capability must have its own token")
 
 	leaveLate, err := Join(t.Context())
 	require.NoError(t, err)
@@ -283,7 +283,7 @@ func TestCheckReady(t *testing.T) {
 
 func TestCapability_TokenPath(t *testing.T) {
 	testutil.Home(t)
-	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "clipboard", "token"), Clipboard.tokenPath())
+	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "image-clipboard", "token"), ImageClipboard.tokenPath())
 	assert.Equal(t, filepath.Join(userdir.Tmp(), "hostbridge", "uri-handling", "token"), URIHandling.tokenPath())
 }
 
@@ -303,8 +303,8 @@ func useFakeRoutes(t *testing.T) {
 	original := allCapMap
 	t.Cleanup(func() { allCapMap = original })
 	allCapMap = capabilityMap{}
-	for _, name := range []capability{Clipboard, URIHandling} {
-		allCapMap[name] = fakeRoutes("/image", func(w http.ResponseWriter, _ *http.Request) {
+	for _, name := range []capability{ImageClipboard, URIHandling} {
+		allCapMap[name] = fakeRoutes("/", func(w http.ResponseWriter, _ *http.Request) {
 			_, err := w.Write([]byte(name))
 			assert.NoError(t, err)
 		})

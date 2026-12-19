@@ -44,8 +44,8 @@ const (
 	HostBridgeTokenFile = "token"
 	// HostBridgeMount groups capability binds. Never bind the parent itself.
 	HostBridgeMount = "/run/ccbox/hostbridge"
-	// ClipboardMount is the read-only directory containing the clipboard token.
-	ClipboardMount = HostBridgeMount + "/clipboard"
+	// ImageClipboardMount is the read-only directory containing the image clipboard token.
+	ImageClipboardMount = HostBridgeMount + "/image-clipboard"
 	// URIHandlingMount is the read-only directory containing the URI handling token.
 	URIHandlingMount = HostBridgeMount + "/uri-handling"
 

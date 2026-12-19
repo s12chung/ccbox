@@ -47,13 +47,13 @@ type Config struct {
 
 // Share selects host resources available to every session in the devbox.
 type Share struct {
-	Env         []string
-	Clipboard   bool
-	URIHandling bool
+	Env            []string
+	ImageClipboard bool
+	URIHandling    bool
 }
 
 // HasHostBridge reports whether any shared resource needs the host bridge.
-func (s Share) HasHostBridge() bool { return s.Clipboard || s.URIHandling }
+func (s Share) HasHostBridge() bool { return s.ImageClipboard || s.URIHandling }
 
 // VNC is the desktop's session: the GUI app it installs and launches. A nil VNC
 // runs headless — the GUI app resolvers panic unless Config.HasGUIApp.
@@ -331,9 +331,9 @@ func (c *Config) MarshalYAML() (any, error) {
 		ReadOnlyGlobs:  new(c.ReadOnlyPathsPresent()),
 		ReadOnlyBinds:  new(c.ReadOnlyBindsPresent()),
 		Share: &share{
-			Env:         new(c.Share.Env),
-			Clipboard:   new(c.Share.Clipboard),
-			URIHandling: new(c.Share.URIHandling),
+			Env:            new(c.Share.Env),
+			ImageClipboard: new(c.Share.ImageClipboard),
+			URIHandling:    new(c.Share.URIHandling),
 		},
 	}
 	if c.IsVNC() {
@@ -369,12 +369,12 @@ func (c *Config) RunConfigJSON() (string, error) {
 		guiAppVersion = c.VNC.GUIAppVersion()
 	}
 	body, err := json.Marshal(pkginfo.RunConfig{
-		CLIVersion:           c.CLIVersion(),
-		GUIAppVersion:        guiAppVersion,
-		PortBindingsTCP:      c.PortBindingsTCP(),
-		HostGatewayTCP:       c.HostGatewayTCP(),
-		IsClipboardEnabled:   c.Share.Clipboard,
-		IsURIHandlingEnabled: c.Share.URIHandling,
+		CLIVersion:              c.CLIVersion(),
+		GUIAppVersion:           guiAppVersion,
+		PortBindingsTCP:         c.PortBindingsTCP(),
+		HostGatewayTCP:          c.HostGatewayTCP(),
+		IsImageClipboardEnabled: c.Share.ImageClipboard,
+		IsURIHandlingEnabled:    c.Share.URIHandling,
 	})
 	if err != nil {
 		return "", fmt.Errorf("run config: %w", err)

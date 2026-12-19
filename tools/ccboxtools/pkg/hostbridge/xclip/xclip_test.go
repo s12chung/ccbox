@@ -53,14 +53,14 @@ func TestParse_Unsupported(t *testing.T) {
 }
 
 func TestListFormatsCmd_Run(t *testing.T) {
-	serveClipboardFixture(t, http.MethodHead, "image/png", nil)
+	serveImageClipboardFixture(t, http.MethodHead, "image/png", nil)
 	got, err := listFormatsCmd{}.Run(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "image/png\n", string(got))
 }
 
 func TestListFormatsCmd_Run_WrongFormat(t *testing.T) {
-	serveClipboardFixture(t, http.MethodHead, "text/plain", nil)
+	serveImageClipboardFixture(t, http.MethodHead, "text/plain", nil)
 	got, err := listFormatsCmd{}.Run(t.Context())
 	require.ErrorContains(t, err, "no clipboard PNG")
 	assert.Nil(t, got)
@@ -68,7 +68,7 @@ func TestListFormatsCmd_Run_WrongFormat(t *testing.T) {
 
 func TestReadPNGCmd_Run(t *testing.T) {
 	data := fixturePNG(t)
-	serveClipboardFixture(t, http.MethodGet, "image/png", data)
+	serveImageClipboardFixture(t, http.MethodGet, "image/png", data)
 	got, err := readPNGCmd{}.Run(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, data, got)
@@ -84,7 +84,7 @@ func TestReadPNGCmd_Run_InvalidPNG(t *testing.T) {
 		{"oversized", make([]byte, maxPNGBytes+1), "response body exceeds"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			serveClipboardFixture(t, http.MethodGet, "image/png", tt.body)
+			serveImageClipboardFixture(t, http.MethodGet, "image/png", tt.body)
 			got, err := readPNGCmd{}.Run(t.Context())
 			require.ErrorContains(t, err, tt.wantErr)
 			assert.Nil(t, got)
@@ -92,12 +92,12 @@ func TestReadPNGCmd_Run_InvalidPNG(t *testing.T) {
 	}
 }
 
-func serveClipboardFixture(t *testing.T, method, mime string, body []byte) {
+func serveImageClipboardFixture(t *testing.T, method, mime string, body []byte) {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, method, r.Method)
 		assert.Equal(t, "Bearer fixture", r.Header.Get("Authorization"))
-		assert.Equal(t, "/clipboard/image", r.URL.Path)
+		assert.Equal(t, "/image-clipboard", r.URL.Path)
 		w.Header().Set("Content-Type", mime)
 		if body != nil {
 			_, err := w.Write(body)
@@ -109,8 +109,8 @@ func serveClipboardFixture(t *testing.T, method, mime string, body []byte) {
 	old := client
 	t.Cleanup(func() { client = old })
 	client = &hostbridge.Client{Capability: old.Capability, BaseURL: s.URL, Mount: t.TempDir()}
-	require.NoError(t, os.Mkdir(client.Mount+"/clipboard", 0o700))
-	require.NoError(t, os.WriteFile(client.Mount+"/clipboard/token", []byte("fixture"), 0o600))
+	require.NoError(t, os.Mkdir(client.Mount+"/image-clipboard", 0o700))
+	require.NoError(t, os.WriteFile(client.Mount+"/image-clipboard/token", []byte("fixture"), 0o600))
 }
 
 func fixturePNG(t *testing.T) []byte {

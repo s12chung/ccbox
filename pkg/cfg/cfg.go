@@ -228,9 +228,9 @@ func init() {
 }
 
 type share struct {
-	Env         *[]string `yaml:"env"`
-	Clipboard   *bool     `yaml:"clipboard"`
-	URIHandling *bool     `yaml:"uri_handling"`
+	Env            *[]string `yaml:"env"`
+	ImageClipboard *bool     `yaml:"image_clipboard"`
+	URIHandling    *bool     `yaml:"uri_handling"`
 }
 
 func init() {
