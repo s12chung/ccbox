@@ -2,6 +2,8 @@ package docker
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
@@ -10,22 +12,32 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 )
 
-// ContainerClean removes the projectDir's devbox containers (every variant), found
-// by their label — running ones are stopped, like conflictErr's `docker rm -f` fix
-func ContainerClean(ctxD *dock.CtxD, projectDir string) error {
+// ContainerClean force-removes all project variants and returns the names
+// it deleted, even on partial failure.
+func ContainerClean(ctxD *dock.CtxD, projectDir string) ([]string, error) {
 	resp, err := ctxD.D.ContainerList(ctxD.Ctx, container.ListOptions{
 		All:     true,
 		Filters: filters.NewArgs(filters.Arg("label", ccboxProjectLabelKey+"="+projectDir)),
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	var errs []error
+	var deleted []string
+	var cleanErr error
 	for _, c := range resp {
-		if err := ctxD.D.ContainerRemove(ctxD.Ctx, c.ID, container.RemoveOptions{Force: true}); err != nil && !errdefs.IsNotFound(err) {
-			errs = append(errs, err)
+		err := ctxD.D.ContainerRemove(ctxD.Ctx, c.ID, container.RemoveOptions{Force: true})
+		switch {
+		case err == nil:
+			name := c.ID
+			if len(c.Names) > 0 {
+				name = strings.TrimPrefix(c.Names[0], "/")
+			}
+			deleted = append(deleted, name)
+		case !errdefs.IsNotFound(err):
+			cleanErr = errors.Join(cleanErr, err)
 		}
 	}
-	return errors.Join(errs...)
+	slices.Sort(deleted)
+	return deleted, cleanErr
 }
