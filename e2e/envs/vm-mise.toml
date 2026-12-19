@@ -1,7 +1,7 @@
 [tools]
 # ccbox:tools-begin
 go = "1.27"
-golangci-lint = "2.15"
+golangci-lint = "2.16.0"
 node = "26.13"
 python = "3.15"
 shellcheck = "0.11"

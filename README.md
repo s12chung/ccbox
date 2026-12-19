@@ -53,7 +53,7 @@ Container creation can be foregrounded via `ccbox run`, streaming its logs.
 
 The host can access container ports via `port_bindings`. The container can access host ports via `host_gateway`. Conflicts error out.
 
-`tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, `share.*` for sharing for ENV vars and clipboard images. See documented [config file][config] for more.
+Use `tmpfs_masks`, `volume_masks`, `read_only_globs` and `read_only_binds` for filesystem control, and `share.*` to share ENV vars, clipboard images, or URI handling. See the documented [config file][config] for more.
 
 See the [`adminSection`][agents_admin] of `AGENTS.tmpl.md` for notes on persistence.
 
