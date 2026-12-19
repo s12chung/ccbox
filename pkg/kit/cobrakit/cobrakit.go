@@ -3,6 +3,15 @@ package cobrakit
 
 import "github.com/spf13/cobra"
 
+// DupCmd shallow-copies a leaf command with a new usage string and optional aliases.
+// Call it before registering the command or configuring flags to avoid sharing Cobra state.
+func DupCmd(cmd *cobra.Command, use string, aliases ...string) *cobra.Command {
+	dup := *cmd
+	dup.Use = use
+	dup.Aliases = aliases
+	return &dup
+}
+
 // WithinCmd reports whether cmd is c or any of its subcommands
 func WithinCmd(cmd, c *cobra.Command) bool {
 	for cur := cmd; cur != nil; cur = cur.Parent() {

@@ -8,6 +8,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestDupCmd(t *testing.T) {
+	ls := &cobra.Command{Use: "ls [name]", Aliases: []string{"list"}}
+	ps := DupCmd(ls, "ps", "status", "processes")
+
+	assert.NotSame(t, ls, ps)
+	assert.Equal(t, "ps", ps.Use)
+	assert.Equal(t, []string{"status", "processes"}, ps.Aliases)
+}
+
 func TestWithinCmd(t *testing.T) {
 	sub, subSub := &cobra.Command{Use: "sub"}, &cobra.Command{Use: "subsub"}
 	root := &cobra.Command{Use: "root"}

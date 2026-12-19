@@ -4,6 +4,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/s12chung/ccbox/pkg/docker"
+	"github.com/s12chung/ccbox/pkg/kit/cobrakit"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 )
 
@@ -11,6 +12,8 @@ var containerCmd = &cobra.Command{
 	Use:   "container",
 	Short: "Manage devbox containers",
 }
+
+var containerLsCmd = cobrakit.DupCmd(psCmd, "ls")
 
 var containerCleanCmd = &cobra.Command{
 	Use:   "clean",
@@ -21,4 +24,4 @@ var containerCleanCmd = &cobra.Command{
 	},
 }
 
-func init() { containerCmd.AddCommand(containerCleanCmd) }
+func init() { containerCmd.AddCommand(containerLsCmd, containerCleanCmd) }
