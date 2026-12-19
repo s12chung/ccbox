@@ -13,7 +13,7 @@
   - Unprivileged user, no root, disposable container (key [identity src][identity] and [seccomp src][seccomp])
   - Configurable filesystem and ENV var access (see [config file][config])
   - Configurable allowlist egress firewall under a netns through [tinyproxy][tinyproxy] (key [networking src][networking])
-- Shareable `skills` and dynamic `AGENTS.md`
+- Seamless container management - `ccbox` with no args is enough for most workflows, even across multiple terminals. It builds, runs, and execs into your project container, then cleans up when your last session exits
 
 ## Quickstart
 
