@@ -71,10 +71,10 @@ To disable the proxy, flag with `--no-proxy` or set the config. The proxy is rel
 
 ccbox's user dir is `~/.ccbox`, where you can control:
 
-- The user level [mise.toml][mise_config] and its lock file, which are overridden by the project level ones
-- The [config file][config], which is merged with the project level config
+- The user-level [mise.toml][mise_config] and `mise.lock`, which are overridden by project-level files of the same name
+- The [ccbox.yaml][config] file, which is merged with the project's `.ccbox.yaml` (with leading dot)
 - Global [LLM harness CLIs][cli_skill], [model providers][provider_skill], and [runtimes][runtime_skill] -- just read or use the skills in the links
-- `AGENTS.md` and `skills` shared with each CLI if none exist in the CLI's native harness config directory
+- `AGENTS.md` and `skills` both shared with each CLI if none exist in the CLI's native harness config directory
 
 By default, a dynamic `AGENTS.tmpl.md` is provided, which renders to `AGENTS.md` if none exist. CLI `AGENTS.md` always takes precedence.
 
