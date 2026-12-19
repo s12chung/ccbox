@@ -63,6 +63,8 @@ We lock down as much as possible, but trust anything you mount/share and your eg
 
 `ccbox exec` run in a netns through [tinyproxy][tinyproxy], which forwards only to an allowlist of domains. Runtimes, providers, and harnesses have allowlists too, which are accessible via `ccbox-*` aliases. `ccbox config aliases` prints expansions for these aliases.
 
+Allowlists are project scoped.
+
 To disable the proxy, flag with `--no-proxy` or set the config. The proxy is reloadable via `ccbox proxy reload`.
 
 ## Configuration

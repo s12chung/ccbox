@@ -40,9 +40,12 @@ func (pm *ProxyMap) Options(onChanged func(changed string)) *docker.ProxyOptions
 			return nil
 		},
 		// contents go, not the dir: a devbox may still bind it
-		OnStop: func() error { return osutil.ClearDir(proxyLiveDir()) },
+		OnStop: func() error { return osutil.ClearDir(proxyLiveDir(pm.cfg.ProjectDir(), pm.cfg.IsVNC())) },
 	}
 }
+
+// DevboxName identifies the devbox whose proxy watches this allow file.
+func (pm *ProxyMap) DevboxName() string { return devboxName(pm.cfg.ProjectDir(), pm.cfg.IsVNC(), true) }
 
 // Refresh re-renders the allow file from the config, rewrites it, and shows diff —
 // the container's watcher reloads the proxy off the rename.
@@ -52,7 +55,7 @@ func (pm *ProxyMap) Refresh() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := osutil.AtomicWriteFile(proxyAllowPath(), fresh); err != nil {
+	if err := osutil.AtomicWriteFile(proxyAllowPath(pm.cfg.ProjectDir(), pm.cfg.IsVNC()), fresh); err != nil {
 		return "", err
 	}
 	return changed, nil
@@ -60,7 +63,7 @@ func (pm *ProxyMap) Refresh() (string, error) {
 
 // allowlistDiff diffs in bare domains. A missing file diffs from nothing.
 func (pm *ProxyMap) allowlistDiff(fresh []byte) (string, error) {
-	body, err := os.ReadFile(proxyAllowPath()) // #nosec G304 -- the proxy's own live file
+	body, err := os.ReadFile(proxyAllowPath(pm.cfg.ProjectDir(), pm.cfg.IsVNC())) // #nosec G304 -- the proxy's own live file
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}

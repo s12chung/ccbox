@@ -33,12 +33,16 @@ func TestDevboxLogPath(t *testing.T) {
 
 func TestProxyLiveDir(t *testing.T) {
 	home := testutil.Home(t)
-	assert.Equal(t, filepath.Join(home, ".ccbox", "tmp", "proxy"), proxyLiveDir())
+	projectDir := "/Users/me/myproj"
+	dir := filepath.Join(home, ".ccbox", "tmp", slug.Path(projectDir))
+	assert.Equal(t, filepath.Join(dir, "proxy"), proxyLiveDir(projectDir, false))
+	assert.Equal(t, filepath.Join(dir, "proxy-vnc"), proxyLiveDir(projectDir, true))
 }
 
 func TestProxyAllowPath(t *testing.T) {
 	home := testutil.Home(t)
-	assert.Equal(t, filepath.Join(home, ".ccbox", "tmp", "proxy", "allow.txt"), proxyAllowPath())
+	projectDir := "/Users/me/myproj"
+	assert.Equal(t, filepath.Join(home, ".ccbox", "tmp", slug.Path(projectDir), "proxy", "allow.txt"), proxyAllowPath(projectDir, false))
 }
 
 func TestProxyLogPath(t *testing.T) {

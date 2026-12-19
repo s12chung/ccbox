@@ -318,7 +318,7 @@ read_only_binds:
 		docker.NewBind(filepath.Join(home, ".ccbox", "harness-config", "pi"), "/home/ccbox/.pi/agent"),
 		docker.NewBind(filepath.Join(home, ".ccbox", "tmp", "persist", s), "/home/ccbox/.ccbox/persist"),
 		docker.NewBind(filepath.Join(home, ".ccbox", "skills"), "/home/ccbox/.pi/agent/skills"),
-		docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly(),
+		docker.NewBind(proxyLiveDir(projectDir, false), pkginfo.ProxyMount).ReadOnly(),
 		docker.NewVolume("ccbox-clis", install.DefaultRoot).Global().OwnedBy("0", "0"),
 		docker.NewVolume("ccbox"+s+"-cache-cache-default", "/home/ccbox/.cache"),
 		docker.NewVolume("ccbox"+s+"-cargo-cache-default", "/home/ccbox/.cargo"),
@@ -368,7 +368,7 @@ func TestRunMap_HostOptions_NoProxy(t *testing.T) {
 	defer func() { require.NoError(t, clean()) }()
 
 	assert.NotContains(t, hostOptions.Mounts,
-		docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly(),
+		docker.NewBind(proxyLiveDir(config.ProjectDir(), false), pkginfo.ProxyMount).ReadOnly(),
 		"a no-proxy run has no proxy, so no allow-file bind")
 }
 

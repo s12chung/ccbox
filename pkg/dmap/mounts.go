@@ -54,7 +54,7 @@ func (rm *RunMap) binds(isProxied bool) ([]docker.Mount, func() error, error) {
 			docker.NewBind(persistBind.HostPath, persistBind.ContainerPath),
 		},
 		shareBinds(share.SkillsBind(c.Name)),
-		proxyAllowBind(isProxied),
+		proxyAllowBind(projectDir, rm.cfg.IsVNC(), isProxied),
 		volumes(rootOwnedVolumes(rm.cfg.IsVNC()), true, true),
 		volumes(cacheVolumeNames(projectDir, rm.cacheVolumes), false, false),
 		fileMasks(projectDir, rm.cfg.TmpfsMasksFiles()),
@@ -68,11 +68,11 @@ func (rm *RunMap) binds(isProxied bool) ([]docker.Mount, func() error, error) {
 	), clean, nil
 }
 
-func proxyAllowBind(isProxied bool) []docker.Mount {
+func proxyAllowBind(projectDir string, serveVNC, isProxied bool) []docker.Mount {
 	if !isProxied {
 		return nil
 	}
-	return []docker.Mount{docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly()}
+	return []docker.Mount{docker.NewBind(proxyLiveDir(projectDir, serveVNC), pkginfo.ProxyMount).ReadOnly()}
 }
 
 // volumes renders a name→dir map as volume binds under the given scope, sorted for a

@@ -25,17 +25,17 @@ func TestProxyMap_Options(t *testing.T) {
 	var reported []string
 	options := NewProxyMap(config).Options(func(changed string) { reported = append(reported, changed) })
 	assert.Equal(t, proxyLogPath(config.ProjectDir(), false), options.LogFile)
-	require.True(t, osutil.Missing(proxyLiveDir()), "rendering alone writes nothing")
+	require.True(t, osutil.Missing(proxyLiveDir(config.ProjectDir(), false)), "rendering alone writes nothing")
 	assert.Empty(t, reported, "rendering alone reports nothing")
 
 	require.NotNil(t, options.BeforeStart)
 	require.NoError(t, options.BeforeStart())
-	written, err := os.ReadFile(proxyAllowPath())
+	written, err := os.ReadFile(proxyAllowPath(config.ProjectDir(), false))
 	require.NoError(t, err)
 	assert.Equal(t, allowContents, written)
 	// a racing reload never reads a partial file: the dir holds exactly the allow file,
 	// with no temp file left behind
-	entries, err := os.ReadDir(proxyLiveDir())
+	entries, err := os.ReadDir(proxyLiveDir(config.ProjectDir(), false))
 	require.NoError(t, err)
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
@@ -43,13 +43,18 @@ func TestProxyMap_Options(t *testing.T) {
 	}
 	assert.Equal(t, []string{pkginfo.ProxyAllowFile}, names)
 
+	vnc := *config
+	vnc.VNC = &cfg.VNC{}
+	_, err = NewProxyMap(&vnc).Refresh()
+	require.NoError(t, err)
+
 	require.NotNil(t, options.OnStop)
 	require.NoError(t, options.OnStop())
-	require.True(t, osutil.Present(proxyLiveDir()), "the dir stays: a devbox may still bind it")
-	entries, err = os.ReadDir(proxyLiveDir())
+	entries, err = os.ReadDir(proxyLiveDir(config.ProjectDir(), false))
 	require.NoError(t, err)
 	assert.Empty(t, entries)
 	require.NoError(t, options.OnStop(), "an empty dir is already clean")
+	assert.FileExists(t, proxyAllowPath(config.ProjectDir(), true))
 }
 
 func TestProxyMap_AllowlistDiff(t *testing.T) {
@@ -93,7 +98,7 @@ func TestProxyMap_Refresh(t *testing.T) {
 	changed, err := pm.Refresh()
 	require.NoError(t, err)
 	assert.Equal(t, "+new.example.dev", changed, "a missing file diffs from nothing")
-	written, err := os.ReadFile(proxyAllowPath())
+	written, err := os.ReadFile(proxyAllowPath(config.ProjectDir(), false))
 	require.NoError(t, err)
 	assert.Equal(t, allowfile.Render(config.AllowlistExpanded()), written)
 
@@ -107,6 +112,15 @@ func TestProxyMap_Refresh(t *testing.T) {
 	assert.Empty(t, changed, "a second refresh is a no-op diff")
 }
 
+func TestProxyMap_Refresh_ProjectScope(t *testing.T) {
+	config := loadConfig(t, "cli: pi@latest\nproxy:\n  enabled: true\n  allowlist: [example.com]\n")
+	_, err := NewProxyMap(config).Refresh()
+	require.NoError(t, err)
+	assert.FileExists(t, proxyAllowPath(config.ProjectDir(), false))
+	assert.NoFileExists(t, proxyAllowPath(config.ProjectDir(), true))
+	assert.NoFileExists(t, proxyAllowPath(t.TempDir(), false))
+}
+
 func TestProxyMap_Options_OnRefresh(t *testing.T) {
 	testutil.Home(t)
 
@@ -118,7 +132,7 @@ func TestProxyMap_Options_OnRefresh(t *testing.T) {
 	options := NewProxyMap(config).Options(func(changed string) { reported = append(reported, changed) })
 	require.NoError(t, options.OnRefresh())
 
-	written, err := os.ReadFile(proxyAllowPath())
+	written, err := os.ReadFile(proxyAllowPath(config.ProjectDir(), false))
 	require.NoError(t, err)
 	assert.Equal(t, allowfile.Render(config.AllowlistExpanded()), written)
 	require.NoError(t, options.OnRefresh(), "a re-refresh is clean")

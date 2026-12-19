@@ -81,13 +81,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 		var err error
-		config, err = cfg.Load(mustGetwd(), cfg.Flags{
-			CLI:             flags.CLI,
-			VNC:             flags.VNC,
-			PortBindingsTCP: flags.PortBindingsTCP,
-			HostGatewayTCP:  flags.HostGatewayTCP,
-			NoProxy:         flags.NoProxy,
-		})
+		config, err = cfg.Load(mustGetwd(), configFlags())
 		if err != nil {
 			return err
 		}
@@ -98,6 +92,16 @@ var rootCmd = &cobra.Command{
 		miseState.isProjectLevel = osutil.Present(mise.ProjectConfigPath(config.ProjectDir()))
 		return prompt.ProjectDirSize(config.ProjectDir())
 	},
+}
+
+func configFlags() cfg.Flags {
+	return cfg.Flags{
+		CLI:             flags.CLI,
+		VNC:             flags.VNC,
+		PortBindingsTCP: flags.PortBindingsTCP,
+		HostGatewayTCP:  flags.HostGatewayTCP,
+		NoProxy:         flags.NoProxy,
+	}
 }
 
 // Execute runs the CLI

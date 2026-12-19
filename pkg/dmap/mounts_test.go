@@ -64,10 +64,12 @@ func testRunMap(t *testing.T, body string) *RunMap {
 }
 
 func TestProxyAllowBind(t *testing.T) {
-	bind := docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly()
-
-	assert.Equal(t, []docker.Mount{bind}, proxyAllowBind(true))
-	assert.Empty(t, proxyAllowBind(false))
+	projectDir := t.TempDir()
+	for _, serveVNC := range []bool{false, true} {
+		bind := docker.NewBind(proxyLiveDir(projectDir, serveVNC), pkginfo.ProxyMount).ReadOnly()
+		assert.Equal(t, []docker.Mount{bind}, proxyAllowBind(projectDir, serveVNC, true))
+		assert.Empty(t, proxyAllowBind(projectDir, serveVNC, false))
+	}
 }
 
 func TestVolumes(t *testing.T) {
