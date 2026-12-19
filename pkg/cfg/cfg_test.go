@@ -300,7 +300,7 @@ func TestSeedConfig(t *testing.T) {
 	want := Config{
 		CLIRef:        "pi@latest",
 		Images:        testImages,
-		Share:         Share{Env: []string{"TERM", "COLORTERM"}},
+		Share:         Share{Env: []string{"TERM", "COLORTERM"}, URIHandling: true},
 		TmpfsMasks:    tmpfsDefaults,
 		VolumeMasks:   volumeDefaults,
 		ReadOnlyGlobs: roGlobDefaults,

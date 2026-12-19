@@ -293,7 +293,7 @@ func userSeedConfig(cliName string, refs Images) *config {
 	return &config{
 		CLIRef:        new(cliName + "@" + pkginfo.LatestVersion),
 		Images:        new(images(refs)),
-		Share:         &share{Env: new([]string{"TERM", "COLORTERM"})},
+		Share:         &share{Env: new([]string{"TERM", "COLORTERM"}), URIHandling: new(true)},
 		TmpfsMasks:    new(tmpfsDefaults),
 		VolumeMasks:   new(volumeDefaults),
 		ReadOnlyGlobs: new(roGlobDefaults),
