@@ -8,9 +8,7 @@ teardown() {
     npm uninstall -g cowsay >/dev/null 2>&1 || true
     pip uninstall -y pyfiglet >/dev/null 2>&1 || true
     rm -f "$HOME/go/bin/2fa"
-    if [ -n "${zig_bin:-}" ]; then
-        rm -f "$HOME/.local/bin/$zig_bin"
-    fi
+    cargo uninstall b3sum >/dev/null 2>&1 || true
     mise uninstall jq@1.7.1 >/dev/null 2>&1 || true
 }
 
@@ -56,7 +54,7 @@ teardown() {
 }
 
 @test "apt bootstrap: source-build toolchain present" {
-    # pip sdists and cgo all compile against this baked toolchain
+    # pip sdists, C-dep crates, and cgo all compile against this baked toolchain
     for pkg in build-essential libatomic1 pkg-config; do
         dpkg -s "$pkg" >/dev/null
     done
@@ -97,15 +95,10 @@ teardown() {
     assert_on_path_under 2fa "$HOME/go/bin"
 }
 
-@test "zig: install lands in ~/.local/bin and on PATH" {
-    local project
-    project="$(mktemp -d "$BATS_TEST_TMPDIR/ccboxzigXXXXXXXX")"
-    zig_bin="${project##*/}"
-    cd "$project"
-    zig init
-    zig build install --prefix "$HOME/.local"
-    [ -x "$HOME/.local/bin/$zig_bin" ]
-    assert_on_path_under "$zig_bin" "$HOME/.local/bin"
+@test "cargo: install lands in ~/.cargo/bin and on PATH (CARGO_HOME)" {
+    cargo install b3sum --locked --quiet
+    [ -x "$HOME/.cargo/bin/b3sum" ]
+    assert_on_path_under b3sum "$HOME/.cargo/bin"
 }
 
 @test "mise: user 'mise use' installs into ~/.local/share/mise" {

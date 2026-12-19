@@ -30,7 +30,7 @@ func TestRenderConfig_AllRuntimes(t *testing.T) {
 	}
 	rts := must.Get(mise.ResolvedTools(t.Context(), slices.Concat(tools, mise.DevTools()), mise.ToolState{Pins: map[string]string{
 		"go": "1.26", "golangci-lint": "2.13.1", "node": "26.3.0", "npm:oxlint": "1.28.0", "npm:oxfmt": "0.18.0",
-		"python": "3.13", "zig": "0.15.2",
+		"python": "3.13", "rust": "1.99",
 		"aqua:astral-sh/ruff": "0.17", "aqua:astral-sh/ty": "0.0", "aqua:astral-sh/uv": "0.10",
 		"ripgrep": "15.2", "jq": "1.8", "yq": "4.54", "shellcheck": "0.11",
 	}}))

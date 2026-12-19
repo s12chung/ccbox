@@ -8,7 +8,7 @@
 - Pluggable CLIs, providers, and runtimes - built in, or bring your own:
   - LLM harness CLIs ([skill][cli_skill]) - Antigravity, Claude Code, Codex, OpenCode, and Pi are built in with defaults and safeguards
   - Model providers ([skill][provider_skill]) - [a bunch][providers] are built in
-  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, C/C++, and Zig are built in with optional lint tooling; only NodeJS is required
+  - Runtimes ([skill][runtime_skill]) - NodeJS, Python, Golang, C/C++, and Rust are built in with optional lint tooling; only NodeJS is required
 - Hardened:
   - Unprivileged user, no root, disposable container (key [identity src][identity] and [seccomp src][seccomp])
   - Configurable filesystem and ENV var access (see [config file][config])

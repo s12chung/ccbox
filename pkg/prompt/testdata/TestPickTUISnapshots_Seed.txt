@@ -23,7 +23,7 @@
      ∟[ ] npm:oxlint
      ∟[ ] npm:oxfmt
     [ ] python
-    [ ] zig
+    [ ] rust
 
     [x] ripgrep
     [x] shellcheck (shell linter)

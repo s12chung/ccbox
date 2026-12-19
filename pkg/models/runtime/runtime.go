@@ -138,11 +138,24 @@ var builtinRuntimes = []Runtime{
 			{Name: "aqua:astral-sh/uv", Hint: "Package manager"},
 		},
 	},
-	// Zig: toolchain distributions and documentation
+	// Rust: rustup, toolchain downloads, crate registry and documentation
 	{
-		Name:     "zig",
-		Domains:  []string{"ziglang.org"},
-		MiseTool: mise.Tool{Name: "zig"},
+		Name:     "rust",
+		Domains:  []string{"rustup.rs", "rust-lang.org", "crates.io", "docs.rs"},
+		MiseTool: mise.Tool{Name: "rust"},
+		// no MiseToolsOptional: clippy and rustfmt ship as the toolchain's rustup components
+		// rustup and cargo default their homes under the build's HOME — root's, unreadable
+		// to ccbox — so both are system-side, and only the toolchain home bakes
+		EnvVars: map[string]string{"RUSTUP_HOME": "/usr/local/share/mise/rustup"},
+		EnvBuildDeps: map[string]string{
+			"CARGO_HOME":  "/usr/local/share/mise/cargo",
+			"RUSTUP_HOME": "/usr/local/share/mise/rustup",
+		},
+		// Bypass mise's shims: they reject the baked Rust install when CARGO_HOME changes.
+		//
+		// https://github.com/jdx/mise/blob/107f347fbf16af1a76d05c17bcb7875b5b367ef4/src/toolset/toolset_install.rs#L1189
+		BinEntries:   []string{"/usr/local/share/mise/cargo/bin", "/home/ccbox/.cargo/bin"},
+		CacheVolumes: []string{"/home/ccbox/.cargo"}, // cargo registry + git dep caches; cargo install's bin dir
 	},
 }
 

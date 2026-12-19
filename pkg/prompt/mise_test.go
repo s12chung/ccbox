@@ -215,7 +215,7 @@ func TestRuntimeItems(t *testing.T) {
 			python = item
 		}
 	}
-	assert.Equal(t, []string{"go", "node", "python", "zig"}, names, "every runtime in All()'s order")
+	assert.Equal(t, []string{"go", "node", "python", "rust"}, names, "every runtime in All()'s order")
 	assert.True(t, node.IsDisabled, "node's row is locked — the always-installed runtime")
 	assert.Equal(t, "required", node.Model.Hint())
 	assert.True(t, node.RevealUnchecked, "the optionals start unchecked")

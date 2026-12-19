@@ -165,8 +165,11 @@ func TestAliasSections(t *testing.T) {
 		"#   - pythonhosted.org",
 		"#   - python.org",
 		"",
-		"# ccbox-zig-runtime:",
-		"#   - ziglang.org",
+		"# ccbox-rust-runtime:",
+		"#   - rustup.rs",
+		"#   - rust-lang.org",
+		"#   - crates.io",
+		"#   - docs.rs",
 	}, printutil.Render(aliasSections()))
 }
 

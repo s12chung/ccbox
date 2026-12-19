@@ -321,6 +321,7 @@ read_only_binds:
 		docker.NewBind(proxyLiveDir(), pkginfo.ProxyMount).ReadOnly(),
 		docker.NewVolume("ccbox-clis", install.DefaultRoot).Global().OwnedBy("0", "0"),
 		docker.NewVolume("ccbox"+s+"-cache-cache-default", "/home/ccbox/.cache"),
+		docker.NewVolume("ccbox"+s+"-cargo-cache-default", "/home/ccbox/.cargo"),
 		docker.NewVolume("ccbox"+s+"-go-cache-default", "/home/ccbox/go"),
 		docker.NewVolume("ccbox"+s+"-local-cache-default", "/home/ccbox/.local"),
 		docker.NewVolume("ccbox"+s+"-npm--global-cache-default", "/home/ccbox/.npm-global"),

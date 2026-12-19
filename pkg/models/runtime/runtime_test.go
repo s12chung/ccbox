@@ -68,7 +68,7 @@ func TestAll_Data_Corroborates(t *testing.T) {
 			// every env'd path is a cache volume or PATH entry: the volumes seed what the env points at
 			for k, v := range r.EnvVars {
 				if !strings.HasPrefix(v, containerHome+"/") {
-					continue // not per-project state (NPM_CONFIG_UPDATE_NOTIFIER=false)
+					continue // not per-project state (NPM_CONFIG_UPDATE_NOTIFIER=false, RUSTUP_HOME system-side)
 				}
 				assert.Containsf(t, dirs, v, "%s points outside the runtime's dirs", k)
 			}
@@ -170,7 +170,7 @@ func TestLoadUser(t *testing.T) {
 		writeUserRuntime(t, "elixir", userRuntimeYAML)
 		Load()
 
-		assert.Equal(t, []string{"elixir", "go", nodeName, "python", "ruby", "zig"}, names())
+		assert.Equal(t, []string{"elixir", "go", nodeName, "python", "ruby", "rust"}, names())
 
 		domains, ok := set.DomainsFor("ccbox-ruby-runtime")
 		require.True(t, ok)
