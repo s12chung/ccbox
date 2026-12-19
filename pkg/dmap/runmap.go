@@ -57,7 +57,7 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 	if rm.cfg.Share.ImageClipboard {
 		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.ImageClipboard.TokenDir(), pkginfo.ImageClipboardMount).ReadOnly())
 	}
-	if rm.cfg.Share.URIHandling {
+	if rm.cfg.Share.URIHandling != nil {
 		options.Mounts = append(options.Mounts, docker.NewBind(hostbridge.URIHandling.TokenDir(), pkginfo.URIHandlingMount).ReadOnly())
 	}
 	return options, clean, nil

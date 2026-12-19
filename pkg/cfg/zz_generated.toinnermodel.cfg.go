@@ -86,8 +86,14 @@ func (x *share) toInnerModel() Share {
 		out.ImageClipboard = *x.ImageClipboard
 	}
 	if x.URIHandling != nil {
-		out.URIHandling = *x.URIHandling
+		urihandling := x.URIHandling.toInnerModel()
+		out.URIHandling = &urihandling
 	}
+	return out
+}
+
+func (x *uriHandling) toInnerModel() URIHandling {
+	var out URIHandling
 	return out
 }
 

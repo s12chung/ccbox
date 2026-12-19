@@ -49,11 +49,14 @@ type Config struct {
 type Share struct {
 	Env            []string
 	ImageClipboard bool
-	URIHandling    bool
+	URIHandling    *URIHandling
 }
 
+// URIHandling controls access to the host's non-file URI handlers.
+type URIHandling struct{}
+
 // HasHostBridge reports whether any shared resource needs the host bridge.
-func (s Share) HasHostBridge() bool { return s.ImageClipboard || s.URIHandling }
+func (s Share) HasHostBridge() bool { return s.ImageClipboard || s.URIHandling != nil }
 
 // VNC is the desktop's session: the GUI app it installs and launches. A nil VNC
 // runs headless — the GUI app resolvers panic unless Config.HasGUIApp.
@@ -333,11 +336,13 @@ func (c *Config) MarshalYAML() (any, error) {
 		Share: &share{
 			Env:            new(c.Share.Env),
 			ImageClipboard: new(c.Share.ImageClipboard),
-			URIHandling:    new(c.Share.URIHandling),
 		},
 	}
 	if c.IsVNC() {
 		out.VNC = &vnc{Enabled: new(true), GUIAppRef: c.VNC.GUIAppRef}
+	}
+	if c.Share.URIHandling != nil {
+		out.Share.URIHandling = &uriHandling{Enabled: new(true)}
 	}
 	if c.Proxy != nil {
 		out.Proxy = &proxy{Enabled: new(true), Allowlist: c.Proxy.Allowlist}
@@ -374,7 +379,7 @@ func (c *Config) RunConfigJSON() (string, error) {
 		PortBindingsTCP:         c.PortBindingsTCP(),
 		HostGatewayTCP:          c.HostGatewayTCP(),
 		IsImageClipboardEnabled: c.Share.ImageClipboard,
-		IsURIHandlingEnabled:    c.Share.URIHandling,
+		IsURIHandlingEnabled:    c.Share.URIHandling != nil,
 	})
 	if err != nil {
 		return "", fmt.Errorf("run config: %w", err)

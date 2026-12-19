@@ -224,8 +224,9 @@ func TestRunMap_RunOptions_HostBridge(t *testing.T) {
 	}{
 		{"Neither", "", false, false},
 		{"ImageClipboard", "share:\n  image_clipboard: true\n", true, false},
-		{"URIHandling", "share:\n  uri_handling: true\n", false, true},
-		{"BothWithVNC", "share:\n  image_clipboard: true\n  uri_handling: true\nvnc:\n  enabled: true\n", true, true},
+		{"URIHandling", "share:\n  uri_handling:\n    enabled: true\n", false, true},
+		{"URIHandlingDisabled", "share:\n  uri_handling:\n    enabled: false\n", false, false},
+		{"BothWithVNC", "share:\n  image_clipboard: true\n  uri_handling:\n    enabled: true\nvnc:\n  enabled: true\n", true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rm := testRunMap(t, tt.config)

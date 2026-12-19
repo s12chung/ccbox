@@ -537,7 +537,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		VolumeMasks:    append(append([]string{}, volumeDefaults...), "cache"),
 		ReadOnlyGlobs:  roGlobDefaults,
 		ReadOnlyBinds:  map[string]string{"~/.config/git": "~/.config/git"},
-		Share:          Share{Env: []string{"FOO"}, ImageClipboard: true, URIHandling: true},
+		Share:          Share{Env: []string{"FOO"}, ImageClipboard: true, URIHandling: &URIHandling{}},
 		Proxy: &Proxy{
 			Allowlist: []string{"user.example.dev", DefaultsAlias, "example.com"},
 		},
@@ -561,7 +561,7 @@ func TestConfig_MarshalYAMLResolves(t *testing.T) {
 		ReadOnlyBinds: new(map[string]string{ // the git config dir is present here: kept, resolved
 			filepath.Join(home, ".config", "git"): "/home/ccbox/.config/git",
 		}),
-		Share: &share{Env: new([]string{"FOO"}), ImageClipboard: new(true), URIHandling: new(true)},
+		Share: &share{Env: new([]string{"FOO"}), ImageClipboard: new(true), URIHandling: &uriHandling{Enabled: new(true)}},
 		Proxy: &proxy{ // the allowlist renders raw: the alias stays a token
 			Enabled:   new(true),
 			Allowlist: []string{"user.example.dev", DefaultsAlias, "example.com"},
@@ -591,7 +591,7 @@ func TestConfig_RunConfigJSON(t *testing.T) {
 		},
 		{
 			"URI handling only",
-			Config{CLIRef: "pi@latest", Share: Share{URIHandling: true}},
+			Config{CLIRef: "pi@latest", Share: Share{URIHandling: &URIHandling{}}},
 			pkginfo.RunConfig{CLIVersion: pkginfo.LatestVersion, IsURIHandlingEnabled: true},
 		},
 		{

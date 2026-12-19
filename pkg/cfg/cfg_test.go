@@ -243,7 +243,7 @@ func docsConfig() *config {
 	c.DefaultVariant = &defaultVariant{PortBindings: &portBindings{TCP: "3000,8000,5173"}}
 	c.HostGateway = &hostGateway{TCP: "5432"}
 	c.Share.ImageClipboard = new(false)
-	c.Share.URIHandling = new(false)
+	c.Share.URIHandling.Enabled = new(false)
 	return c
 }
 
@@ -300,7 +300,7 @@ func TestSeedConfig(t *testing.T) {
 	want := Config{
 		CLIRef:        "pi@latest",
 		Images:        testImages,
-		Share:         Share{Env: []string{"TERM", "COLORTERM"}, URIHandling: true},
+		Share:         Share{Env: []string{"TERM", "COLORTERM"}, URIHandling: &URIHandling{}},
 		TmpfsMasks:    tmpfsDefaults,
 		VolumeMasks:   volumeDefaults,
 		ReadOnlyGlobs: roGlobDefaults,
@@ -437,7 +437,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 	bodies := map[string]string{    // one entry per configFiles term
 		"user": "cli: pi@0.9.2\n" + imagesYAML + "tmpfs_masks:\n  - .idea\n  - dist\n" +
 			"read_only_binds:\n  ~/.config/git: ~/.config/git\n  ~/fonts: /home/ccbox/fonts\n" +
-			"share:\n  env: [FOO, BAR]\n  image_clipboard: true\n  uri_handling: true\n" +
+			"share:\n  env: [FOO, BAR]\n  image_clipboard: true\n  uri_handling:\n    enabled: true\n" +
 			"vnc:\n  enabled: true\n  gui_app: zcode@latest\nproxy:\n  enabled: true\n  allowlist:\n    - user.example.dev\n",
 		"project": "cli: pi@latest\n" + imagesYAML + "tmpfs_masks:\n  - build\n" +
 			"read_only_binds:\n  ~/fonts: /mnt/fonts\n  ~/certs: /home/ccbox/certs\n" +
@@ -459,7 +459,7 @@ func TestLoad_LayersFiles(t *testing.T) {
 
 	assert.Equal(t, []string{"FOO", "BAR", "FOO", "BAZ"}, c.Share.Env)
 	assert.False(t, c.Share.ImageClipboard, "the project explicitly disables the user's image clipboard sharing")
-	assert.True(t, c.Share.URIHandling, "the project inherits URI handling independently")
+	assert.NotNil(t, c.Share.URIHandling, "the project inherits URI handling independently")
 
 	// binds merge per key, the later layer's entry wins
 	assert.Equal(t, map[string]string{
@@ -488,16 +488,6 @@ func TestLoad_SingleFileOnly(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestLoad_EmptyGuiAppNamesNoApp(t *testing.T) {
-	dir := t.TempDir()
-	writeConfig(t, dir, projectConfigFileName, imagesYAML+"vnc:\n  enabled: true\n")
-
-	c, err := Load(dir, Flags{})
-	require.NoError(t, err)
-	assert.Equal(t, &VNC{}, c.VNC)
-	assert.False(t, c.HasGUIApp())
 }
 
 func TestLoad_VNC(t *testing.T) {
@@ -530,6 +520,66 @@ func TestLoad_VNC(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, c.VNC)
 	})
+}
+
+func TestLoad_EmptyGuiAppNamesNoApp(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, projectConfigFileName, imagesYAML+"vnc:\n  enabled: true\n")
+
+	c, err := Load(dir, Flags{})
+	require.NoError(t, err)
+	assert.Equal(t, &VNC{}, c.VNC)
+	assert.False(t, c.HasGUIApp())
+}
+
+func TestLoad_URIHandling(t *testing.T) {
+	for _, tt := range []struct {
+		name, user, project string
+		isEnabled           bool
+	}{
+		{"Unset", "{}", "{}", false},
+		{"Enabled", "{enabled: false}", "{enabled: true}", true},
+		{"Disabled", "{enabled: true}", "{enabled: false}", false},
+		{"Inherited", "{enabled: true}", "{}", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			const section = "share:\n  uri_handling: "
+			writeConfig(t, dir, userConfigFileName, imagesYAML+"cli: pi@latest\n"+section+tt.user)
+			writeConfig(t, dir, projectConfigFileName, section+tt.project)
+
+			body := loadConfigYAML(t, dir)
+			if tt.isEnabled {
+				assert.Contains(t, body, "uri_handling:\n        enabled: true")
+			} else {
+				assert.Contains(t, body, "uri_handling: null")
+			}
+			useHome(t) // Reload the effective config without the original user layer.
+			writeConfig(t, dir, projectConfigFileName, body)
+			c, err := Load(dir, Flags{})
+			require.NoError(t, err)
+			assert.Equal(t, tt.isEnabled, c.Share.URIHandling != nil)
+		})
+	}
+}
+
+func TestLoad_URIHandling_Omitted(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, userConfigFileName, imagesYAML+"cli: pi@latest\nshare:\n  image_clipboard: true\n")
+	c, err := Load(dir, Flags{})
+	require.NoError(t, err)
+	assert.Nil(t, c.Share.URIHandling)
+}
+
+func TestLoad_URIHandling_Invalid(t *testing.T) {
+	for _, value := range []string{"invalid", "[]", "{enabled: 1}", "{enabled: true, typo: false}"} {
+		t.Run(value, func(t *testing.T) {
+			dir := t.TempDir()
+			writeConfig(t, dir, projectConfigFileName, "share:\n  uri_handling: "+value)
+			_, err := Load(dir, Flags{})
+			require.Error(t, err)
+		})
+	}
 }
 
 func TestLoad_GUIApp(t *testing.T) {

@@ -23,7 +23,7 @@ share:
     env:
         - TERM
     image_clipboard: false
-    uri_handling: false
+    uri_handling: null
 proxy:
     enabled: true
     allowlist:

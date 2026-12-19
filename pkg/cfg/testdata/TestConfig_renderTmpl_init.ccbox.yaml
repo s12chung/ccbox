@@ -28,6 +28,8 @@ read_only_binds:
 share:
   env:
     # - GH_TOKEN
+  # uri_handling:
+  #   enabled: true
 
 proxy:
   # enabled: false

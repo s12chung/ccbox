@@ -124,10 +124,15 @@ func init() {
 		}))
 }
 
-// dropDisabled nils the vnc and proxy sections unless each is explicitly enabled
+// dropDisabled nils sections unless each is explicitly enabled
 func (c *config) dropDisabled() *config {
 	if c.VNC == nil || c.VNC.Enabled == nil || !*c.VNC.Enabled {
 		c.VNC = nil
+	}
+	if c.Share != nil && c.Share.URIHandling != nil {
+		if enabled := c.Share.URIHandling.Enabled; enabled == nil || !*enabled {
+			c.Share.URIHandling = nil
+		}
 	}
 	if c.Proxy == nil || c.Proxy.Enabled == nil || !*c.Proxy.Enabled {
 		c.Proxy = nil
@@ -227,19 +232,6 @@ func init() {
 		}))
 }
 
-type share struct {
-	Env            *[]string `yaml:"env"`
-	ImageClipboard *bool     `yaml:"image_clipboard"`
-	URIHandling    *bool     `yaml:"uri_handling"`
-}
-
-func init() {
-	firm.MustRegisterType(firm.NewDefinition[share]().
-		Validates(firm.RuleMap{
-			"Env": {firm.Elems[[]string](rule.ShowValue(firmrule.EnvVar))},
-		}))
-}
-
 type vnc struct {
 	// Enabled always runs with VNC served
 	//
@@ -254,6 +246,24 @@ func init() {
 		Validates(firm.RuleMap{
 			"GUIAppRef": {firmrule.AppRef{Kind: "gui app", Names: guiapp.Names}},
 		}))
+}
+
+type share struct {
+	Env            *[]string    `yaml:"env"`
+	ImageClipboard *bool        `yaml:"image_clipboard"`
+	URIHandling    *uriHandling `yaml:"uri_handling"`
+}
+
+func init() {
+	firm.MustRegisterType(firm.NewDefinition[share]().
+		Validates(firm.RuleMap{
+			"Env": {firm.Elems[[]string](rule.ShowValue(firmrule.EnvVar))},
+		}))
+}
+
+type uriHandling struct {
+	//toinnermodel:skip
+	Enabled *bool `yaml:"enabled,omitempty"`
 }
 
 // proxy is the egress wall's section
@@ -293,7 +303,7 @@ func userSeedConfig(cliName string, refs Images) *config {
 	return &config{
 		CLIRef:        new(cliName + "@" + pkginfo.LatestVersion),
 		Images:        new(images(refs)),
-		Share:         &share{Env: new([]string{"TERM", "COLORTERM"}), URIHandling: new(true)},
+		Share:         &share{Env: new([]string{"TERM", "COLORTERM"}), URIHandling: &uriHandling{Enabled: new(true)}},
 		TmpfsMasks:    new(tmpfsDefaults),
 		VolumeMasks:   new(volumeDefaults),
 		ReadOnlyGlobs: new(roGlobDefaults),
