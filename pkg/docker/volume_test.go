@@ -6,16 +6,16 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestVolumeCleanOptions_Filters(t *testing.T) {
+func TestVolumeOptions_Filters(t *testing.T) {
 	vol := NewVolume("cache", "/cache")
 	for _, tc := range []struct {
 		name                   string
-		opts                   VolumeCleanOptions
+		opts                   VolumeOptions
 		project, other, global bool
 	}{
-		{"project", VolumeCleanOptions{}, true, false, false},
-		{"global", VolumeCleanOptions{Global: true}, false, false, true},
-		{"all", VolumeCleanOptions{All: true}, true, true, true},
+		{"project", VolumeOptions{}, true, false, false},
+		{"global", VolumeOptions{Global: true}, false, false, true},
+		{"all", VolumeOptions{All: true}, true, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.opts.ProjectDir = "/project"

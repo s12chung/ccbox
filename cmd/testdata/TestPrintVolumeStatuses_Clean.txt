@@ -1,0 +1,4 @@
+DELETED VOLUME  SIZE
+cache           1.5MB
+empty           0B
+other           N/A

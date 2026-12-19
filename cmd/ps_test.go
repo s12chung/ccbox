@@ -15,12 +15,10 @@ func TestPrintDevboxStatuses(t *testing.T) {
 	tests := []struct {
 		name     string
 		statuses []docker.DevboxStatus
-		want     string
 	}{
 		{
 			name:     "None",
 			statuses: nil,
-			want:     "no devboxes for this project — boot one with `ccbox run` or `ccbox exec`\n",
 		},
 		{
 			name: "Rows",
@@ -28,9 +26,6 @@ func TestPrintDevboxStatuses(t *testing.T) {
 				{Name: "ccbox-proj", State: "running", Execs: 2, Foreground: true},
 				{Name: "ccbox-proj-plain", State: "exited"},
 			},
-			want: "NAME                       STATE    EXECS\n" +
-				"ccbox-proj (foregrounded)  running  2\n" +
-				"ccbox-proj-plain           exited   0\n",
 		},
 	}
 	for _, tt := range tests {
@@ -40,7 +35,7 @@ func TestPrintDevboxStatuses(t *testing.T) {
 			defer restore()
 
 			require.NoError(t, printDevboxStatuses(tt.statuses))
-			assert.Equal(t, tt.want, out.String())
+			assert.Equal(t, golden(t, "TestPrintDevboxStatuses_"+tt.name+".txt"), out.String())
 		})
 	}
 }

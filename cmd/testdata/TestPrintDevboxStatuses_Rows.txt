@@ -1,0 +1,3 @@
+NAME                       STATE    EXECS
+ccbox-proj (foregrounded)  running  2
+ccbox-proj-plain           exited   0

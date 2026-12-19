@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/containerd/errdefs"
+	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/volume"
 
@@ -83,6 +84,25 @@ func filesFromTar(stream io.Reader, prefix string) (map[string][]byte, error) {
 		}
 		files[strings.TrimPrefix(hdr.Name, prefix)] = body
 	}
+}
+
+// VolumeSizes returns byte counts for the requested volumes by name, or -1 if unknown.
+func VolumeSizes(ctxD *CtxD, vols []*volume.Volume) (map[string]int64, error) {
+	usage, err := ctxD.D.DiskUsage(ctxD.Ctx, types.DiskUsageOptions{Types: []types.DiskUsageObject{types.VolumeObject}})
+	if err != nil {
+		return nil, err
+	}
+	// DiskUsage has no label filters and may omit volumes it can't measure.
+	sizes := make(map[string]int64, len(vols))
+	for _, vol := range vols {
+		sizes[vol.Name] = -1
+	}
+	for _, vol := range usage.Volumes {
+		if _, ok := sizes[vol.Name]; ok && vol.UsageData != nil {
+			sizes[vol.Name] = vol.UsageData.Size
+		}
+	}
+	return sizes, nil
 }
 
 // OwnedVolume is a volume EnsureOwnedVolumes ensures: created (with labels) if absent.
