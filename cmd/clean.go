@@ -9,15 +9,7 @@ import (
 
 var cleanCmd = &cobra.Command{
 	Use:   "clean",
-	Short: "Remove this project's devbox containers and cache volumes",
-}
-
-var cleanVolumesCmd = &cobra.Command{
-	Use:   "volumes",
-	Short: "Remove this project's cache volumes",
-	RunE: func(cmd *cobra.Command, _ []string) error {
-		return docker.VolumeClean(dock.MustNewCtxD(cmd.Context()), config.ProjectDir())
-	},
+	Short: "Remove devbox containers or volumes",
 }
 
 var cleanContainersCmd = &cobra.Command{
@@ -28,6 +20,25 @@ var cleanContainersCmd = &cobra.Command{
 	},
 }
 
+var (
+	volumeCleanOptions docker.VolumeCleanOptions
+	cleanVolumesCmd    = &cobra.Command{
+		Use:   "volumes",
+		Short: "Remove this project's volumes by default",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			opts := volumeCleanOptions
+			opts.ProjectDir = config.ProjectDir()
+			return docker.VolumeClean(dock.MustNewCtxD(cmd.Context()), opts)
+		},
+	}
+)
+
 func init() {
-	cleanCmd.AddCommand(cleanVolumesCmd, cleanContainersCmd)
+	f := cleanVolumesCmd.Flags()
+	f.BoolVar(&volumeCleanOptions.Global, "global", false, "remove only shared global ccbox volumes")
+	f.BoolVar(&volumeCleanOptions.All, "all", false, "remove ccbox volumes for all projects, including shared global volumes")
+	cleanVolumesCmd.MarkFlagsMutuallyExclusive("global", "all")
+
+	cleanCmd.AddCommand(cleanContainersCmd, cleanVolumesCmd)
 }
