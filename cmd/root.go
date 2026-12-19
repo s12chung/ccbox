@@ -127,7 +127,7 @@ func init() {
 	rootCmd.SetHelpCommand(&cobra.Command{Hidden: true})
 	cobrakit.AddGroupedCommands(rootCmd, []cobrakit.Group{
 		{ID: "session", Title: "Session:", Cmds: []*cobra.Command{execCmd, runCmd, psCmd, proxyCmd}},
-		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, cleanCmd}},
+		{ID: "resource", Title: "Resource:", Cmds: []*cobra.Command{buildCmd, containerCmd, volumeCmd}},
 		{ID: "config", Title: "Config:", Cmds: []*cobra.Command{configCmd, miseCmd}},
 		{ID: "other", Title: "Other:", Cmds: []*cobra.Command{doctorCmd, hostBridgeServerCmd}},
 	})
