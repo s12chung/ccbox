@@ -10,27 +10,36 @@ import (
 	"github.com/s12chung/ccbox/pkg/models/app"
 	"github.com/s12chung/ccbox/pkg/models/cli"
 	"github.com/s12chung/ccbox/pkg/models/guiapp"
-	"github.com/s12chung/ccbox/pkg/util/slug"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/pkginfo"
 )
 
 func TestBuildMap_Options(t *testing.T) {
 	options := NewBuildMap(t.TempDir(), false, false).Options()
-	assert.Equal(t, docker.ImageTag, options.Tag)
+	assert.Equal(t, docker.ImageFor("", false), options.Tag)
 	assert.Equal(t, "base", options.Target)
+	assert.Empty(t, options.ImageProjectDir)
 	assert.Equal(t, map[string]string{dataBindDirsArgKey: strings.Join(dataBindDirs(cli.All(), guiapp.Apps), " ")}, options.BuildArgs)
 }
 
 func TestBuildMap_Options_VNC(t *testing.T) {
 	options := NewBuildMap(t.TempDir(), false, true).Options()
-	assert.Equal(t, docker.ImageTag+"-vnc", options.Tag)
+	assert.Equal(t, docker.ImageFor("", true), options.Tag)
 	assert.Equal(t, "vnc", options.Target)
+	assert.Empty(t, options.ImageProjectDir)
 }
 
 func TestBuildMap_Options_TagByProject(t *testing.T) {
 	projectDir := t.TempDir()
 	options := NewBuildMap(projectDir, true, false).Options()
-	assert.Equal(t, docker.ImageTag+slug.Path(projectDir), options.Tag)
+	assert.Equal(t, docker.ImageFor(projectDir, false), options.Tag)
+	assert.Equal(t, projectDir, options.ImageProjectDir)
+}
+
+func TestBuildMap_Options_TagByProject_VNC(t *testing.T) {
+	projectDir := t.TempDir()
+	options := NewBuildMap(projectDir, true, true).Options()
+	assert.Equal(t, docker.ImageFor(projectDir, true), options.Tag)
+	assert.Equal(t, projectDir, options.ImageProjectDir)
 }
 
 func TestDataBindDirs(t *testing.T) {

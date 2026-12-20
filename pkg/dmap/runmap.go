@@ -12,14 +12,14 @@ import (
 
 // RunMap maps one run's project config to the docker pkg options
 type RunMap struct {
-	cfg                *cfg.Config
-	cacheVolumes       []string
-	miseIsProjectLevel bool
+	cfg             *cfg.Config
+	cacheVolumes    []string
+	imageProjectDir string
 }
 
 // NewRunMap returns a new RunMap
 func NewRunMap(cfg *cfg.Config, cacheVolumes []string, miseIsProjectLevel bool) *RunMap {
-	return &RunMap{cfg: cfg, cacheVolumes: cacheVolumes, miseIsProjectLevel: miseIsProjectLevel}
+	return &RunMap{cfg: cfg, cacheVolumes: cacheVolumes, imageProjectDir: imageProjectDir(cfg.ProjectDir(), miseIsProjectLevel)}
 }
 
 // RunOptions renders the run's full docker.RunOptions; nil proxyOptions runs plain
@@ -39,7 +39,7 @@ func (rm *RunMap) RunOptions(proxyOptions *docker.ProxyOptions) (docker.RunOptio
 		RunHostOptions: hostOptions,
 
 		Name:     name,
-		Tag:      docker.ImageTag + tagSuffix(rm.cfg.ProjectDir(), rm.miseIsProjectLevel, rm.cfg.IsVNC()),
+		Tag:      docker.ImageFor(rm.imageProjectDir, rm.cfg.IsVNC()),
 		Env:      env,
 		Proxy:    proxyOptions,
 		ServeVNC: rm.cfg.IsVNC(),

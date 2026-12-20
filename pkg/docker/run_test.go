@@ -200,7 +200,7 @@ func TestRunConfig(t *testing.T) {
 			want: &container.Config{
 				Image:      "ccbox:latest",
 				User:       "root",
-				Labels:     map[string]string{"ccbox.project": "/host/proj"},
+				Labels:     map[string]string{"ccbox": "true", "ccbox.project": "/host/proj"},
 				WorkingDir: "/home/ccbox/proj",
 				Env: []string{
 					"GH_TOKEN=gh",
@@ -223,8 +223,9 @@ func TestRunConfig(t *testing.T) {
 				Image: "ccbox:latest",
 				User:  "root",
 				Labels: map[string]string{
+					"ccbox":               "true",
 					"ccbox.project":       "/host/proj",
-					ccboxHasProxyLabelKey: trueVolValue,
+					ccboxHasProxyLabelKey: trueLabelValue,
 				},
 				WorkingDir: "/home/ccbox/proj",
 				Env: []string{

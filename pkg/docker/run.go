@@ -329,7 +329,7 @@ func claimDevbox(ctxD *dock.CtxD, o RunOptions) (*container.InspectResponse, err
 		asked := RunSpec{ProjectDir: o.ProjectDir, HasProxy: o.Proxy != nil, Env: dock.SortedEnv(o.Env)}
 		installed := RunSpec{
 			ProjectDir: own.Config.Labels[ccboxProjectLabelKey],
-			HasProxy:   own.Config.Labels[ccboxHasProxyLabelKey] == trueVolValue,
+			HasProxy:   own.Config.Labels[ccboxHasProxyLabelKey] == trueLabelValue,
 			Env:        own.Config.Env,
 		}
 		if err = o.ConflictErr(o.Name, asked, installed); err != nil {
@@ -426,12 +426,12 @@ func runConfig(o RunOptions) *container.Config {
 	cfg := &container.Config{
 		Image:      o.Tag,
 		User:       "root", // `docker run` needs root to set up boot before dropping privileges
-		Labels:     map[string]string{ccboxProjectLabelKey: o.ProjectDir},
+		Labels:     defaultLabels(o.ProjectDir),
 		WorkingDir: o.WorkspaceMount,
 		Env:        envString(o.Env, o.Proxy != nil, o.HasHostGateway),
 	}
 	if o.Proxy != nil {
-		cfg.Labels[ccboxHasProxyLabelKey] = trueVolValue
+		cfg.Labels[ccboxHasProxyLabelKey] = trueLabelValue
 	}
 	return cfg
 }

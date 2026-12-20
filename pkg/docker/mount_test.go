@@ -32,21 +32,6 @@ func TestVolume(t *testing.T) {
 	assert.Equal(t, dock.Ownership{UID: "0", GID: "42"}, volume.OwnedBy("0", "42").defaultedOwnership())
 }
 
-func TestVolume_Labels(t *testing.T) {
-	projectDir := "/work/myproj"
-
-	assert.Equal(t, map[string]string{
-		"ccbox":         "true",
-		"ccbox.project": projectDir,
-	}, NewVolume("ccbox-vol", "/dir").labels(projectDir))
-
-	// global: spared from per-project cleanup
-	assert.Equal(t, map[string]string{
-		"ccbox":        "true",
-		"ccbox.global": "true",
-	}, NewVolume("ccbox-vol", "/dir").Global().labels(projectDir))
-}
-
 func TestTmpfsMap(t *testing.T) {
 	got := tmpfsMap([]string{"/home/ccbox/proj/.idea", "/home/ccbox/proj/dist"})
 

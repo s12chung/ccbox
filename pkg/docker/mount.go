@@ -2,7 +2,6 @@ package docker
 
 import (
 	"github.com/s12chung/ccbox/pkg/kit/dock"
-	"github.com/s12chung/ccbox/pkg/util/mergeempty"
 )
 
 // ensureMounts creates each volume mount's named volume, so the run's mounts resolve,
@@ -11,9 +10,13 @@ func ensureMounts(ctxD *dock.CtxD, imageTag, projectDir string, mounts []Mount) 
 	batches := map[dock.Ownership][]dock.OwnedVolume{}
 	for _, mount := range mounts {
 		if v, ok := mount.(Volume); ok {
+			volumeProjectDir := projectDir
+			if v.global {
+				volumeProjectDir = ""
+			}
 			ownership := v.defaultedOwnership()
 			batches[ownership] = append(batches[ownership],
-				dock.OwnedVolume{Name: v.name, Labels: v.labels(projectDir)})
+				dock.OwnedVolume{Name: v.name, Labels: defaultLabels(volumeProjectDir)})
 		}
 	}
 	for ownership, vols := range batches {
@@ -98,27 +101,6 @@ func (v Volume) defaultedOwnership() dock.Ownership {
 }
 
 func (v Volume) spec() string { return v.name + ":" + v.container }
-
-const (
-	ccboxLabelKey         = "ccbox"
-	ccboxProjectLabelKey  = "ccbox.project"
-	ccboxGlobalLabelKey   = "ccbox.global"
-	ccboxHasProxyLabelKey = "ccbox.has_proxy"
-
-	trueVolValue = "true"
-)
-
-// volumeLabels marks a volume as ccbox's own.
-func volumeLabels() map[string]string { return map[string]string{ccboxLabelKey: trueVolValue} }
-
-// labels stamps v's volume with the ccbox mark plus its scope.
-func (v Volume) labels(projectDir string) map[string]string {
-	scopedLabels := map[string]string{ccboxProjectLabelKey: projectDir}
-	if v.global {
-		scopedLabels = map[string]string{ccboxGlobalLabelKey: trueVolValue}
-	}
-	return mergeempty.Map(volumeLabels(), scopedLabels)
-}
 
 // containerUID and containerGID are the unprivileged in-container identity
 // (Dockerfile: useradd --uid 1000).

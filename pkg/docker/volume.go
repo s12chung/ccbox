@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/volume"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
@@ -20,7 +19,7 @@ type VolumeStatus struct {
 
 // VolumeStatuses lists ccbox volumes in the selected scope in name order.
 func VolumeStatuses(ctxD *dock.CtxD, opts VolumeOptions) ([]VolumeStatus, error) {
-	resp, err := ctxD.D.VolumeList(ctxD.Ctx, volume.ListOptions{Filters: opts.filters()})
+	resp, err := ctxD.D.VolumeList(ctxD.Ctx, volume.ListOptions{Filters: labelFilters(opts.ProjectDir, opts.Global, opts.All)})
 	if err != nil || len(resp.Volumes) == 0 {
 		return nil, err
 	}
@@ -62,15 +61,4 @@ type VolumeOptions struct {
 	ProjectDir string
 	Global     bool
 	All        bool
-}
-
-func (opts VolumeOptions) filters() filters.Args {
-	args := filters.NewArgs(filters.Arg("label", ccboxLabelKey+"="+trueVolValue))
-	switch {
-	case opts.Global:
-		args.Add("label", ccboxGlobalLabelKey+"="+trueVolValue)
-	case !opts.All:
-		args.Add("label", ccboxProjectLabelKey+"="+opts.ProjectDir)
-	}
-	return args
 }

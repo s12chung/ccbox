@@ -51,7 +51,7 @@ func TestRunMap_RunOptions(t *testing.T) {
 
 	assert.Equal(t, hostOptions, options.RunHostOptions)
 	assert.Equal(t, env, options.Env)
-	assert.Equal(t, docker.ImageTag, options.Tag)
+	assert.Equal(t, docker.ImageFor("", false), options.Tag)
 	assert.Equal(t, devboxName(config.ProjectDir(), false, true), options.Name)
 	assert.Equal(t, docker.HoldersDir(options.Name), options.HoldersDir)
 	assert.Equal(t, devboxLogPath(config.ProjectDir(), false, true), options.LogFile)
@@ -91,7 +91,7 @@ proxy:
 	require.NotNil(t, clean)
 	defer func() { require.NoError(t, clean()) }()
 
-	assert.Equal(t, docker.ImageTag+"-vnc", options.Tag, "the run uses the desktop variant's image: the resolved load, not a flag")
+	assert.Equal(t, docker.ImageFor("", true), options.Tag, "the run uses the desktop variant's image: the resolved load, not a flag")
 	assert.Equal(t, devboxName(config.ProjectDir(), true, false), options.Name)
 	assert.Equal(t, devboxLogPath(config.ProjectDir(), true, false), options.LogFile)
 	assert.True(t, options.ServeVNC)
@@ -118,7 +118,7 @@ func TestRunMap_RunOptions_VNC_Proxied(t *testing.T) {
 	require.NotNil(t, clean)
 	defer func() { require.NoError(t, clean()) }()
 
-	assert.Equal(t, docker.ImageTag+"-vnc", options.Tag, "the tag carries the vnc suffix only — the egress wall is runtime-only")
+	assert.Equal(t, docker.ImageFor("", true), options.Tag, "the tag carries the vnc suffix only — the egress wall is runtime-only")
 	assert.Equal(t, devboxName(config.ProjectDir(), config.IsVNC(), true), options.Name, "the egress wall makes the proxied vnc combo its own devbox")
 	assert.Equal(t, devboxLogPath(config.ProjectDir(), config.IsVNC(), true), options.LogFile)
 	assert.True(t, options.ServeVNC)
@@ -274,7 +274,7 @@ func TestRunMap_RunOptions_TagByProject(t *testing.T) {
 	require.NotNil(t, clean)
 	defer func() { require.NoError(t, clean()) }()
 
-	assert.Equal(t, docker.ImageTag+slug.Path(projectDir), options.Tag)
+	assert.Equal(t, docker.ImageFor(projectDir, false), options.Tag)
 }
 
 func TestRunMap_HostOptions(t *testing.T) {

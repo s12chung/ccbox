@@ -21,9 +21,10 @@ import (
 
 // BuildOptions configures an image build.
 type BuildOptions struct {
-	Tag       string
-	Target    string // the Dockerfile stage to build
-	BuildArgs map[string]string
+	Tag             string
+	Target          string // the Dockerfile stage to build
+	BuildArgs       map[string]string
+	ImageProjectDir string // empty for global images
 }
 
 // Build builds the devbox image from contextFS on the daemon's BuildKit, progress to stderr,
@@ -65,6 +66,7 @@ func Build(ctx context.Context, contextFS fs.FS, o BuildOptions) error {
 		Tags:      []string{o.Tag},
 		Target:    o.Target,
 		BuildArgs: o.BuildArgs,
+		Labels:    defaultLabels(o.ImageProjectDir),
 		// ExporterDocker loads the built image into the daemon store (the --load equivalent).
 		// Attrs must be non-nil: buildx writes the tag into it ("name") without nil-checking.
 		Exports: []client.ExportEntry{{Type: client.ExporterDocker, Attrs: map[string]string{}}},
