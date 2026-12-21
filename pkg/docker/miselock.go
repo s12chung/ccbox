@@ -71,7 +71,7 @@ func GenerateMiseLock(ctxD *dock.CtxD, o MiseLockOptions) (MiseLock, error) {
 	})
 
 	var logs bytes.Buffer
-	if err := dock.RunOnce(ctxD, resp.ID, io.MultiWriter(os.Stdout, &logs)); err != nil {
+	if err := dock.RunToExit(ctxD, resp.ID, io.MultiWriter(os.Stdout, &logs)); err != nil {
 		return MiseLock{}, fmt.Errorf("mise lock: %w\n%s", err, logs.String())
 	}
 	if o.DryRun {

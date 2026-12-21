@@ -22,22 +22,26 @@ lint: generate lint.terms
 	find pkg/cfg/testdata docs -name '*.yaml' -exec yq '.' {} + > /dev/null
 
 	go run ./tools/toolsbuild -goarch $(GOARCH) -o dist/ccboxtools # needed to build for lint
-	golangci-lint run --fix $(TEST)
+	golangci-lint run --fix --build-tags=docker $(TEST)
 	cd tools/ccboxtools && golangci-lint run --fix $(TEST)
 
 lint.terms:
 	go run ./tools/termlint
 
 ci: generate.check lint test
-test.all: test test.docker
+test.all: test test.docker test.e2e
 
 test: lint
 	cd tools/ccboxtools && go test -race -count=2 ./pkg/util/flock ./pkg/install # -race -count=2 for lock interplay
 	cd tools/ccboxtools && go test ./...
 	go test ./...
 
-# Manual: needs the built image + network egress, so it stays out of CI.
+# Run unit tests with docker daemon for docker specific pkgs
 test.docker:
+	go test -tags=docker -count=1 -p=1 -v ./pkg/kit/dock ./pkg/docker
+
+# Manual: needs the built image + network egress, so it stays out of CI.
+test.e2e:
 	bats e2e/
 
 # Manual tests that require big mise installs
@@ -45,8 +49,7 @@ test.manual:
 	$(BIN) exec bats e2e/manual/
 
 docker.test: build
-	make test
-	bats e2e/*.bats
+	make test.all
 	@if [ "$$(uname -s)" = Darwin ]; then make test.manual; fi # Just run on my local
 
 VM_NAME ?= ccbox-e2e

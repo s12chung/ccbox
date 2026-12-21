@@ -24,7 +24,7 @@ jobs:
         with:
           version: v2.16.0
           install-only: true
-      # Host-only checks (no Docker), the image-dependent `make test.docker` runs locally
+      # Host-only checks (no Docker)
       - run: make ci
       - uses: goreleaser/goreleaser-action@v7
         with:

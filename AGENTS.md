@@ -33,11 +33,14 @@ This curated directory will help you discover common patterns (`pkg/util` and `p
   - `kit/` — non-std lib abstractions and utilities, most used: `dock`, `pick`, `firmrule`
 - **`Dockerfile`** — builds the devbox image from the inputs under `docker/` plus mise config defined in the `mise` pkg.
 - **`docker/`** — baked into the vnc variant image only
-- **`e2e/`** — bats e2e tests (need the built image; run by `make test.docker`).
+- **`e2e/`** — bats e2e tests (need the built image; run by `make test.e2e`).
 - **`Makefile`** — primary entrypoints are:
   - `make build` — builds `dist/ccboxtools` via `tools/toolsbuild`, verifies it with `doctor tools`, then builds the `ccbox` binary to `/tmp/ccbox` in the **container**
   - `make lint` - all linting
   - `make test` — runs all linting and tests that are possible without a Docker daemon - RUN THIS AFTER EACH COMPLETED TASK
+  - `make test.docker` — docker reliant unit tests
+  - `make test.e2e` — runs end to end cli tests, requires docker too
+  - `make test.all` — runs all tests
 
 ### Conventions
 

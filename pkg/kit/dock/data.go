@@ -172,7 +172,7 @@ func runChownContainer(ctxD *CtxD, image string, ownership Ownership, fresh []Ow
 	})
 
 	var logs bytes.Buffer
-	if err := RunOnce(ctxD, resp.ID, &logs); err != nil {
+	if err := RunToExit(ctxD, resp.ID, &logs); err != nil {
 		return fmt.Errorf("chown volumes %v: %w\n%s",
 			slicex.Map(fresh, func(vol OwnedVolume) string { return vol.Name }), err, logs.String())
 	}

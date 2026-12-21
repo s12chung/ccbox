@@ -16,9 +16,9 @@ import (
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
-// RunOnce runs a created container to exit, copying its combined follow stream into w —
+// RunToExit runs a created container to exit, copying its combined follow stream into w —
 // the copy doubles as the wait — and fails on a non-zero exit. Callers report their own output.
-func RunOnce(ctxD *CtxD, id string, w io.Writer) error {
+func RunToExit(ctxD *CtxD, id string, w io.Writer) error {
 	if err := ctxD.D.ContainerStart(ctxD.Ctx, id, container.StartOptions{}); err != nil {
 		return err
 	}
