@@ -1,0 +1,3 @@
+IMAGE ID  TAGS          STATUS
+abc       ccbox:latest  deleted
+def       <none>        deleted

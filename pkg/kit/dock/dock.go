@@ -75,6 +75,19 @@ func EnsureImageExists(ctxD *CtxD, ref string) error {
 	return term.DisplayProgress(readCloser)
 }
 
+// ImagesInUse returns the image IDs referenced by running or stopped containers.
+func ImagesInUse(ctxD *CtxD) (map[string]bool, error) {
+	containers, err := ctxD.D.ContainerList(ctxD.Ctx, container.ListOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	inUse := make(map[string]bool, len(containers))
+	for _, c := range containers {
+		inUse[c.ImageID] = true
+	}
+	return inUse, nil
+}
+
 // ErrNotRunning is InspectRunning's sentinel for an absent or stopped container
 var ErrNotRunning = errors.New("dock: container not running")
 

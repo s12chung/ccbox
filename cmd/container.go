@@ -19,7 +19,7 @@ var containerCmd = &cobra.Command{
 var containerLsCmd = cobrakit.DupCmd(psCmd, "ls")
 
 var containerCleanCmd = &cobra.Command{
-	Use:   "clean",
+	Use:   cleanCmdUse,
 	Short: "Remove this project's devbox containers",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {

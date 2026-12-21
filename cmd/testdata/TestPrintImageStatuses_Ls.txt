@@ -1,0 +1,4 @@
+IMAGE ID  TAGS          STATUS
+abc       ccbox:latest
+def       <none>
+ghi       <none>        in use

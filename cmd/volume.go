@@ -38,7 +38,7 @@ var volumeLsCmd = &cobra.Command{
 }
 
 var volumeCleanCmd = &cobra.Command{
-	Use:   "clean",
+	Use:   cleanCmdUse,
 	Short: "Remove project volumes by default",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {

@@ -1,11 +1,6 @@
 package docker
 
 import (
-	"errors"
-	"slices"
-	"strings"
-
-	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/volume"
 
 	"github.com/s12chung/ccbox/pkg/kit/dock"
@@ -17,43 +12,34 @@ type VolumeStatus struct {
 	Size int64 // bytes, or -1 when Docker can't measure the volume
 }
 
+func (s VolumeStatus) id() string { return s.Name }
+
 // VolumeStatuses lists ccbox volumes in the selected scope in name order.
 func VolumeStatuses(ctxD *dock.CtxD, opts VolumeOptions) ([]VolumeStatus, error) {
+	return listStatuses(ctxD, opts)
+}
+
+func (opts VolumeOptions) list(ctxD *dock.CtxD) ([]*volume.Volume, error) {
 	resp, err := ctxD.D.VolumeList(ctxD.Ctx, volume.ListOptions{Filters: labelFilters(opts.ProjectDir, opts.Global, opts.All)})
-	if err != nil || len(resp.Volumes) == 0 {
-		return nil, err
-	}
-	sizes, err := dock.VolumeSizes(ctxD, resp.Volumes)
-	if err != nil {
-		return nil, err
-	}
-	statuses := make([]VolumeStatus, 0, len(resp.Volumes))
-	for _, vol := range resp.Volumes {
-		statuses = append(statuses, VolumeStatus{Name: vol.Name, Size: sizes[vol.Name]})
-	}
-	slices.SortFunc(statuses, func(a, b VolumeStatus) int { return strings.Compare(a.Name, b.Name) })
-	return statuses, nil
+	return resp.Volumes, err
+}
+
+func (VolumeOptions) allDetails(ctxD *dock.CtxD, vols []*volume.Volume) (map[string]int64, error) {
+	return dock.VolumeSizes(ctxD, vols)
+}
+
+func (VolumeOptions) statusForResource(vol *volume.Volume, sizes map[string]int64) VolumeStatus {
+	return VolumeStatus{Name: vol.Name, Size: sizes[vol.Name]}
 }
 
 // VolumeClean returns the volumes it deleted, even on partial failure.
 func VolumeClean(ctxD *dock.CtxD, opts VolumeOptions) ([]VolumeStatus, error) {
-	statuses, err := VolumeStatuses(ctxD, opts)
-	if err != nil {
-		return nil, err
-	}
+	return clean(ctxD, opts)
+}
 
-	var deleted []VolumeStatus
-	var cleanErr error
-	for _, s := range statuses {
-		err := ctxD.D.VolumeRemove(ctxD.Ctx, s.Name, false)
-		switch {
-		case err == nil:
-			deleted = append(deleted, s)
-		case !errdefs.IsNotFound(err):
-			cleanErr = errors.Join(cleanErr, err)
-		}
-	}
-	return deleted, cleanErr
+func (VolumeStatus) canRemove() bool { return true }
+func (s VolumeStatus) remove(ctxD *dock.CtxD) error {
+	return ctxD.D.VolumeRemove(ctxD.Ctx, s.Name, false)
 }
 
 // VolumeOptions defaults to the current project's cache and mask volumes.
