@@ -1,0 +1,4 @@
+NAME    JOBS  READY
+api     3     true
+worker  1200
+db            false

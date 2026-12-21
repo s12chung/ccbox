@@ -1,15 +1,11 @@
 package cmd
 
 import (
-	"bytes"
-	"fmt"
-	"strings"
-	"text/tabwriter"
-
 	"github.com/spf13/cobra"
 
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/pkg/util/printutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
@@ -33,23 +29,13 @@ func printDevboxStatuses(statuses []docker.DevboxStatus) error {
 		return nil
 	}
 
-	out := &bytes.Buffer{}
-	rows := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	if _, err := fmt.Fprintf(rows, "NAME\tSTATE\tEXECS\n"); err != nil {
-		return err
-	}
+	rows := printutil.NewTable("NAME", "STATE", "EXECS")
 	for _, s := range statuses {
 		name := s.Name
 		if s.Foreground {
 			name += " (foregrounded)"
 		}
-		if _, err := fmt.Fprintf(rows, "%s\t%s\t%d\n", name, s.State, s.Execs); err != nil {
-			return err
-		}
+		rows.Row(name, s.State, s.Execs)
 	}
-	if err := rows.Flush(); err != nil {
-		return err
-	}
-	log.Info(strings.TrimRight(out.String(), "\n"))
-	return nil
+	return rows.Print()
 }

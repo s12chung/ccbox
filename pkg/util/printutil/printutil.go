@@ -1,5 +1,4 @@
-// Package printutil prints sections as comment lines: a header line, then its
-// items bulleted under it.
+// Package printutil prints comment sections and aligned tables.
 package printutil
 
 import (

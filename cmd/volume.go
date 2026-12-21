@@ -1,17 +1,14 @@
 package cmd
 
 import (
-	"bytes"
 	"errors"
-	"fmt"
-	"strings"
-	"text/tabwriter"
 
 	"github.com/docker/go-units"
 	"github.com/spf13/cobra"
 
 	"github.com/s12chung/ccbox/pkg/docker"
 	"github.com/s12chung/ccbox/pkg/kit/dock"
+	"github.com/s12chung/ccbox/pkg/util/printutil"
 	"github.com/s12chung/ccbox/tools/ccboxtools/pkg/util/log"
 )
 
@@ -52,25 +49,15 @@ var volumeCleanCmd = &cobra.Command{
 }
 
 func printVolumeStatuses(header string, statuses []docker.VolumeStatus) error {
-	out := &bytes.Buffer{}
-	rows := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	if _, err := fmt.Fprintf(rows, "%s\tSIZE\n", header); err != nil {
-		return err
-	}
+	rows := printutil.NewTable(header, "SIZE")
 	for _, s := range statuses {
 		size := "N/A"
 		if s.Size >= 0 {
 			size = units.HumanSize(float64(s.Size))
 		}
-		if _, err := fmt.Fprintf(rows, "%s\t%s\n", s.Name, size); err != nil {
-			return err
-		}
+		rows.Row(s.Name, size)
 	}
-	if err := rows.Flush(); err != nil {
-		return err
-	}
-	log.Info(strings.TrimRight(out.String(), "\n"))
-	return nil
+	return rows.Print()
 }
 
 var volumeFlags docker.VolumeOptions
