@@ -11,6 +11,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestNewCtxD(t *testing.T) {
+	host := "unix://" + t.TempDir() + "/docker.sock"
+	t.Setenv("DOCKER_HOST", host)
+
+	ctxD, err := NewCtxD(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, ctxD.D.Close()) })
+
+	assert.Same(t, t.Context(), ctxD.Ctx)
+	assert.Equal(t, host, ctxD.D.DaemonHost())
+}
+
+func TestMustNewCtxD_InvalidHost(t *testing.T) {
+	t.Setenv("DOCKER_HOST", "invalid")
+	assert.Panics(t, func() { MustNewCtxD(t.Context()) })
+}
+
 func TestCtxD_BackgroundedCtx(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	d, err := client.NewClientWithOpts()
