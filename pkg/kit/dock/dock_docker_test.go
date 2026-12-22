@@ -132,5 +132,8 @@ func TestRefuseHeldPorts_Published(t *testing.T) {
 	require.ErrorContains(t, err, addr+" is held by "+strings.TrimPrefix(info.Name, "/"))
 
 	require.NoError(t, ctxD.D.ContainerRemove(ctxD.Ctx, id, container.RemoveOptions{Force: true}))
-	assert.NoError(t, RefuseHeldPorts(ctxD, bindings))
+	// On macOS the host port forwarder can outlive ContainerRemove.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NoError(c, RefuseHeldPorts(ctxD, bindings))
+	}, 5*time.Second, 50*time.Millisecond)
 }

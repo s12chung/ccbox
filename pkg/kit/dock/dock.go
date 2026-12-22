@@ -8,12 +8,12 @@ import (
 	"maps"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
@@ -137,18 +137,26 @@ func refuseHeldBinding(ctxD *CtxD, b nat.PortBinding) error {
 		return nil // nothing listens
 	}
 
-	resp, err := ctxD.D.ContainerList(ctxD.Ctx, container.ListOptions{Filters: filters.NewArgs(
-		filters.Arg("publish", b.HostPort),
-	)})
+	// Docker's "publish" filter can miss remapped host ports on macOS.
+	resp, err := ctxD.D.ContainerList(ctxD.Ctx, container.ListOptions{})
 	if err != nil {
 		return fmt.Errorf("host tcp port %s is already taken", addr)
 	}
 	for _, c := range resp {
-		if c.State != "running" || len(c.Names) == 0 {
-			continue // a stopped devbox's spec still matches, but its bind is gone
+		if c.State != "running" || len(c.Names) == 0 || !publishesTCP(c.Ports, hostIP, b.HostPort) {
+			continue
 		}
 		holder := strings.TrimPrefix(c.Names[0], "/")
 		return fmt.Errorf("host tcp port %s is held by %s — exit its session or `docker rm -f %s`", addr, holder, holder)
 	}
 	return fmt.Errorf("host tcp port %s is already taken", addr)
+}
+
+func publishesTCP(ports []container.Port, hostIP, hostPort string) bool {
+	return slices.ContainsFunc(ports, func(p container.Port) bool {
+		if p.Type != "tcp" || strconv.Itoa(int(p.PublicPort)) != hostPort {
+			return false
+		}
+		return p.IP == hostIP || net.ParseIP(p.IP).IsUnspecified()
+	})
 }
