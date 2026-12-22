@@ -17,13 +17,19 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 )
 
-func testVolume(t *testing.T, ctxD *dock.CtxD, projectDir, name string) {
+func testVolumeWithLabels(t *testing.T, ctxD *dock.CtxD, projectDir, name string) string {
 	t.Helper()
 	labels := defaultLabels(projectDir)
 	labels["ccbox.test.run"] = name
+	return testVolume(t, ctxD, name, labels)
+}
+
+func testVolume(t *testing.T, ctxD *dock.CtxD, name string, labels map[string]string) string {
+	t.Helper()
 	_, err := ctxD.D.VolumeCreate(ctxD.Ctx, volume.CreateOptions{Name: name, Labels: labels})
 	require.NoError(t, err)
 	cleanupTestVolume(t, ctxD, name)
+	return name
 }
 
 func cleanupTestVolume(t *testing.T, ctxD *dock.CtxD, name string) {
@@ -38,15 +44,31 @@ func cleanupTestVolume(t *testing.T, ctxD *dock.CtxD, name string) {
 	})
 }
 
+func testOutOfScopeVolumes(t *testing.T, ctxD *dock.CtxD, name string) []string {
+	t.Helper()
+	otherDir, otherName, _ := testProject(t)
+	return []string{
+		testVolumeWithLabels(t, ctxD, otherDir, otherName),
+		testVolumeWithLabels(t, ctxD, "", name+"-global"),
+		testVolume(t, ctxD, name+"-unmanaged", nil),
+	}
+}
+
+func assertVolumesExist(t *testing.T, ctxD *dock.CtxD, names []string) {
+	t.Helper()
+	for _, name := range names {
+		_, err := ctxD.D.VolumeInspect(ctxD.Ctx, name)
+		assert.NoError(t, err, name)
+	}
+}
+
 func TestVolumeStatuses(t *testing.T) {
 	ctxD := dock.TestCtxD(t)
-	otherDir, otherName, _ := testProject(t)
-	testVolume(t, ctxD, otherDir, otherName)
-
 	projectDir, name, _ := testProject(t)
-	cache, empty := name+"-cache", name+"-empty"
-	testVolume(t, ctxD, projectDir, empty)
-	testVolume(t, ctxD, projectDir, cache)
+	testOutOfScopeVolumes(t, ctxD, name)
+
+	empty := testVolumeWithLabels(t, ctxD, projectDir, name+"-empty")
+	cache := testVolumeWithLabels(t, ctxD, projectDir, name+"-cache")
 	id := dock.TestContainer(t, ctxD, name, &container.Config{
 		Image: dock.TestBusyBox(t, ctxD),
 		Cmd:   []string{"sh", "-ec", "echo hello > /cache/data"},
@@ -67,13 +89,11 @@ func TestVolumeStatuses(t *testing.T) {
 
 func TestVolumeClean_BusyVolume(t *testing.T) {
 	ctxD := dock.TestCtxD(t)
-	otherDir, otherName, _ := testProject(t)
-	testVolume(t, ctxD, otherDir, otherName)
-
 	projectDir, name, _ := testProject(t)
-	busy, free := name+"-busy", name+"-free"
-	testVolume(t, ctxD, projectDir, busy)
-	testVolume(t, ctxD, projectDir, free)
+	controls := testOutOfScopeVolumes(t, ctxD, name)
+
+	busy := testVolumeWithLabels(t, ctxD, projectDir, name+"-busy")
+	free := testVolumeWithLabels(t, ctxD, projectDir, name+"-free")
 	id := dock.TestContainer(t, ctxD, name, &container.Config{
 		Image: dock.TestBusyBox(t, ctxD),
 	}, &container.HostConfig{NetworkMode: "none", Binds: []string{busy + ":/data"}})
@@ -87,6 +107,7 @@ func TestVolumeClean_BusyVolume(t *testing.T) {
 	require.ErrorIs(t, err, errdefs.ErrNotFound)
 	_, err = ctxD.D.VolumeInspect(ctxD.Ctx, busy)
 	require.NoError(t, err)
+	assertVolumesExist(t, ctxD, controls)
 
 	require.NoError(t, ctxD.D.ContainerRemove(ctxD.Ctx, id, container.RemoveOptions{}))
 	deleted, err = VolumeClean(ctxD, opts)
@@ -95,6 +116,5 @@ func TestVolumeClean_BusyVolume(t *testing.T) {
 	assert.Equal(t, busy, deleted[0].Name)
 	_, err = ctxD.D.VolumeInspect(ctxD.Ctx, busy)
 	require.ErrorIs(t, err, errdefs.ErrNotFound)
-	_, err = ctxD.D.VolumeInspect(ctxD.Ctx, otherName)
-	require.NoError(t, err)
+	assertVolumesExist(t, ctxD, controls)
 }

@@ -3,8 +3,10 @@
 package docker
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -39,6 +41,36 @@ func TestExec_ReusesRunningDevbox(t *testing.T) {
 	result, err := dock.CopyFileFrom(ctxD, original.ID, "/tmp/result")
 	require.NoError(t, err)
 	assert.Equal(t, "one argument", string(result))
+}
+
+func TestExec_CancelDetaches(t *testing.T) {
+	ctxD := dock.TestCtxD(t)
+	opts := holdTestDevbox(t, ctxD)
+	original, err := dock.InspectRunning(ctxD, opts.Name)
+	require.NoError(t, err)
+
+	execCtxD, cancel := dock.TestCtxDWithCancel(t, ctxD)
+	detached := make(chan error, 1)
+	go func() {
+		detached <- Exec(execCtxD, ExecOptions{
+			RunOptions: opts,
+			Cmd:        []string{"sh", "-ec", "touch /tmp/attached; exec sleep 30"},
+		})
+	}()
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		_, err := ctxD.D.ContainerStatPath(ctxD.Ctx, original.ID, "/tmp/attached")
+		require.NoError(c, err)
+	}, 5*time.Second, 50*time.Millisecond)
+
+	cancel()
+	select {
+	case err := <-detached:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(2 * time.Second):
+		t.Fatal("canceled exec still attached")
+	}
+	_, err = dock.InspectRunning(ctxD, original.ID)
+	assert.NoError(t, err, "the original session still holds the devbox")
 }
 
 func TestExec_Conflict(t *testing.T) {

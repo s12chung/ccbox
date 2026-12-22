@@ -28,6 +28,14 @@ func TestCtxD(t *testing.T) *CtxD {
 	return ctxD
 }
 
+// TestCtxDWithCancel shares the client but lets the test cancel just the child context.
+func TestCtxDWithCancel(t *testing.T, ctxD *CtxD) (*CtxD, context.CancelFunc) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(ctxD.Ctx)
+	t.Cleanup(cancel)
+	return &CtxD{Ctx: ctx, D: ctxD.D}, cancel
+}
+
 // TestBusyBox uses the BusyBox 1.37.0 multi-arch index. Prefetch with `docker pull <ref>`.
 func TestBusyBox(t *testing.T, ctxD *CtxD) string {
 	t.Helper()

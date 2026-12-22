@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/pkg/stdcopy"
@@ -58,7 +59,10 @@ func ExecInteractive(ctxD *CtxD, id string, cmd []string) error {
 	if err != nil {
 		return err
 	}
-	defer att.Close()
+	// Canceling the context passed to ContainerExecAttach doesn't close the stream.
+	closeAttach := sync.OnceFunc(att.Close)
+	defer closeAttach()
+	defer context.AfterFunc(ctxD.Ctx, closeAttach)()
 
 	if isTty {
 		if restore, ok := term.Raw(); ok {
@@ -85,6 +89,9 @@ func ExecInteractive(ctxD *CtxD, id string, cmd []string) error {
 		_, _ = stdcopy.StdCopy(os.Stdout, os.Stderr, att.Reader)
 	}
 
+	if err := ctxD.Ctx.Err(); err != nil {
+		return err
+	}
 	info, err := ctxD.D.ContainerExecInspect(ctxD.Ctx, resp.ID)
 	if err != nil {
 		return err

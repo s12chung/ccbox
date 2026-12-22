@@ -146,11 +146,10 @@ func TestAwaitLogMarker_Canceled(t *testing.T) {
 		Cmd:   []string{"sh", "-c", "echo waiting; exec tail -f /dev/null"},
 	}, &container.HostConfig{NetworkMode: "none"})
 
-	ctx, cancel := context.WithCancel(ctxD.Ctx)
-	defer cancel()
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotFirstResponseByte: cancel})
+	waitCtxD, cancel := TestCtxDWithCancel(t, ctxD)
+	waitCtxD.Ctx = httptrace.WithClientTrace(waitCtxD.Ctx, &httptrace.ClientTrace{GotFirstResponseByte: cancel})
 
-	err := AwaitLogMarker(&CtxD{Ctx: ctx, D: ctxD.D}, id, "READY")
+	err := AwaitLogMarker(waitCtxD, id, "READY")
 	require.ErrorIs(t, err, context.Canceled)
 
 	info, err := ctxD.D.ContainerInspect(ctxD.Ctx, id)

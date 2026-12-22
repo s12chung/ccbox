@@ -25,8 +25,7 @@ import (
 
 func runInForeground(t *testing.T, ctxD *dock.CtxD, opts RunOptions, output io.Writer) (context.CancelFunc, <-chan error) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(ctxD.Ctx)
-	runCtxD := &dock.CtxD{Ctx: ctx, D: ctxD.D}
+	runCtxD, cancel := dock.TestCtxDWithCancel(t, ctxD)
 	opts.Foreground = &Foreground{Writer: output}
 	done := make(chan error, 1)
 	go func() { done <- Run(runCtxD, opts) }()
@@ -37,13 +36,6 @@ func runInForeground(t *testing.T, ctxD *dock.CtxD, opts RunOptions, output io.W
 		assert.FileExists(c, mark)
 	}, 5*time.Second, 10*time.Millisecond)
 	return cancel, done
-}
-
-func runSafelyInForeground(t *testing.T, ctxD *dock.CtxD, opts RunOptions, output io.Writer) <-chan error {
-	t.Helper()
-	cancel, done := runInForeground(t, ctxD, opts, output)
-	t.Cleanup(cancel)
-	return done
 }
 
 func assertDevboxRemoved(t *testing.T, ctxD *dock.CtxD, name string) {
@@ -88,7 +80,7 @@ func TestRun_DevboxExits(t *testing.T) {
 	ctxD := dock.TestCtxD(t)
 	opts := testRunOptions(t, ctxD)
 
-	done := runSafelyInForeground(t, ctxD, opts, io.Discard)
+	_, done := runInForeground(t, ctxD, opts, io.Discard)
 	require.NoError(t, ctxD.D.ContainerStop(ctxD.Ctx, opts.Name, container.StopOptions{}))
 	require.NoError(t, <-done)
 	require.NoError(t, ctxD.Ctx.Err(), "Run should return when the log stream ends")
@@ -109,7 +101,7 @@ func TestRun_ReplaysExistingLogs(t *testing.T) {
 	opts := holdTestDevbox(t, ctxD)
 	var foreground bytes.Buffer
 
-	done := runSafelyInForeground(t, ctxD, opts, &foreground)
+	_, done := runInForeground(t, ctxD, opts, &foreground)
 	require.NoError(t, ctxD.D.ContainerStop(ctxD.Ctx, opts.Name, container.StopOptions{}))
 	require.NoError(t, <-done)
 	assert.Contains(t, foreground.String(), pkginfo.ReadyMarker)
@@ -205,8 +197,7 @@ func TestRun_ConcurrentForeground(t *testing.T) {
 		return nil
 	}
 
-	ctx, cancel := context.WithCancel(ctxD.Ctx)
-	runCtxD := &dock.CtxD{Ctx: ctx, D: ctxD.D}
+	runCtxD, cancel := dock.TestCtxDWithCancel(t, ctxD)
 	start := make(chan struct{})
 	done := make(chan error, 2)
 	// Two Run() processes
@@ -366,12 +357,10 @@ func TestIsAnyDevboxRunning(t *testing.T) {
 		})
 	}
 	t.Run("InspectError", func(t *testing.T) {
-		cancelled := *ctxD
-		ctx, cancel := context.WithCancel(ctxD.Ctx)
+		cancelled, cancel := dock.TestCtxDWithCancel(t, ctxD)
 		cancel()
-		cancelled.Ctx = ctx
 
-		running, err := IsAnyDevboxRunning(&cancelled, []string{vncName})
+		running, err := IsAnyDevboxRunning(cancelled, []string{vncName})
 		require.ErrorIs(t, err, context.Canceled)
 		assert.False(t, running)
 	})
