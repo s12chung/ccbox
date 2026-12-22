@@ -7,15 +7,19 @@ import (
 	"github.com/s12chung/ccbox/pkg/util/slug"
 )
 
-const imageTag = "s12chung/ccbox:latest"
+const (
+	maxTagLen      = 128
+	imageTagPrefix = "latest"
+	imageTag       = "s12chung/ccbox:" + imageTagPrefix
+)
 
 // ImageFor returns the devbox image tag, treating an empty imageProjectDir as globally scoped.
 func ImageFor(imageProjectDir string, serveVNC bool) string {
-	suffix := slug.Path(imageProjectDir) // slugs to its own leading dash — no separator
+	suffix := ""
 	if serveVNC {
-		suffix += "-vnc" // the image doesn't vary on the egress wall
+		suffix = "-vnc"
 	}
-	return imageTag + suffix
+	return imageTag + slug.DockerMax(imageProjectDir, maxTagLen-len(imageTagPrefix)-len(suffix)) + suffix
 }
 
 const (

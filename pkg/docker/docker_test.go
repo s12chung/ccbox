@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,8 +10,27 @@ import (
 func TestImageFor(t *testing.T) {
 	assert.Equal(t, imageTag, ImageFor("", false))
 	assert.Equal(t, imageTag+"-vnc", ImageFor("", true))
-	assert.Equal(t, imageTag+"-work-my--repo", ImageFor("/work/my-repo", false))
-	assert.Equal(t, imageTag+"-work-my--repo-vnc", ImageFor("/work/my-repo", true))
+	assert.Equal(t, imageTag+"-work-my--repo-uakoE", ImageFor("/work/my-repo", false))
+	assert.Equal(t, imageTag+"-work-my--repo-uakoE-vnc", ImageFor("/work/my-repo", true))
+}
+
+func TestImageFor_TagLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name, suffix string
+		serveVNC     bool
+	}{
+		{"Headless", "", false},
+		{"VNC", "-vnc", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := "/" + strings.Repeat("a", 128-len("latest--12345")-len(tt.suffix))
+			assert.Regexp(t, "^"+imageTag+"-"+path[1:]+"-[A-Za-z0-9_-]{5}"+tt.suffix+"$", ImageFor(path, tt.serveVNC))
+
+			ref := ImageFor(path+"b", tt.serveVNC)
+			assert.Len(t, strings.TrimPrefix(ref, "s12chung/ccbox:"), 128)
+			assert.Regexp(t, `^s12chung/ccbox:latest-a+--a+b-[A-Za-z0-9_-]{5}`+tt.suffix+`$`, ref)
+		})
+	}
 }
 
 func TestDefaultLabels(t *testing.T) {

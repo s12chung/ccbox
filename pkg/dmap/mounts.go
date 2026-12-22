@@ -217,5 +217,5 @@ func cacheVolumeNames(projectDir string, cacheVolumes []string) map[string]strin
 
 // volumeName is the project-scoped volume name for suffix — cache volumes and mask volumes alike.
 func volumeName(projectDir, suffix string) string {
-	return "ccbox" + slug.Path(projectDir) + "-" + slug.Path(suffix)
+	return "ccbox" + slug.Docker(projectDir) + "-" + slug.Docker(suffix)
 }

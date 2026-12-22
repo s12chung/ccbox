@@ -16,17 +16,20 @@ func TestVariantSuffix(t *testing.T) {
 }
 
 func TestDevboxName(t *testing.T) {
+	assert.Equal(t, "ccbox"+slug.Docker("/my repo"), devboxName("/my repo", false, true))
+
 	projectDir := "/Users/me/myproj"
-	assert.Equal(t, "ccbox"+slug.Path(projectDir), devboxName(projectDir, false, true), "the proxied headless variant keeps the bare name")
-	assert.Equal(t, "ccbox"+slug.Path(projectDir)+"-plain", devboxName(projectDir, false, false))
-	assert.Equal(t, "ccbox"+slug.Path(projectDir)+"-plain-vnc", devboxName(projectDir, true, false), "the desktop variant's devbox is its own")
-	assert.Equal(t, "ccbox"+slug.Path(projectDir)+"-vnc", devboxName(projectDir, true, true), "the egress wall makes proxied vnc its own devbox")
+	name := "ccbox" + slug.Docker(projectDir)
+	assert.Equal(t, name, devboxName(projectDir, false, true), "the proxied headless variant keeps the bare name")
+	assert.Equal(t, name+"-plain", devboxName(projectDir, false, false))
+	assert.Equal(t, name+"-plain-vnc", devboxName(projectDir, true, false), "the desktop variant's devbox is its own")
+	assert.Equal(t, name+"-vnc", devboxName(projectDir, true, true), "the egress wall makes proxied vnc its own devbox")
 }
 
 func TestProxiedDevboxNames(t *testing.T) {
 	projectDir := "/Users/me/myproj"
 	assert.Equal(t, []string{
-		"ccbox" + slug.Path(projectDir),
-		"ccbox" + slug.Path(projectDir) + "-vnc",
+		"ccbox" + slug.Docker(projectDir),
+		"ccbox" + slug.Docker(projectDir) + "-vnc",
 	}, ProxiedDevboxNames(projectDir), "both proxied variants only: the plain variants never serve the egress wall")
 }

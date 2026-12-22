@@ -14,9 +14,9 @@ import (
 	"github.com/s12chung/ccbox/pkg/kit/dock"
 )
 
-// Keep the project path short because ImageFor embeds it in the tag.
-func testImageProject() (string, string, string) {
-	dir := "/ccbox-test-" + rand.Text()
+func testImageProject(t *testing.T) (string, string, string) {
+	t.Helper()
+	dir := t.TempDir()
 	return dir, ImageFor(dir, false), ImageFor(dir, true)
 }
 
@@ -40,10 +40,10 @@ func createUsedImage(t *testing.T, ctxD *dock.CtxD, projectDir, tag string) stri
 func TestImageStatuses(t *testing.T) {
 	ctxD := dock.TestCtxD(t)
 
-	otherDir, otherTag, _ := testImageProject()
+	otherDir, otherTag, _ := testImageProject(t)
 	createImage(t, ctxD, otherDir, otherTag)
 
-	projectDir, tag, _ := testImageProject()
+	projectDir, tag, _ := testImageProject(t)
 	opts := ImageOptions{ProjectDir: projectDir}
 
 	t.Run("Unused", func(t *testing.T) {
@@ -65,11 +65,11 @@ func TestImageStatuses(t *testing.T) {
 func TestImageClean(t *testing.T) {
 	ctxD := dock.TestCtxD(t)
 
-	projectDir, unusedTag, inUseTag := testImageProject()
+	projectDir, unusedTag, inUseTag := testImageProject(t)
 	unrelatedTag := "ccbox-test:" + rand.Text()
 	createImage(t, ctxD, projectDir, unrelatedTag)
 
-	otherDir, otherTag, _ := testImageProject()
+	otherDir, otherTag, _ := testImageProject(t)
 	createImage(t, ctxD, otherDir, otherTag)
 
 	createUsedImage(t, ctxD, projectDir, inUseTag)

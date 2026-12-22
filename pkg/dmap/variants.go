@@ -20,7 +20,7 @@ func variantSuffix(serveVNC, isProxied bool) string {
 // devboxName is the devbox's fixed name: the ccbox prefix (keeping the project slug's
 // leading dash valid) plus its variant suffix — one devbox per variant
 func devboxName(projectDir string, serveVNC, isProxied bool) string {
-	return "ccbox" + slug.Path(projectDir) + variantSuffix(serveVNC, isProxied)
+	return "ccbox" + slug.Docker(projectDir) + variantSuffix(serveVNC, isProxied)
 }
 
 // ProxiedDevboxNames returns both proxied variants' devbox names

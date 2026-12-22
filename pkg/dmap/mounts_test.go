@@ -136,8 +136,8 @@ func TestVolumeMasks(t *testing.T) {
 	// the name slugifies the mask path under the project slug; ensured fresh, then
 	// chowned to the container user at run start
 	assert.Equal(t, []docker.Mount{
-		docker.NewVolume("ccbox-Users-me-proj-node_modules", "/home/ccbox/proj/node_modules"),
-		docker.NewVolume("ccbox-Users-me-proj-vendor-bundle", "/home/ccbox/proj/vendor/bundle"),
+		docker.NewVolume(volumeName("/Users/me/proj", "node_modules"), "/home/ccbox/proj/node_modules"),
+		docker.NewVolume(volumeName("/Users/me/proj", "vendor/bundle"), "/home/ccbox/proj/vendor/bundle"),
 	}, volumeMasks("/Users/me/proj", []string{"node_modules", "vendor/bundle"}))
 }
 
@@ -300,15 +300,15 @@ func TestShareBinds(t *testing.T) {
 }
 
 func TestCacheVolumeNames(t *testing.T) {
-	s := slug.Path("/Users/me/proj")
+	const projectDir = "/Users/me/proj"
 	assert.Equal(t, map[string]string{
-		"ccbox" + s + "-cache-cache-default":       "/home/ccbox/.cache",
-		"ccbox" + s + "-cargo-cache-default":       "/home/ccbox/.cargo",
-		"ccbox" + s + "-go-cache-default":          "/home/ccbox/go",
-		"ccbox" + s + "-local-cache-default":       "/home/ccbox/.local",
-		"ccbox" + s + "-npm-cache-default":         "/home/ccbox/.npm",
-		"ccbox" + s + "-npm--global-cache-default": "/home/ccbox/.npm-global",
-		"ccbox" + s + "-tmp-cache-default":         "/tmp",
+		volumeName(projectDir, "cache") + "-cache-default":      "/home/ccbox/.cache",
+		volumeName(projectDir, "cargo") + "-cache-default":      "/home/ccbox/.cargo",
+		volumeName(projectDir, "go") + "-cache-default":         "/home/ccbox/go",
+		volumeName(projectDir, "local") + "-cache-default":      "/home/ccbox/.local",
+		volumeName(projectDir, "npm") + "-cache-default":        "/home/ccbox/.npm",
+		volumeName(projectDir, "npm-global") + "-cache-default": "/home/ccbox/.npm-global",
+		volumeName(projectDir, "tmp") + "-cache-default":        "/tmp",
 	}, cacheVolumeNames("/Users/me/proj", runtime.AllCacheVolumes()))
 
 	// protect against mounts at "tmp"
@@ -333,19 +333,21 @@ func TestCacheVolumeNames_Selection(t *testing.T) {
 	selected, err := runtime.FromMiseConfig(dir)
 	require.NoError(t, err)
 
-	names := cacheVolumeNames("/Users/me/proj", selected.CacheVolumes())
+	const projectDir = "/Users/me/proj"
+	names := cacheVolumeNames(projectDir, selected.CacheVolumes())
 	assert.ElementsMatch(t, slices.Collect(maps.Keys(names)), []string{
-		"ccbox" + slug.Path("/Users/me/proj") + "-cache-cache-default", // sharedCacheVolumes, in every run
-		"ccbox" + slug.Path("/Users/me/proj") + "-local-cache-default",
-		"ccbox" + slug.Path("/Users/me/proj") + "-tmp-cache-default",
-		"ccbox" + slug.Path("/Users/me/proj") + "-go-cache-default",
-		"ccbox" + slug.Path("/Users/me/proj") + "-npm-cache-default",
-		"ccbox" + slug.Path("/Users/me/proj") + "-npm--global-cache-default",
+		volumeName(projectDir, "cache") + "-cache-default", // sharedCacheVolumes, in every run
+		volumeName(projectDir, "local") + "-cache-default",
+		volumeName(projectDir, "tmp") + "-cache-default",
+		volumeName(projectDir, "go") + "-cache-default",
+		volumeName(projectDir, "npm") + "-cache-default",
+		volumeName(projectDir, "npm-global") + "-cache-default",
 	})
 }
 
 func TestVolumeName(t *testing.T) {
-	assert.Equal(t, "ccbox-Users-me-proj-go", volumeName("/Users/me/proj", "go"))
-	assert.Equal(t, "ccbox-Users-me-proj-go-with-me", volumeName("/Users/me/proj", "go/with/me"))
-	assert.Equal(t, "ccbox-Users-me-my--proj-go", volumeName("/Users/me/my-proj", "go"))
+	assert.Equal(t, "ccbox"+slug.Docker("/my repo")+"-"+slug.Docker("my cache"), volumeName("/my repo", "my cache"))
+	assert.Equal(t, "ccbox-Users-me-proj-Qqn0R-go-TNDiG", volumeName("/Users/me/proj", "go"))
+	assert.Equal(t, "ccbox-Users-me-proj-Qqn0R-go-with-me-1oVOX", volumeName("/Users/me/proj", "go/with/me"))
+	assert.Equal(t, "ccbox-Users-me-my--proj-QCBYM-go-TNDiG", volumeName("/Users/me/my-proj", "go"))
 }
