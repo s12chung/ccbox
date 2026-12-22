@@ -150,6 +150,10 @@ func assertFiles(t *testing.T, o RunOptions, proxyLog string, opts stream.Option
 	}
 }
 
+func TestRun_MissingForeground(t *testing.T) {
+	require.ErrorContains(t, Run(nil, RunOptions{}), "RunOptions.Foreground is required")
+}
+
 func TestTakeForegroundMark_Held(t *testing.T) {
 	o := RunOptions{
 		Name:       "ccbox-proj",

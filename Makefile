@@ -17,9 +17,10 @@ generate.check: generate
 lint: generate lint.terms
 	hadolint pkg/dockerfile/testdata/TestRender.Dockerfile
 	find pkg/hostbridge/imageclipboard -name '*.js' -print0 | xargs -0 -n 1 node --check
-	shellcheck docker/desktop.sh docker/web-browser docker/shims/* pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats e2e/manual/*.bats
+	shellcheck docker/desktop.sh docker/web-browser docker/shims/* pkg/docker/testdata/*.sh pkg/models/cli/clitmpl/clis/claude/config/statusline.sh e2e/test_helper.bash e2e/*.bats e2e/manual/*.bats
 	find pkg/models/cli/clitmpl/clis -name '*.json' -exec jq empty {} +
 	find pkg/cfg/testdata docs -name '*.yaml' -exec yq '.' {} + > /dev/null
+	yq -p toml -o yaml '.' pkg/docker/testdata/*.toml pkg/mise/testdata/*.toml > /dev/null
 
 	go run ./tools/toolsbuild -goarch $(GOARCH) -o dist/ccboxtools # needed to build for lint
 	golangci-lint run --fix --build-tags=docker $(TEST)
@@ -35,10 +36,12 @@ test: lint
 	cd tools/ccboxtools && go test -race -count=2 ./pkg/util/flock ./pkg/install # -race -count=2 for lock interplay
 	cd tools/ccboxtools && go test ./...
 	go test ./...
+	@if [ "$$(uname -s)" = Darwin ]; then TEST_DOCKER_COUNT= make test.docker; fi # Just run on my local
 
 # Run unit tests with docker daemon for docker specific pkgs
+TEST_DOCKER_COUNT ?= -count=1
 test.docker:
-	go test -tags=docker -count=1 -p=1 -v ./pkg/kit/dock ./pkg/docker
+	go test -tags=docker $(TEST_DOCKER_COUNT) ./pkg/kit/dock ./pkg/docker
 
 # Manual: needs the built image + network egress, so it stays out of CI.
 test.e2e:

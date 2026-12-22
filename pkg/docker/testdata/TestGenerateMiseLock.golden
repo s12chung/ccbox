@@ -1,0 +1,10 @@
+argv:
+lock
+--platform
+linux-x64,linux-arm64
+--bump
+cwd: /workspace
+MISE_TRUSTED_CONFIG_PATHS: /workspace
+mise.toml:
+[tools]
+node = "22"

@@ -49,19 +49,31 @@ func TestBusyBox(t *testing.T, ctxD *CtxD) string {
 func TestImage(t *testing.T, ctxD *CtxD, tag string, config *container.Config) string {
 	t.Helper()
 	id := testContainerRand(t, ctxD, config, &container.HostConfig{NetworkMode: "none"})
+	return CommitTestImage(t, ctxD, id, tag)
+}
+
+// CommitTestImage commits a prepared test container and registers image removal.
+func CommitTestImage(t *testing.T, ctxD *CtxD, id, tag string) string {
+	t.Helper()
 	// Commit to get a new ID. Retagging the base image would make unrelated
 	// containers count as users of the test image.
 	img, err := ctxD.D.ContainerCommit(ctxD.Ctx, id, container.CommitOptions{Reference: tag})
 	require.NoError(t, err)
+	SafeRemoveTestImage(t, ctxD, img.ID)
+	return img.ID
+}
+
+// SafeRemoveTestImage registers removal of a test image by ID or tag.
+func SafeRemoveTestImage(t *testing.T, ctxD *CtxD, ref string) {
+	t.Helper()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err := ctxD.D.ImageRemove(ctx, img.ID, image.RemoveOptions{})
+		_, err := ctxD.D.ImageRemove(ctx, ref, image.RemoveOptions{})
 		if !errdefs.IsNotFound(err) {
 			require.NoError(t, err)
 		}
 	})
-	return img.ID
 }
 
 func testContainerRand(t *testing.T, ctxD *CtxD, config *container.Config, hostConfig *container.HostConfig) string {
@@ -79,13 +91,19 @@ func TestContainer(t *testing.T, ctxD *CtxD, name string, config *container.Conf
 
 	resp, err := ctxD.D.ContainerCreate(ctxD.Ctx, config, hostConfig, nil, nil, name)
 	require.NoError(t, err)
+	SafeRemoveTestContainer(t, ctxD, resp.ID)
+	return resp.ID
+}
+
+// SafeRemoveTestContainer registers removal of a test container by ID or name.
+func SafeRemoveTestContainer(t *testing.T, ctxD *CtxD, idOrName string) {
+	t.Helper()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		err := ctxD.D.ContainerRemove(ctx, resp.ID, container.RemoveOptions{Force: true})
+		err := ctxD.D.ContainerRemove(ctx, idOrName, container.RemoveOptions{Force: true})
 		if !errdefs.IsNotFound(err) {
 			require.NoError(t, err)
 		}
 	})
-	return resp.ID
 }
