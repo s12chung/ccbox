@@ -43,14 +43,14 @@ vnc: ## Run the vnc variant through port 5900 (experimental, TigerVNC recommende
 ##  gui_app: zcode@latest    # Not defined means no GUI app
 {{- end}}
 
-## Project relative paths to mask: dirs with tmpfs, files with an empty file that discards writes.
+## Project relative paths to mask: masked dirs are tmpfs, masked files are an empty file that discards writes.
 ## Use for editor junk or throwaway build output.
 ## Paths missing from the project are safely ignored.
 tmpfs_masks:{{yaml .TmpfsMasks nil}}{{if .TmpfsMasks}}
   ## - dist{{else}}
   # - dist{{end}}
-## Project relative directories to mount volumes to.
-## Use to keep container-owned dependencies and build output off the host.
+## Project relative directories to mount volumes to, which mask over existing directories.
+## Use for container-owned dependencies and build output, keeping them off the host.
 ## Dirs missing from the project are safely ignored.
 volume_masks:{{yaml .VolumeMasks nil}}{{if .VolumeMasks}}
   ## - vendor/bundle{{else}}
