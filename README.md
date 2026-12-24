@@ -3,7 +3,7 @@
 > A mise-managed, hardened, egress-restricted devbox CLI for LLM harnesses.
 
 - Simple configurations, user and project scoped:
-  - A [mise.toml][mise_config] to install anything, and
+  - A [mise.toml][mise_config] to install anything — really, anything — from npm to apt, and
   - A [config file][config] for everything else for your project
 - Pluggable CLIs, providers, and runtimes - built in, or bring your own:
   - LLM harness CLIs ([skill][cli_skill]) - Antigravity, Claude Code, Codex, OpenCode, and Pi are built in with defaults and safeguards
